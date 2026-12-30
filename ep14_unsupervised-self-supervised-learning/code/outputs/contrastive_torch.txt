@@ -1,0 +1,4 @@
+step 1000  contrastive loss 5.499
+step 2000  contrastive loss 5.165
+step 3000  contrastive loss 5.047
+step 4000  contrastive loss 5.161

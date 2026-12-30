@@ -1,0 +1,935 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:10,718
+This is episode sixteen: Reinforcement Learning, Dynamic Pricing.
+
+4
+00:00:12,533 --> 00:00:14,376
+Here is the overview of this episode.
+
+5
+00:00:14,826 --> 00:00:19,953
+First, you will see why setting a price is a decision problem, not just a forecast,
+
+6
+00:00:19,953 --> 00:00:23,165
+and how it answers RetailPulse business question B7.
+
+7
+00:00:23,615 --> 00:00:28,270
+Second, we will use multi-armed bandits, epsilon greedy and Thompson sampling,
+
+8
+00:00:28,270 --> 00:00:30,716
+to learn the best price by experimenting.
+
+9
+00:00:31,166 --> 00:00:35,723
+Third, we will model a whole holiday season as a Markov decision process,
+
+10
+00:00:35,723 --> 00:00:38,033
+and code it as a pricing environment.
+
+11
+00:00:38,483 --> 00:00:43,782
+And finally, we will train a PPO pricing policy in both PyTorch and TensorFlow,
+
+12
+00:00:43,782 --> 00:00:48,814
+with safety constraints built in, and measure the result on unseen seasons.
+
+13
+00:00:50,333 --> 00:00:51,751
+And here is the purpose.
+
+14
+00:00:51,751 --> 00:00:55,296
+Why should a retailer use reinforcement learning for prices?
+
+15
+00:00:55,746 --> 00:00:58,910
+Because every price you set changes what happens next.
+
+16
+00:00:58,910 --> 00:01:02,075
+Today's price decides how much stock is left tomorrow.
+
+17
+00:01:02,525 --> 00:01:06,096
+Because your sales history usually never tried other prices,
+
+18
+00:01:06,096 --> 00:01:09,429
+so the only way to learn is to act, and to do it safely.
+
+19
+00:01:09,879 --> 00:01:14,240
+And because a few percent more revenue, on every season and every category,
+
+20
+00:01:14,240 --> 00:01:16,160
+is a lot of money for a retailer.
+
+21
+00:01:17,666 --> 00:01:21,517
+Let's start where episode eleven ended, with our demand forecast.
+
+22
+00:01:23,033 --> 00:01:27,256
+In episode eleven we forecast how many units each store will sell.
+
+23
+00:01:27,256 --> 00:01:31,096
+But a forecast only predicts the future. A price changes it.
+
+24
+00:01:31,546 --> 00:01:35,281
+A forecast answers, how much will we sell, if nothing changes.
+
+25
+00:01:35,281 --> 00:01:36,967
+That is supervised learning.
+
+26
+00:01:37,417 --> 00:01:42,307
+Pricing asks a different question: what should we do? That is business question B7,
+
+27
+00:01:42,307 --> 00:01:44,427
+and it needs reinforcement learning.
+
+28
+00:01:44,877 --> 00:01:48,402
+Pricing decisions are sequential. Discount too much in October,
+
+29
+00:01:48,402 --> 00:01:51,032
+and you have nothing left to sell at Christmas.
+
+30
+00:01:51,482 --> 00:01:56,356
+And there are no labels telling us the right price. The agent learns from rewards:
+
+31
+00:01:56,356 --> 00:01:58,674
+the revenue each price actually earned.
+
+32
+00:02:00,199 --> 00:02:02,849
+Every episode starts from the shared data.
+
+33
+00:02:02,849 --> 00:02:08,021
+We regenerate the RetailPulse Bronze sample with the same generator and seed forty
+
+34
+00:02:08,021 --> 00:02:10,544
+two, and load transactions and products.
+
+35
+00:02:10,994 --> 00:02:15,822
+We apply the Silver cleaning rules from episode four: no negative quantities,
+
+36
+00:02:15,822 --> 00:02:18,141
+no missing prices, and no duplicates.
+
+37
+00:02:18,591 --> 00:02:22,365
+Then we rebuild the Gold table that episode eleven forecasts:
+
+38
+00:02:22,365 --> 00:02:25,396
+units and price per store, per product, per week,
+
+39
+00:02:25,396 --> 00:02:28,923
+with a holiday flag for Black Friday and Christmas weeks.
+
+40
+00:02:29,373 --> 00:02:34,464
+For pricing, we take one view of it: all Electronics sales, added up across stores,
+
+41
+00:02:34,464 --> 00:02:35,507
+one row per week.
+
+42
+00:02:35,957 --> 00:02:40,646
+Finally we print the size of the data, the average weekly units and list price,
+
+43
+00:02:40,646 --> 00:02:45,631
+and one important question: how many different prices did each product ever sell at?
+
+44
+00:02:46,081 --> 00:02:47,752
+Almost two million Gold rows.
+
+45
+00:02:47,752 --> 00:02:51,440
+Electronics sells about three thousand two hundred units a week,
+
+46
+00:02:51,440 --> 00:02:55,704
+at an average list price of thirty two dollars. And look at the last line:
+
+47
+00:02:55,704 --> 00:02:58,125
+every product only ever sold at one price.
+
+48
+00:02:58,125 --> 00:03:02,850
+The history cannot tell us what a different price would do. We have to experiment.
+
+49
+00:03:04,366 --> 00:03:07,796
+So here is the idea of reinforcement learning, in one loop.
+
+50
+00:03:08,246 --> 00:03:12,525
+The agent looks at the state: how much stock is left, how many weeks remain,
+
+51
+00:03:12,525 --> 00:03:14,383
+and whether it is a holiday week.
+
+52
+00:03:14,833 --> 00:03:17,742
+The agent is the pricing policy, a neural network.
+
+53
+00:03:18,192 --> 00:03:20,570
+It takes an action: it sets this week's price.
+
+54
+00:03:21,020 --> 00:03:24,848
+The environment, our shoppers, react to that price, and stock goes down.
+
+55
+00:03:25,298 --> 00:03:29,693
+And the agent gets a reward, the revenue it earned. Then the loop repeats,
+
+56
+00:03:29,693 --> 00:03:32,603
+and the agent slowly learns which prices pay off.
+
+57
+00:03:33,053 --> 00:03:35,605
+The goal is not the best price for one week.
+
+58
+00:03:35,605 --> 00:03:38,216
+It is the most revenue over the whole season.
+
+59
+00:03:39,733 --> 00:03:43,201
+Let's begin with the simplest kind of reinforcement learning:
+
+60
+00:03:43,201 --> 00:03:44,508
+the multi-armed bandit.
+
+61
+00:03:46,033 --> 00:03:50,696
+Picture a row of slot machines, one for each price. Every shopper who visits,
+
+62
+00:03:50,696 --> 00:03:52,998
+you pull one arm, and see if they buy.
+
+63
+00:03:53,448 --> 00:03:55,219
+Our arms are five price levels,
+
+64
+00:03:55,219 --> 00:03:59,218
+from seventy percent to one hundred and ten percent of the list price.
+
+65
+00:03:59,669 --> 00:04:04,887
+The big trade off is explore versus exploit. Do you try other prices to learn more,
+
+66
+00:04:04,887 --> 00:04:07,276
+or use the best price you know so far?
+
+67
+00:04:07,726 --> 00:04:12,771
+Epsilon greedy is the simple answer: ten percent of the time pick a random price,
+
+68
+00:04:12,771 --> 00:04:14,951
+otherwise pick the best one so far.
+
+69
+00:04:15,401 --> 00:04:20,367
+Thompson sampling is smarter. It keeps a belief about each price, samples from it,
+
+70
+00:04:20,367 --> 00:04:22,971
+and explores only where it is still unsure.
+
+71
+00:04:24,500 --> 00:04:26,172
+We simulate online shoppers.
+
+72
+00:04:26,172 --> 00:04:30,652
+The true chance that a shopper buys at each price is hidden from the agent.
+
+73
+00:04:30,652 --> 00:04:32,743
+We run one hundred thousand visits,
+
+74
+00:04:32,743 --> 00:04:37,163
+and repeat the experiment twenty times so luck does not decide the winner.
+
+75
+00:04:37,613 --> 00:04:42,135
+For every visit, the strategy chooses a price, we see if the shopper bought,
+
+76
+00:04:42,135 --> 00:04:43,622
+and we record the regret:
+
+77
+00:04:43,622 --> 00:04:47,192
+the revenue we lost compared to always using the best price.
+
+78
+00:04:47,642 --> 00:04:51,906
+Epsilon greedy: with probability ten percent explore a random price.
+
+79
+00:04:51,906 --> 00:04:56,860
+Otherwise exploit, by picking the price with the best revenue per visit so far.
+
+80
+00:04:57,310 --> 00:04:58,396
+Thompson sampling:
+
+81
+00:04:58,396 --> 00:05:02,379
+draw a plausible buy rate for each price from a Beta distribution,
+
+82
+00:05:02,379 --> 00:05:06,603
+using wins and tries, and pick the price that looks best in that draw.
+
+83
+00:05:06,603 --> 00:05:10,043
+Uncertain prices sometimes look great, so they get tried,
+
+84
+00:05:10,043 --> 00:05:11,733
+and proven losers fade away.
+
+85
+00:05:12,183 --> 00:05:15,944
+We run both strategies, print how often each price was chosen,
+
+86
+00:05:15,944 --> 00:05:20,494
+and the total revenue lost while learning. Then we reveal the hidden truth.
+
+87
+00:05:20,944 --> 00:05:25,465
+Both strategies find the right answer: ninety percent of list price earns the most,
+
+88
+00:05:25,465 --> 00:05:29,223
+two dollars seventy five per visit, against two thirty seven at list.
+
+89
+00:05:29,223 --> 00:05:32,654
+But Thompson sampling chose it eighty five percent of the time,
+
+90
+00:05:32,654 --> 00:05:36,195
+and lost only four thousand seven hundred dollars while learning,
+
+91
+00:05:36,195 --> 00:05:39,462
+about half of epsilon greedy's eight thousand seven hundred.
+
+92
+00:05:40,966 --> 00:05:43,606
+Here is the regret over time, from that real run.
+
+93
+00:05:44,055 --> 00:05:47,168
+Epsilon greedy keeps exploring at random forever,
+
+94
+00:05:47,168 --> 00:05:50,027
+so its lost revenue grows in a straight line.
+
+95
+00:05:50,477 --> 00:05:55,685
+Thompson sampling explores only while it is unsure, so its curve bends and flattens.
+
+96
+00:05:56,136 --> 00:05:59,911
+But a bandit has one blind spot. It finds one best price,
+
+97
+00:05:59,911 --> 00:06:03,422
+and ignores stock and time. That is what we fix next.
+
+98
+00:06:04,933 --> 00:06:08,703
+To plan across a whole season, we need a Markov decision process.
+
+99
+00:06:10,233 --> 00:06:14,609
+An MDP has five parts. Here is what each one means for RetailPulse.
+
+100
+00:06:15,059 --> 00:06:18,615
+The state is what the agent sees: weeks left, stock left,
+
+101
+00:06:18,615 --> 00:06:22,732
+the episode eleven forecast, holiday flags, and the current price.
+
+102
+00:06:23,182 --> 00:06:26,420
+The action is what it does: pick one of five price levels.
+
+103
+00:06:26,870 --> 00:06:28,757
+The reward is the revenue that week.
+
+104
+00:06:29,207 --> 00:06:33,679
+The transition is how the world changes: shoppers buy, and stock goes down.
+
+105
+00:06:34,129 --> 00:06:37,397
+And one episode is one holiday season: twelve weeks,
+
+106
+00:06:37,397 --> 00:06:39,660
+from October to the end of December.
+
+107
+00:06:41,166 --> 00:06:43,762
+Here is our environment. Five price levels,
+
+108
+00:06:43,762 --> 00:06:47,444
+a twelve week calendar with Black Friday and Christmas weeks,
+
+109
+00:06:47,444 --> 00:06:52,515
+and a hidden willingness to pay curve. It is the same shopper model the bandit used.
+
+110
+00:06:52,965 --> 00:06:56,148
+Base demand and list price come from the Gold table.
+
+111
+00:06:56,148 --> 00:06:58,475
+Holiday weeks sell sixty percent more.
+
+112
+00:06:58,475 --> 00:07:02,209
+We buy twenty five percent more stock than list price demand,
+
+113
+00:07:02,209 --> 00:07:03,862
+so some markdown is needed.
+
+114
+00:07:04,312 --> 00:07:07,396
+Each season starts at list price, with full stock,
+
+115
+00:07:07,396 --> 00:07:11,898
+and a random market mood that the agent cannot see. Some seasons are hot,
+
+116
+00:07:11,898 --> 00:07:12,762
+some are slow.
+
+117
+00:07:13,212 --> 00:07:16,194
+The state is seven numbers: time left, stock left,
+
+118
+00:07:16,194 --> 00:07:19,235
+stock compared to the forecast from episode eleven,
+
+119
+00:07:19,235 --> 00:07:22,754
+this week and next week's holiday flags, the current price,
+
+120
+00:07:22,754 --> 00:07:25,318
+and how last week sold against expectation.
+
+121
+00:07:25,768 --> 00:07:30,661
+The mask is our first safety rule. Prices can only move one level per week,
+
+122
+00:07:30,661 --> 00:07:32,813
+so shoppers never see wild jumps.
+
+123
+00:07:33,263 --> 00:07:36,146
+And the step function: shoppers buy, stock falls,
+
+124
+00:07:36,146 --> 00:07:40,676
+and the reward is the revenue earned, as a share of the season's stock value.
+
+125
+00:07:42,200 --> 00:07:45,610
+Now let's train an agent to play this season well, with PPO.
+
+126
+00:07:47,133 --> 00:07:50,933
+PPO is the workhorse of modern reinforcement learning.
+
+127
+00:07:50,933 --> 00:07:56,210
+It is even used to fine tune large language models. It rests on four ideas.
+
+128
+00:07:56,660 --> 00:08:00,236
+The actor is a network that gives a probability for each price.
+
+129
+00:08:00,686 --> 00:08:04,262
+The critic predicts how much revenue is still to come, from this state.
+
+130
+00:08:04,712 --> 00:08:09,159
+The advantage says whether an action did better or worse than the critic expected.
+
+131
+00:08:09,609 --> 00:08:13,094
+And the clipped update keeps every learning step small,
+
+132
+00:08:13,094 --> 00:08:17,783
+so the policy never changes too much at once. That is the proximal in PPO.
+
+133
+00:08:19,300 --> 00:08:23,000
+These pieces are plain NumPy, shared by both frameworks.
+
+134
+00:08:23,000 --> 00:08:28,550
+Rollout plays one full season, in two hundred and fifty six parallel stores at once,
+
+135
+00:08:28,550 --> 00:08:33,374
+and records every state, mask, action, log probability, value and reward.
+
+136
+00:08:33,824 --> 00:08:38,102
+Then generalized advantage estimation walks backwards through the season,
+
+137
+00:08:38,102 --> 00:08:42,614
+and measures how much better each action turned out than the critic expected.
+
+138
+00:08:43,064 --> 00:08:45,727
+We flatten the weeks and stores into one batch,
+
+139
+00:08:45,727 --> 00:08:48,616
+and normalise the advantages so learning is stable.
+
+140
+00:08:50,133 --> 00:08:53,402
+Here is the same PPO agent, in PyTorch on the left,
+
+141
+00:08:53,402 --> 00:08:55,901
+and TensorFlow with Keras on the right.
+
+142
+00:08:56,351 --> 00:09:01,737
+In PyTorch, the actor and the critic are small multi layer networks: seven inputs,
+
+143
+00:09:01,737 --> 00:09:05,482
+two hidden layers of sixty four, and five or one outputs.
+
+144
+00:09:05,932 --> 00:09:09,903
+In Keras, the same networks are built with Sequential and Dense layers.
+
+145
+00:09:10,353 --> 00:09:15,798
+Here is safety again. Prices that are not allowed get a logit of minus one billion,
+
+146
+00:09:15,798 --> 00:09:19,735
+so their probability becomes zero. PyTorch uses masked fill.
+
+147
+00:09:20,185 --> 00:09:22,535
+TensorFlow does the same with tf dot where.
+
+148
+00:09:22,985 --> 00:09:25,319
+To act, we sample a price while training,
+
+149
+00:09:25,319 --> 00:09:27,881
+or take the most likely price when we deploy.
+
+150
+00:09:28,331 --> 00:09:33,280
+Keras uses argmax and random categorical, for exactly the same two modes.
+
+151
+00:09:33,730 --> 00:09:37,918
+The PPO update. The ratio compares the new policy with the old one.
+
+152
+00:09:37,918 --> 00:09:42,917
+We clip it to between point eight and one point two, take the smaller objective,
+
+153
+00:09:42,917 --> 00:09:47,479
+add the critic's error and a small entropy bonus, and step the optimizer.
+
+154
+00:09:47,929 --> 00:09:51,897
+In TensorFlow, the same loss is written inside a GradientTape,
+
+155
+00:09:51,897 --> 00:09:56,762
+compiled with tf dot function, and applied over mini batches. Line for line,
+
+156
+00:09:56,762 --> 00:09:58,746
+the two are the same algorithm.
+
+157
+00:10:00,266 --> 00:10:04,849
+We import both agents, and read base demand and list price from the Gold table.
+
+158
+00:10:05,299 --> 00:10:10,549
+One training iteration plays two hundred and fifty six seasons, computes advantages,
+
+159
+00:10:10,549 --> 00:10:15,174
+updates the policy, and records the average revenue per season in dollars.
+
+160
+00:10:15,624 --> 00:10:20,856
+We train the PyTorch agent and the Keras agent for one hundred and fifty iterations
+
+161
+00:10:20,856 --> 00:10:22,558
+each, and save both models.
+
+162
+00:10:23,008 --> 00:10:26,887
+And, as an experiment, a third agent with no price step limit,
+
+163
+00:10:26,887 --> 00:10:29,139
+so we can measure what safety costs.
+
+164
+00:10:29,589 --> 00:10:31,090
+Watch the revenue climb.
+
+165
+00:10:31,090 --> 00:10:35,907
+The PyTorch agent starts at one point three three million dollars per season,
+
+166
+00:10:35,907 --> 00:10:39,847
+playing random prices, and reaches about one point six million.
+
+167
+00:10:39,847 --> 00:10:44,788
+Keras learns the same way. And it all trains in under a minute on a laptop CPU.
+
+168
+00:10:46,300 --> 00:10:48,188
+Here are the learning curves from that run.
+
+169
+00:10:48,638 --> 00:10:51,784
+Both agents improve fast in the first thirty iterations.
+
+170
+00:10:52,234 --> 00:10:57,604
+And both settle at about one point six million dollars per season. Same algorithm,
+
+171
+00:10:57,604 --> 00:10:58,390
+same result.
+
+172
+00:10:58,840 --> 00:11:02,740
+The curve is noisy because the agent still explores while training,
+
+173
+00:11:02,740 --> 00:11:05,243
+and every batch has different market moods.
+
+174
+00:11:06,766 --> 00:11:10,845
+Before any pricing agent touches real customers, it needs guardrails.
+
+175
+00:11:12,366 --> 00:11:14,712
+These are the safety rules in our pricing agent.
+
+176
+00:11:15,162 --> 00:11:15,947
+A price band.
+
+177
+00:11:15,947 --> 00:11:20,899
+The agent can only choose between seventy and one hundred and ten percent of list,
+
+178
+00:11:20,899 --> 00:11:23,737
+so no loss making prices, and no price gouging.
+
+179
+00:11:24,187 --> 00:11:26,627
+Prices move at most one step per week.
+
+180
+00:11:26,627 --> 00:11:31,188
+The action mask enforces this inside the model, so it cannot be broken.
+
+181
+00:11:31,638 --> 00:11:35,791
+No personal data in the state. Every shopper sees the same price,
+
+182
+00:11:35,791 --> 00:11:37,963
+so the policy cannot discriminate.
+
+183
+00:11:38,413 --> 00:11:41,203
+And we test offline on unseen seasons first,
+
+184
+00:11:41,203 --> 00:11:46,023
+with a human approving the policy before it goes live, and monitoring after.
+
+185
+00:11:47,533 --> 00:11:52,339
+We load the saved PyTorch and Keras policies, and the agent with no step limit.
+
+186
+00:11:52,789 --> 00:11:56,589
+We compare them with two simple strategies: keep the list price,
+
+187
+00:11:56,589 --> 00:12:00,865
+as RetailPulse does today, or move to the bandit's ninety percent price.
+
+188
+00:12:01,315 --> 00:12:04,068
+Each strategy plays two thousand new seasons,
+
+189
+00:12:04,068 --> 00:12:08,350
+with a random seed the agents have never seen, and we measure revenue,
+
+190
+00:12:08,350 --> 00:12:11,102
+how much stock was sold, and big price jumps.
+
+191
+00:12:11,552 --> 00:12:16,074
+Then we print the comparison, and the PPO prices for one example season.
+
+192
+00:12:16,524 --> 00:12:17,904
+Here are the real results.
+
+193
+00:12:17,904 --> 00:12:21,247
+List price earns one point four six million dollars per season.
+
+194
+00:12:21,247 --> 00:12:23,688
+The bandit price adds five point four percent.
+
+195
+00:12:23,688 --> 00:12:27,403
+PPO in PyTorch adds nine point five percent, and Keras nine point two.
+
+196
+00:12:27,403 --> 00:12:30,958
+Both sell ninety two percent of the stock, instead of seventy nine.
+
+197
+00:12:30,958 --> 00:12:35,098
+And the agent without the step limit earns no more, but makes big price jumps.
+
+198
+00:12:35,098 --> 00:12:36,690
+Safety cost us almost nothing.
+
+199
+00:12:38,200 --> 00:12:40,880
+Side by side, on two thousand unseen seasons.
+
+200
+00:12:41,330 --> 00:12:46,511
+PPO earns about one hundred and thirty nine thousand dollars more per season,
+
+201
+00:12:46,511 --> 00:12:47,655
+for one category.
+
+202
+00:12:48,105 --> 00:12:51,640
+PyTorch and Keras are within a third of a percent of each other.
+
+203
+00:12:52,090 --> 00:12:55,197
+And the safe agent earns the same as the one with no limit.
+
+204
+00:12:56,700 --> 00:13:00,728
+So what did the agent actually learn? Here are its prices for one season.
+
+205
+00:13:01,178 --> 00:13:05,319
+It moves to ninety percent of list early, and holds it to keep stock moving.
+
+206
+00:13:05,769 --> 00:13:09,387
+Near Christmas, when demand is high and stock is getting scarce,
+
+207
+00:13:09,387 --> 00:13:10,913
+it goes back to full price.
+
+208
+00:13:11,363 --> 00:13:15,219
+And in the final week, it steps down again to clear what is left.
+
+209
+00:13:15,219 --> 00:13:18,837
+That is a real markdown strategy, learned from rewards alone.
+
+210
+00:13:20,366 --> 00:13:24,748
+So, here is what reinforcement learning did for RetailPulse Electronics.
+
+211
+00:13:25,198 --> 00:13:27,670
+Nine and a half percent more revenue per season.
+
+212
+00:13:28,120 --> 00:13:31,344
+Ninety two percent of stock sold, instead of seventy nine.
+
+213
+00:13:31,794 --> 00:13:36,541
+Thompson sampling lost forty six percent less money while learning than epsilon
+
+214
+00:13:36,541 --> 00:13:36,961
+greedy.
+
+215
+00:13:37,411 --> 00:13:39,629
+And zero safety rule breaks, by design.
+
+216
+00:13:41,133 --> 00:13:42,906
+Let's recap what we covered today.
+
+217
+00:13:43,356 --> 00:13:48,361
+Pricing is a sequential decision problem, and it answers business question B7.
+
+218
+00:13:48,811 --> 00:13:51,543
+Bandits learn the best price by experimenting,
+
+219
+00:13:51,543 --> 00:13:55,106
+and Thompson sampling wastes less money than epsilon greedy.
+
+220
+00:13:55,556 --> 00:13:58,229
+We modelled a holiday season as an MDP,
+
+221
+00:13:58,229 --> 00:14:01,449
+and built a pricing environment from Gold data.
+
+222
+00:14:01,899 --> 00:14:04,582
+We trained PPO in PyTorch and in Keras,
+
+223
+00:14:04,582 --> 00:14:08,779
+and gained nine and a half percent revenue on unseen seasons.
+
+224
+00:14:09,229 --> 00:14:13,663
+And we built in safety: a price band, a step limit, and no personal data.
+
+225
+00:14:14,113 --> 00:14:18,071
+You now have a safe pricing policy, saved in both frameworks,
+
+226
+00:14:18,071 --> 00:14:23,325
+ready for MLOps and the prediction app later in the series. In episode seventeen,
+
+227
+00:14:23,325 --> 00:14:28,709
+we move to generative AI: large language models, retrieval, fine tuning and agents.
+
+228
+00:14:30,233 --> 00:14:33,724
+Thanks for watching! If this episode helped you, hit the like button.
+
+229
+00:14:34,174 --> 00:14:36,549
+Subscribe to the channel and tap the bell,
+
+230
+00:14:36,549 --> 00:14:40,055
+so you never miss an episode of Machine Learning From Scratch.
+
+231
+00:14:40,505 --> 00:14:42,864
+Tell me in the comments what you want to build,
+
+232
+00:14:42,864 --> 00:14:46,528
+and share this video with a friend who is starting with machine learning.
+
+233
+00:14:46,978 --> 00:14:50,755
+All the code from today is linked in the description. Keep learning,
+
+234
+00:14:50,755 --> 00:14:52,700
+and I will see you in the next one.

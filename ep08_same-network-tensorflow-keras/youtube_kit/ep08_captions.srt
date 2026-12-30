@@ -1,0 +1,883 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:10,286
+This is episode eight: The Same Network in TensorFlow and Keras.
+
+4
+00:00:10,736 --> 00:00:14,916
+In episode seven, we built our first neural network in PyTorch,
+
+5
+00:00:14,916 --> 00:00:17,637
+trained it on the gold customer features,
+
+6
+00:00:17,637 --> 00:00:22,348
+and saved it as churn underscore M L P underscore torch dot P T. Today,
+
+7
+00:00:22,348 --> 00:00:26,064
+we build the exact same network in TensorFlow and Keras.
+
+8
+00:00:27,866 --> 00:00:29,711
+Here is the overview of this episode.
+
+9
+00:00:30,161 --> 00:00:34,144
+First, you will feed our gold customer table into TensorFlow,
+
+10
+00:00:34,144 --> 00:00:36,038
+with a t f dot data pipeline.
+
+11
+00:00:36,488 --> 00:00:40,151
+Second, you will build the same churn network two ways,
+
+12
+00:00:40,151 --> 00:00:43,680
+with the Keras Sequential API and the Functional API.
+
+13
+00:00:44,130 --> 00:00:46,772
+Third, you will train it with compile and fit,
+
+14
+00:00:46,772 --> 00:00:51,481
+and let callbacks handle early stopping, checkpoints and TensorBoard logs for you.
+
+15
+00:00:51,930 --> 00:00:56,322
+And finally, you will put PyTorch and Keras side by side, line by line,
+
+16
+00:00:56,322 --> 00:01:00,342
+and compare their real results on customers they have never seen.
+
+17
+00:01:01,866 --> 00:01:05,014
+And here is the purpose. Why build the same model twice?
+
+18
+00:01:05,464 --> 00:01:09,362
+Because RetailPulse still needs to answer business question B1:
+
+19
+00:01:09,362 --> 00:01:12,889
+which customers will stop buying in the next ninety days?
+
+20
+00:01:12,889 --> 00:01:15,302
+Now we can answer it in TensorFlow too.
+
+21
+00:01:15,752 --> 00:01:20,154
+Because real teams use both frameworks. Once you see the same model in both,
+
+22
+00:01:20,154 --> 00:01:23,861
+you can read any project, and move between them with confidence.
+
+23
+00:01:24,311 --> 00:01:29,012
+And because you will leave with a saved Keras model, ready for episode nine,
+
+24
+00:01:29,012 --> 00:01:30,992
+where we train at scale on GPUs.
+
+25
+00:01:32,500 --> 00:01:34,224
+Let's start with where we are in the journey.
+
+26
+00:01:35,733 --> 00:01:37,891
+Here is the RetailPulse pipeline so far.
+
+27
+00:01:38,341 --> 00:01:40,415
+We ingested the raw data into Bronze,
+
+28
+00:01:40,865 --> 00:01:42,069
+cleaned it into Silver,
+
+29
+00:01:42,519 --> 00:01:46,968
+and turned it into the gold customer features table: one row per customer,
+
+30
+00:01:46,968 --> 00:01:48,952
+eight numbers, and a churn label.
+
+31
+00:01:49,402 --> 00:01:53,791
+In episode seven, PyTorch learned to predict churn from those eight numbers.
+
+32
+00:01:54,241 --> 00:01:57,107
+Today, the same Gold table goes into a Keras model.
+
+33
+00:01:57,557 --> 00:02:00,861
+And then we compare both models, on the same test customers.
+
+34
+00:02:01,311 --> 00:02:06,748
+If you are joining at this episode, run rebuild gold dot P Y from the code folder.
+
+35
+00:02:06,748 --> 00:02:11,190
+It recreates the exact same Gold table, with random seed forty two.
+
+36
+00:02:12,700 --> 00:02:14,879
+Before we code, two names to understand.
+
+37
+00:02:15,329 --> 00:02:20,148
+TensorFlow is the engine. It stores tensors, computes gradients,
+
+38
+00:02:20,148 --> 00:02:23,988
+and runs fast on CPUs, GPUs and Google's TPU chips.
+
+39
+00:02:24,438 --> 00:02:29,379
+Keras is the friendly layer on top. You describe the model with ready made layers,
+
+40
+00:02:29,379 --> 00:02:31,549
+and Keras runs the training for you.
+
+41
+00:02:31,999 --> 00:02:36,953
+Since Keras three, the same Keras code can even run on TensorFlow, JAX,
+
+42
+00:02:36,953 --> 00:02:40,234
+or PyTorch underneath. Today we use TensorFlow.
+
+43
+00:02:40,684 --> 00:02:44,678
+And TensorFlow is strong in production: serving, mobile phones,
+
+44
+00:02:44,678 --> 00:02:46,073
+and even web browsers.
+
+45
+00:02:47,600 --> 00:02:52,552
+Here is the map for today. Every step from episode seven has a twin in Keras.
+
+46
+00:02:53,002 --> 00:02:57,917
+PyTorch feeds data with a Data Loader. TensorFlow uses t f dot data.
+
+47
+00:02:58,367 --> 00:03:00,886
+PyTorch defines the model as a class.
+
+48
+00:03:00,886 --> 00:03:04,358
+Keras gives you the Sequential and Functional APIs.
+
+49
+00:03:04,808 --> 00:03:09,061
+Loss and optimizer are separate objects in PyTorch. In Keras,
+
+50
+00:03:09,061 --> 00:03:11,292
+one compile call sets them both.
+
+51
+00:03:11,742 --> 00:03:15,177
+In PyTorch you wrote the training loop yourself. In Keras,
+
+52
+00:03:15,177 --> 00:03:16,717
+fit runs the loop for you.
+
+53
+00:03:17,167 --> 00:03:21,871
+Early stopping and saving were your own if statements. In Keras they are callbacks.
+
+54
+00:03:22,321 --> 00:03:25,907
+And the saved file changes from dot P T, to dot keras.
+
+55
+00:03:27,433 --> 00:03:28,944
+Step one: feeding the data.
+
+56
+00:03:30,466 --> 00:03:33,893
+A t f dot data pipeline is like a conveyor belt.
+
+57
+00:03:33,893 --> 00:03:38,175
+It hands the model small batches of rows, one after another.
+
+58
+00:03:38,625 --> 00:03:40,766
+First, slice the table into single rows.
+
+59
+00:03:41,216 --> 00:03:44,465
+Shuffle them, so the model never learns the order of the rows.
+
+60
+00:03:44,915 --> 00:03:48,051
+Group them into batches of five hundred and twelve.
+
+61
+00:03:48,051 --> 00:03:52,354
+A batch is how many rows the model sees before it updates its weights.
+
+62
+00:03:52,804 --> 00:03:53,461
+And prefetch,
+
+63
+00:03:53,461 --> 00:03:57,552
+which prepares the next batch while the model is still busy with the current one.
+
+64
+00:03:58,002 --> 00:04:00,798
+The model simply pulls batches from the end of the belt.
+
+65
+00:04:02,300 --> 00:04:06,452
+We import TensorFlow, and a tiny helper shared by both frameworks,
+
+66
+00:04:06,452 --> 00:04:09,913
+that loads one split of the gold table as NumPy arrays.
+
+67
+00:04:10,363 --> 00:04:13,348
+We load the training split, and print its shape and churn rate.
+
+68
+00:04:13,798 --> 00:04:19,047
+Then four lines build the whole pipeline: slice, shuffle with seed forty two, batch,
+
+69
+00:04:19,047 --> 00:04:23,922
+and prefetch. Auto tune lets TensorFlow choose how much to prepare in advance.
+
+70
+00:04:24,372 --> 00:04:26,898
+Finally we count the batches, pull out one batch,
+
+71
+00:04:26,898 --> 00:04:28,702
+and print the first customer in it.
+
+72
+00:04:29,152 --> 00:04:33,719
+Here is the real output. Almost forty nine thousand active training customers,
+
+73
+00:04:33,719 --> 00:04:37,466
+with eight features each, and a churn rate of forty one percent.
+
+74
+00:04:37,466 --> 00:04:39,632
+That is ninety six batches per epoch.
+
+75
+00:04:39,632 --> 00:04:42,677
+An epoch means one full pass over the training data.
+
+76
+00:04:42,677 --> 00:04:47,185
+And each batch is a five hundred and twelve by eight tensor of thirty two bit
+
+77
+00:04:47,185 --> 00:04:47,595
+floats.
+
+78
+00:04:49,100 --> 00:04:52,748
+Step two: building the model. Keras gives us two ways to do it.
+
+79
+00:04:54,266 --> 00:04:57,515
+We import Keras and its layers, and fix the random seed.
+
+80
+00:04:57,965 --> 00:05:01,388
+The Sequential API is a straight stack of layers, top to bottom.
+
+81
+00:05:01,388 --> 00:05:02,779
+An input of eight numbers,
+
+82
+00:05:02,779 --> 00:05:06,523
+a dense layer of sixty four neurons with the ReLU activation, dropout,
+
+83
+00:05:06,523 --> 00:05:10,053
+a dense layer of thirty two, dropout again, and one output neuron.
+
+84
+00:05:10,053 --> 00:05:12,674
+Dense means every input connects to every neuron.
+
+85
+00:05:12,674 --> 00:05:16,525
+Dropout randomly switches off twenty percent of neurons during training,
+
+86
+00:05:16,525 --> 00:05:18,290
+so the model can't just memorise.
+
+87
+00:05:18,740 --> 00:05:23,169
+The Functional API builds the same thing differently. You create an Input,
+
+88
+00:05:23,169 --> 00:05:28,077
+then call each layer on the result of the previous one, like a chain of functions.
+
+89
+00:05:28,077 --> 00:05:32,925
+It looks longer, but it can wire models with several inputs, outputs or branches.
+
+90
+00:05:32,925 --> 00:05:35,200
+That is why most real projects use it.
+
+91
+00:05:35,650 --> 00:05:39,409
+One difference from PyTorch: the last layer uses a sigmoid,
+
+92
+00:05:39,409 --> 00:05:44,762
+which squashes the output into a probability between zero and one. In episode seven,
+
+93
+00:05:44,762 --> 00:05:47,311
+PyTorch output raw scores called logits,
+
+94
+00:05:47,311 --> 00:05:50,433
+and the loss function applied the sigmoid for us.
+
+95
+00:05:50,883 --> 00:05:53,926
+Then we print the model summary, and count the parameters,
+
+96
+00:05:53,926 --> 00:05:55,657
+the numbers the model will learn.
+
+97
+00:05:56,107 --> 00:06:00,986
+And here is the summary. Five hundred and seventy six weights in the first layer,
+
+98
+00:06:00,986 --> 00:06:04,962
+two thousand and eighty in the second, thirty three in the output.
+
+99
+00:06:04,962 --> 00:06:09,539
+Two thousand six hundred and eighty nine parameters in total, for both APIs.
+
+100
+00:06:09,539 --> 00:06:12,190
+Exactly the same count as our PyTorch model.
+
+101
+00:06:13,700 --> 00:06:17,219
+Step three: training. This is where Keras saves you the most code.
+
+102
+00:06:18,733 --> 00:06:20,586
+First, a new idea: callbacks.
+
+103
+00:06:20,586 --> 00:06:25,250
+A callback is a small helper that Keras calls at moments during training,
+
+104
+00:06:25,250 --> 00:06:27,039
+like the end of every epoch.
+
+105
+00:06:27,489 --> 00:06:32,188
+Early stopping ends training when the validation score has not improved for five
+
+106
+00:06:32,188 --> 00:06:34,420
+epochs, and restores the best weights.
+
+107
+00:06:34,870 --> 00:06:38,530
+Model checkpoint saves the best model so far to a file,
+
+108
+00:06:38,530 --> 00:06:40,726
+so a crash never loses your work.
+
+109
+00:06:41,176 --> 00:06:45,165
+TensorBoard writes logs that you can open as live charts in your browser.
+
+110
+00:06:45,615 --> 00:06:49,468
+And a lambda callback lets you add your own one line of code, here,
+
+111
+00:06:49,468 --> 00:06:50,445
+a progress print.
+
+112
+00:06:51,966 --> 00:06:56,347
+Here is the full training script. We load the train and validation splits.
+
+113
+00:06:56,347 --> 00:07:00,965
+Then a Normalization layer learns the mean and spread of each feature from the
+
+114
+00:07:00,965 --> 00:07:03,866
+training data, with adapt. Because it is a layer,
+
+115
+00:07:03,866 --> 00:07:06,116
+the scaling is saved inside the model.
+
+116
+00:07:06,566 --> 00:07:11,981
+This small function builds the t f dot data pipeline you just saw, for both splits.
+
+117
+00:07:11,981 --> 00:07:14,264
+Only the training data is shuffled.
+
+118
+00:07:14,714 --> 00:07:19,530
+The model is the Functional network, with the normalization layer as its first step.
+
+119
+00:07:19,980 --> 00:07:21,742
+Compile sets three things:
+
+120
+00:07:21,742 --> 00:07:25,874
+the Adam optimizer with a learning rate of one in a thousand,
+
+121
+00:07:25,874 --> 00:07:29,803
+binary cross entropy as the loss for a yes or no question,
+
+122
+00:07:29,803 --> 00:07:31,903
+and AUC as the metric we watch.
+
+123
+00:07:32,353 --> 00:07:35,778
+Then the callbacks: early stopping with a patience of five,
+
+124
+00:07:35,778 --> 00:07:40,480
+a checkpoint that keeps the best model, TensorBoard logs, and our progress print.
+
+125
+00:07:40,930 --> 00:07:45,683
+And then, one call. Fit runs up to thirty epochs, with validation after each one.
+
+126
+00:07:45,683 --> 00:07:47,502
+That's the whole training loop.
+
+127
+00:07:47,952 --> 00:07:53,268
+At the end we print the best validation AUC and save the history for our comparison.
+
+128
+00:07:53,718 --> 00:07:58,567
+Here is the real run. The loss falls quickly in the first epochs, then flattens.
+
+129
+00:07:58,567 --> 00:08:01,719
+Validation AUC climbs to about zero point six eight,
+
+130
+00:08:01,719 --> 00:08:06,143
+and when it stops improving for five epochs, early stopping ends the run,
+
+131
+00:08:06,143 --> 00:08:07,962
+and restores the best weights.
+
+132
+00:08:07,962 --> 00:08:12,871
+The checkpoint is now saved as churn underscore M L P underscore keras dot keras.
+
+133
+00:08:14,400 --> 00:08:15,525
+Now the best part.
+
+134
+00:08:15,525 --> 00:08:19,652
+Let's put episode seven's PyTorch code next to today's Keras code.
+
+135
+00:08:21,166 --> 00:08:25,849
+On the left, PyTorch. On the right, Keras. Both scripts follow the same five steps.
+
+136
+00:08:26,299 --> 00:08:29,589
+Step one, data. PyTorch scales the features by hand,
+
+137
+00:08:29,589 --> 00:08:31,866
+and batches them with a Data Loader.
+
+138
+00:08:32,316 --> 00:08:37,240
+Keras puts the scaling in a Normalization layer, and batches with t f dot data.
+
+139
+00:08:37,690 --> 00:08:41,451
+Step two, the model. PyTorch writes a class, with a forward method.
+
+140
+00:08:41,901 --> 00:08:46,996
+Keras chains layers with the Functional API. Same layer sizes, same dropout.
+
+141
+00:08:47,446 --> 00:08:51,586
+Step three, loss and optimizer. Two separate objects in PyTorch,
+
+142
+00:08:52,036 --> 00:08:53,662
+and one compile call in Keras.
+
+143
+00:08:54,112 --> 00:08:58,450
+Step four, training. In PyTorch, we wrote everything: the epoch loop,
+
+144
+00:08:58,450 --> 00:09:03,541
+the batch loop, zero grad, backward, step, evaluation, early stopping and saving.
+
+145
+00:09:03,991 --> 00:09:07,891
+In Keras, the same work is a list of callbacks, and one call to fit.
+
+146
+00:09:08,341 --> 00:09:13,357
+Step five, report and save. PyTorch gives you full control, which researchers love.
+
+147
+00:09:13,357 --> 00:09:17,406
+Keras gives you less code, which teams shipping to production love.
+
+148
+00:09:17,406 --> 00:09:20,850
+Neither is better. They are two styles for the same math.
+
+149
+00:09:22,366 --> 00:09:26,715
+Now an honest comparison. We load the test split, the newest snapshot,
+
+150
+00:09:26,715 --> 00:09:28,828
+which neither model has ever seen.
+
+151
+00:09:28,828 --> 00:09:33,736
+We flag a customer as at risk when their churn probability is above the average
+
+152
+00:09:33,736 --> 00:09:35,476
+churn rate of forty percent.
+
+153
+00:09:35,926 --> 00:09:39,402
+To load the PyTorch model, we must declare its class again,
+
+154
+00:09:39,402 --> 00:09:44,233
+because a PyTorch file stores the weights, not the code. Then we load the weights,
+
+155
+00:09:44,233 --> 00:09:48,121
+apply the saved scaling, and run the sigmoid to get probabilities.
+
+156
+00:09:48,571 --> 00:09:53,372
+Keras needs one line. The dot keras file stores the architecture, the weights,
+
+157
+00:09:53,372 --> 00:09:55,403
+and even the normalization layer.
+
+158
+00:09:55,853 --> 00:10:00,710
+We also retrain the episode six XGBoost baseline on the same features,
+
+159
+00:10:00,710 --> 00:10:01,751
+as a yardstick.
+
+160
+00:10:02,201 --> 00:10:06,978
+Then we print ROC AUC, PR AUC, F1 and accuracy for all three,
+
+161
+00:10:06,978 --> 00:10:11,755
+and check how often PyTorch and Keras make the same decision.
+
+162
+00:10:12,205 --> 00:10:16,309
+And here are the real results. PyTorch and Keras land on top of each other:
+
+163
+00:10:16,309 --> 00:10:19,099
+both score a ROC AUC of zero point six eight three.
+
+164
+00:10:19,099 --> 00:10:22,710
+They make the same decision for ninety eight percent of customers,
+
+165
+00:10:22,710 --> 00:10:26,649
+and their probabilities have a correlation of zero point nine nine five.
+
+166
+00:10:26,649 --> 00:10:30,862
+And both are slightly ahead of the XGBoost baseline, at zero point six eight.
+
+167
+00:10:32,366 --> 00:10:33,803
+Let's pull out the key numbers.
+
+168
+00:10:34,253 --> 00:10:36,436
+PyTorch scores zero point six eight three,
+
+169
+00:10:36,886 --> 00:10:39,637
+Keras scores the same, zero point six eight three,
+
+170
+00:10:40,087 --> 00:10:42,428
+they agree on ninety eight percent of decisions,
+
+171
+00:10:42,878 --> 00:10:47,349
+and both have exactly two thousand six hundred and eighty nine parameters.
+
+172
+00:10:47,349 --> 00:10:49,767
+The framework did not change the answer.
+
+173
+00:10:49,767 --> 00:10:53,211
+The data and the features decide how good a model can be.
+
+174
+00:10:54,733 --> 00:10:56,543
+Here are the charts from the real runs.
+
+175
+00:10:56,993 --> 00:10:59,556
+On the left, validation AUC per epoch.
+
+176
+00:10:59,556 --> 00:11:04,951
+The PyTorch and Keras lines climb at the same pace and settle at the same level.
+
+177
+00:11:05,401 --> 00:11:07,970
+On the right, the ROC curves on test data.
+
+178
+00:11:07,970 --> 00:11:11,516
+The higher above the dashed random guess line, the better.
+
+179
+00:11:11,516 --> 00:11:13,473
+All three models almost overlap.
+
+180
+00:11:13,923 --> 00:11:15,713
+There is clearly room to grow,
+
+181
+00:11:15,713 --> 00:11:20,188
+and that is exactly what tuning and better features will do in episode ten.
+
+182
+00:11:21,700 --> 00:11:26,105
+Finally, let's use the saved Keras model, the way the RetailPulse app will.
+
+183
+00:11:27,633 --> 00:11:33,745
+We load churn underscore M L P underscore keras dot keras. No class to rewrite,
+
+184
+00:11:33,745 --> 00:11:34,983
+no scaling code.
+
+185
+00:11:35,433 --> 00:11:38,573
+Here are three brand new customers, with raw numbers:
+
+186
+00:11:38,573 --> 00:11:42,957
+a loyal customer who bought three days ago, a customer who is cooling off,
+
+187
+00:11:42,957 --> 00:11:45,504
+and one who has gone quiet for over a year.
+
+188
+00:11:45,954 --> 00:11:50,702
+We predict their churn probabilities, and flag anyone above the average churn rate.
+
+189
+00:11:51,152 --> 00:11:54,248
+The loyal customer gets twenty five percent, and is fine.
+
+190
+00:11:54,248 --> 00:11:57,995
+The customer who went quiet gets ninety six percent, clearly at risk.
+
+191
+00:11:57,995 --> 00:12:01,579
+And the cooling customer sits right on the line, at forty percent,
+
+192
+00:12:01,579 --> 00:12:05,055
+just under our threshold. In practice, that is someone to watch.
+
+193
+00:12:05,055 --> 00:12:09,183
+A list like this is something RetailPulse's marketing team can act on today,
+
+194
+00:12:09,183 --> 00:12:10,377
+with a win back offer.
+
+195
+00:12:11,900 --> 00:12:13,423
+So which framework should you use?
+
+196
+00:12:13,873 --> 00:12:17,141
+Pick PyTorch when you want full control of every step,
+
+197
+00:12:17,141 --> 00:12:20,288
+or work with large language models and Hugging Face.
+
+198
+00:12:20,738 --> 00:12:24,132
+Pick Keras when you want fast experiments with less code,
+
+199
+00:12:24,132 --> 00:12:26,633
+and an easy path to production and mobile.
+
+200
+00:12:27,083 --> 00:12:31,982
+Underneath, the concepts are identical: tensors, layers, a loss, an optimizer,
+
+201
+00:12:31,982 --> 00:12:32,673
+and epochs.
+
+202
+00:12:33,123 --> 00:12:37,579
+And formats like ONNX, and Keras three, let you move models between them.
+
+203
+00:12:37,579 --> 00:12:40,265
+So learn both, and you can work on any team.
+
+204
+00:12:41,766 --> 00:12:43,539
+Let's recap what we covered today.
+
+205
+00:12:43,989 --> 00:12:48,156
+We fed the Gold table to TensorFlow with a t f dot data pipeline.
+
+206
+00:12:48,606 --> 00:12:52,458
+We built the same network with the Sequential and Functional APIs.
+
+207
+00:12:52,908 --> 00:12:56,558
+We trained it with compile, fit, and callbacks for early stopping,
+
+208
+00:12:56,558 --> 00:12:58,106
+checkpoints and TensorBoard.
+
+209
+00:12:58,556 --> 00:13:02,761
+We compared PyTorch and Keras side by side, and got the same results.
+
+210
+00:13:03,211 --> 00:13:07,050
+And we saved the Keras model, and used it on brand new customers.
+
+211
+00:13:07,500 --> 00:13:11,545
+You now have the churn model in both frameworks. In episode nine,
+
+212
+00:13:11,545 --> 00:13:14,283
+we'll train at scale: GPUs, mixed precision,
+
+213
+00:13:14,283 --> 00:13:17,145
+and distributed training across many machines,
+
+214
+00:13:17,145 --> 00:13:20,692
+so these models can learn from the full RetailPulse data.
+
+215
+00:13:22,200 --> 00:13:25,696
+Thanks for watching! If this episode helped you, hit the like button.
+
+216
+00:13:26,146 --> 00:13:28,522
+Subscribe to the channel and tap the bell,
+
+217
+00:13:28,522 --> 00:13:32,029
+so you never miss an episode of Machine Learning From Scratch.
+
+218
+00:13:32,479 --> 00:13:34,838
+Tell me in the comments what you want to build,
+
+219
+00:13:34,838 --> 00:13:38,503
+and share this video with a friend who is starting with machine learning.
+
+220
+00:13:38,952 --> 00:13:42,731
+All the code from today is linked in the description. Keep learning,
+
+221
+00:13:42,731 --> 00:13:44,677
+and I will see you in the next one.

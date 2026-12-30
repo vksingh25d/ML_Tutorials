@@ -1,0 +1,9 @@
+Epoch 1/4
+965/965 - 28s - 29ms/step - loss: 0.5150
+Epoch 2/4
+965/965 - 37s - 39ms/step - loss: 0.2764
+Epoch 3/4
+965/965 - 58s - 60ms/step - loss: 0.2396
+Epoch 4/4
+965/965 - 73s - 76ms/step - loss: 0.2265
+Matrix factorisation (TF)    Recall@10 0.034   NDCG@10 0.024

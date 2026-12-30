@@ -1,0 +1,370 @@
+episode: 6
+title: "Classical ML Baseline: scikit-learn & XGBoost"
+short_title: "Classical ML Baseline"
+subtitle: "Pipelines, logistic regression, random forest & XGBoost for churn"
+slug: classical-ml-baseline-sklearn-xgboost
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode six: the Classical Machine Learning Baseline, with scikit-learn and XGBoost."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Load the Gold churn features", sub: "Time-based train, validation and test splits from episode 5", icon: workspace_premium, color: gold, say: "First, we load the Gold churn features we built in episode five, with their time-based train, validation and test splits."}
+    - {text: "Train four classic models", sub: "Pipelines, logistic regression, random forest, XGBoost", icon: model_training, color: cyan, say: "Second, we train four classic models: a dummy guess, logistic regression inside a pipeline, a random forest, and XGBoost."}
+    - {text: "Measure them the right way", sub: "Precision, recall, F1, ROC-AUC, PR-AUC, confusion matrix", icon: fact_check, color: violet, say: "Third, we measure them properly, with precision, recall, F1, R O C A U C, P R A U C and the confusion matrix."}
+    - {text: "Turn scores into business decisions", sub: "Choose the threshold that costs the least money", icon: paid, color: green, say: "And finally, we turn model scores into a business decision, by choosing the threshold that costs RetailPulse the least money."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why build classical models, before neural networks?"
+  points:
+    - {text: "B1: find customers before they leave", sub: "Which customers will stop buying in the next 90 days?", icon: person_off, color: pink, say: "Because RetailPulse wants to answer business question B1: which customers will stop buying in the next ninety days, so it can win them back in time."}
+    - {text: "A baseline tells you if deep learning is worth it", sub: "Fast, cheap, explainable, and often very strong", icon: leaderboard, color: cyan, say: "Because a baseline tells you whether deep learning is worth it at all. Classical models are fast, cheap and easy to explain, and on tables like ours they are often very strong."}
+    - {text: "You leave with the score to beat", sub: "Episodes 7 and 8 must beat it in PyTorch and Keras", icon: emoji_events, color: yellow, say: "And because you will leave with a clear score to beat. In episodes seven and eight, our PyTorch and Keras neural networks have to beat this number."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Where We Left Off"
+    sub: "Gold features, ready for a model"
+    color: gold
+    chapter: "Where we left off"
+    say: "Let's start where episode five ended."
+
+  - type: diagram
+    kicker: "Today's journey"
+    title: "From Gold features to a baseline to beat"
+    chapter: "Where we left off"
+    color: gold
+    say: "In episode five, we turned clean Silver data into Gold features, one row per customer. Today we take that table all the way to a business decision."
+    nodes:
+      - {label: "Gold", sub: "gold.customer_features", icon: workspace_premium, color: gold, say: "We start from the Gold table, customer features."}
+      - {label: "Split by time", sub: "Train past, test future", icon: timeline, color: cyan, say: "It is already split by time: we train on the past and test on the future."}
+      - {label: "Pipeline", sub: "Scale, then model", icon: account_tree, color: blue, say: "We wrap preparation and model into one pipeline."}
+      - {label: "Models", sub: "LogReg, forest, XGBoost", icon: model_training, color: violet, say: "We train several models,"}
+      - {label: "Metrics", sub: "Beyond accuracy", icon: fact_check, color: pink, say: "measure them with the right metrics,"}
+      - {label: "Decision", sub: "Threshold + cost", icon: paid, color: green, say: "and finally pick the threshold that saves the most money."}
+    caption: "Problem B1 · binary classification · label: churned_next_90d · seed 42"
+    caption_say: "This is binary classification. The label is churned next ninety days: one if the customer did not buy anything in the next ninety days, zero if they did."
+
+  - type: code
+    kicker: "Step 1 · Load Gold"
+    title: "Load the Gold table and its time splits"
+    chapter: "Load the Gold data"
+    color: gold
+    file: code/load_gold.py
+    output_file: outputs/load_gold.txt
+    run: "python make_gold.py && python load_gold.py"
+    layout: stack
+    steps:
+      - {lines: "1-2", say: "Let's write code. If you are joining here, the script make gold dot py rebuilds episode five's Gold table in about a minute, from the same seeded data. We import pandas and a small shared file with our eight feature names and the target column."}
+      - {lines: "4-5", say: "We read the Gold Parquet file and print how many rows and features we have."}
+      - {lines: "7-11", say: "Each split is a snapshot of every active customer on one date. Train is the end of 2023, validation is March 2024, and test is June 2024. We print the size and the churn rate of each one."}
+      - {lines: "13", say: "And we peek at three rows."}
+      - {output: true, say: "A hundred and forty five thousand rows and eight features. Each split has about forty eight thousand active customers, and about forty percent of them churn. That is our class balance: roughly six stay for every four who leave."}
+
+  - type: cards
+    kicker: "The idea"
+    title: "What is a baseline?"
+    chapter: "What is a baseline"
+    color: cyan
+    columns: 2
+    text: "Start simple. Every fancier model must prove it is better than these."
+    say: "Before we train anything, what is a baseline? It is the simplest reasonable model, the score every fancier model has to beat. We will climb a ladder of four."
+    items:
+      - {text: "Dummy classifier", sub: "Always predicts the most common answer: 'stays'", icon: casino, color: muted, say: "First, a dummy model that always predicts the most common answer, stays. It learns nothing, and that is the point."}
+      - {text: "Logistic regression", sub: "A weighted sum of features, squashed into a probability", icon: functions, color: cyan, say: "Second, logistic regression. It multiplies each feature by a weight, adds them up, and squashes the result into a probability between zero and one."}
+      - {text: "Random forest", sub: "Hundreds of decision trees that vote", icon: forest, color: green, say: "Third, a random forest: hundreds of decision trees, each trained on a random sample, that vote together."}
+      - {text: "Gradient boosting: XGBoost", sub: "Trees added one by one, each fixing the last one's mistakes", icon: bolt, color: orange, say: "And fourth, gradient boosting with XGBoost. It adds small trees one at a time, and each new tree fixes the mistakes of the trees before it."}
+
+  - type: section
+    number: "02"
+    title: "Pipelines & Logistic Regression"
+    sub: "Your first real churn model"
+    color: cyan
+    chapter: "Logistic regression"
+    say: "Let's train our first real model."
+
+  - type: diagram
+    kicker: "scikit-learn Pipeline"
+    title: "Preparation and model, glued together"
+    chapter: "Logistic regression"
+    color: blue
+    say: "In scikit-learn, we use a pipeline. A pipeline glues the data preparation and the model into one object."
+    nodes:
+      - {label: "8 features", sub: "Days, counts, dollars", icon: table_chart, color: gold, say: "Our eight features live on very different scales: days, counts and dollars."}
+      - {label: "StandardScaler", sub: "Mean 0, std 1", icon: straighten, color: blue, say: "A standard scaler puts them all on the same scale, with mean zero and standard deviation one."}
+      - {label: "LogisticRegression", sub: "Weights + sigmoid", icon: functions, color: cyan, say: "Then logistic regression learns one weight per feature."}
+      - {label: "P(churn)", sub: "0.0 to 1.0", icon: percent, color: green, say: "And out comes a churn probability."}
+    caption: "fit() learns the scaling from training data only  ·  no leakage into validation or test"
+    caption_say: "The big win: when we call fit, the scaler learns its averages from training data only. So no information leaks from the future into our model."
+
+  - type: code
+    kicker: "Step 2 · Logistic regression"
+    title: "Dummy guess vs. logistic regression"
+    chapter: "Logistic regression"
+    color: cyan
+    file: code/train_logreg.py
+    output_file: outputs/train_logreg.txt
+    steps:
+      - {lines: "1-8", say: "We import the dummy classifier, logistic regression, the pipeline helper, the standard scaler, and two metrics."}
+      - {lines: "10-12", say: "We load the splits. X holds the features, and y holds the answers."}
+      - {lines: "14-15", say: "First, the dummy model. It always says stays. We check its accuracy on validation data."}
+      - {lines: "17-19", say: "Now the real model: make pipeline chains the scaler and logistic regression. Class weight balanced tells the model that the rarer churners matter just as much as the customers who stay."}
+      - {lines: "20-22", say: "predict proba gives a churn probability for every customer. We report accuracy, and R O C A U C, which we'll explain in a minute."}
+      - {lines: "24-26", say: "Then we print the learned weights, one per feature, and save the model with joblib."}
+      - {output: true, say: "Look at this. The dummy model is sixty percent accurate while learning nothing! Logistic regression gets sixty six percent, and an R O C A U C of zero point six seven six. The biggest weight, by far, is recency days: the longer since the last purchase, the higher the churn risk. Sessions and review sentiment have negative weights: customers who visit the site and write happier reviews are less likely to leave. Makes sense!"}
+
+  - type: code_compare
+    kicker: "Connect the dots"
+    title: "Logistic regression is just one neuron"
+    chapter: "Logistic regression in PyTorch & Keras"
+    color: violet
+    say: "Here's a secret that connects this episode to the next two. Logistic regression is a neural network with exactly one neuron. Let's build it in PyTorch and in TensorFlow."
+    left: {file: code/logreg_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/logreg_keras.py, label: "TensorFlow / Keras", color: tf}
+    steps:
+      - {side: left, lines: "8-10", say: "In PyTorch, we scale the features by hand using the training mean and standard deviation, then turn them into tensors."}
+      - {side: left, lines: "12-14", say: "A linear layer with eight inputs and one output is our single neuron. The loss is binary cross entropy, and pos weight plays the role of class weight balanced."}
+      - {side: left, lines: "15-19", say: "Then the training loop from episode two: zero the gradients, compute the loss, call backward, and step the optimizer."}
+      - {side: left, lines: "21-24", say: "To score it, we scale the validation data with the same training statistics, and a sigmoid turns the output into a churn probability."}
+      - {side: right, lines: "8-9", say: "In Keras, a Normalization layer learns the scaling with adapt."}
+      - {side: right, lines: "11-14", say: "A dense layer with one unit and a sigmoid is the same single neuron. Compile picks the optimizer and the loss."}
+      - {side: right, lines: "15-17", say: "And fit runs the training loop for us, with the same class weights."}
+      - {side: right, lines: "19-21", say: "Predict gives the churn probabilities, scored exactly the same way."}
+      - {side: both, say: "Same model, same data, two frameworks."}
+
+  - type: stats
+    kicker: "Actual results · validation ROC-AUC"
+    title: "Three libraries, one answer"
+    chapter: "Logistic regression in PyTorch & Keras"
+    color: violet
+    say: "And the real results on validation data agree."
+    items:
+      - {value: "0.676", label: "scikit-learn", sub: "LogisticRegression pipeline", icon: functions, color: cyan, say: "scikit-learn scores zero point six seven six,"}
+      - {value: "0.676", label: "PyTorch", sub: "nn.Linear(8, 1) + training loop", icon: local_fire_department, color: torch, say: "PyTorch scores zero point six seven six,"}
+      - {value: "0.674", label: "TensorFlow / Keras", sub: "Dense(1, sigmoid) + fit()", icon: hub, color: tf, say: "and Keras scores zero point six seven four. Tiny differences come from different optimisers, but it is the same model."}
+    caption: "Episodes 7 and 8 add hidden layers to this exact neuron"
+    caption_say: "In episodes seven and eight, we will stack more of these neurons into hidden layers, and see whether that beats the classics."
+
+  - type: section
+    number: "03"
+    title: "Trees: Random Forest & XGBoost"
+    sub: "Models that learn if-then rules"
+    color: green
+    chapter: "Random forest & XGBoost"
+    say: "Next, let's try models built from decision trees."
+
+  - type: cards
+    kicker: "How trees learn"
+    title: "From one tree to a boosted forest"
+    chapter: "Random forest & XGBoost"
+    color: green
+    columns: 3
+    say: "A decision tree learns a chain of if then questions, like: has it been more than sixty days since the last purchase? Trees are powerful, because they find non-linear patterns and need no scaling."
+    items:
+      - {text: "Decision tree", sub: "If recency > 60 days and sessions = 0 then churn", icon: account_tree, color: cyan, say: "One tree is easy to read, but it overfits: it memorises the training data."}
+      - {text: "Random forest = bagging", sub: "Many deep trees on random samples, averaged", icon: forest, color: green, say: "A random forest fixes that with bagging. Many trees, each trained on a random sample of rows and features, and their votes are averaged."}
+      - {text: "XGBoost = boosting", sub: "Small trees in sequence, each fixing the errors so far", icon: bolt, color: orange, say: "XGBoost uses boosting. It builds small trees in sequence, and each one focuses on the errors left by the trees so far. It is a favourite in Kaggle competitions and in industry for tables."}
+
+  - type: code
+    kicker: "Step 3 · Trees"
+    title: "Train a random forest and XGBoost"
+    chapter: "Random forest & XGBoost"
+    color: orange
+    file: code/train_trees.py
+    output_file: outputs/train_trees.txt
+    steps:
+      - {lines: "1-9", say: "We import the random forest from scikit-learn, and the XGB classifier from the XGBoost library, and load the same splits."}
+      - {lines: "11-14", say: "The forest gets three hundred trees. Min samples leaf of fifty stops each tree from memorising tiny groups of customers. Random state forty two makes it repeatable."}
+      - {lines: "16-19", say: "XGBoost gets up to two thousand small trees of depth four, a small learning rate, and random sampling of rows and columns. Scale pos weight balances the classes, and early stopping rounds of a hundred means: stop when the validation score hasn't improved for a hundred trees."}
+      - {lines: "20-21", say: "We pass the validation set as the eval set, so XGBoost can watch its own progress, and print the best score."}
+      - {lines: "23-24", say: "And we save both models."}
+      - {output: true, say: "The random forest reaches zero point six eight oh, and XGBoost zero point six eight two, a small step up from logistic regression. Early stopping picked tree number sixty three, out of two thousand. That saved a lot of compute and avoided overfitting."}
+
+  - type: section
+    number: "04"
+    title: "Measuring Success"
+    sub: "Why accuracy is not enough"
+    color: violet
+    chapter: "Classification metrics"
+    say: "Now the most important part. How do we know which model is actually best?"
+
+  - type: cards
+    kicker: "Classification metrics"
+    title: "Six numbers, six questions"
+    chapter: "Classification metrics"
+    color: violet
+    columns: 3
+    say: "Remember, the dummy model was sixty percent accurate by doing nothing. So accuracy alone can fool us. Each metric answers a different question."
+    items:
+      - {text: "Accuracy", sub: "How often are we right overall? Fooled by imbalance", icon: done_all, color: muted, say: "Accuracy: how often are we right overall. It is easily fooled when one class is rare."}
+      - {text: "Precision", sub: "Of customers we flag, how many really churn?", icon: track_changes, color: cyan, say: "Precision: of the customers we flag as churners, how many really churn. Low precision wastes vouchers."}
+      - {text: "Recall", sub: "Of real churners, how many did we catch?", icon: filter_alt, color: green, say: "Recall: of all the real churners, how many did we catch. Low recall loses customers."}
+      - {text: "F1 score", sub: "Balance of precision and recall", icon: balance, color: yellow, say: "F1 balances precision and recall in one number."}
+      - {text: "ROC-AUC", sub: "How well are churners ranked above stayers?", icon: show_chart, color: orange, say: "R O C A U C asks: if we pick one churner and one stayer at random, how often does the churner get the higher score. Point five is a coin flip, one is perfect."}
+      - {text: "PR-AUC", sub: "Precision across every recall level", icon: query_stats, color: pink, say: "And P R A U C measures precision across every level of recall. It is the honest metric when the positive class is rare."}
+
+  - type: code
+    kicker: "Step 4 · Evaluate"
+    title: "Score every model on the unseen test month"
+    chapter: "Model comparison"
+    color: violet
+    file: code/evaluate.py
+    output_file: outputs/evaluate.txt
+    layout: stack
+    steps:
+      - {lines: "1-7", say: "We import every metric from scikit-learn."}
+      - {lines: "9-16", say: "Then load the test split. This is the June 2024 snapshot, which no model has ever seen. We load all four models into one dictionary."}
+      - {lines: "18-27", say: "For each model, we get churn probabilities, turn them into yes or no answers at a threshold of zero point five, and compute all six metrics into one table."}
+      - {lines: "29-30", say: "And we count the confusion matrix for XGBoost."}
+      - {output: true, say: "Here is the leaderboard. The dummy model's precision and recall are zero: it never catches a single churner. All three real models are close. XGBoost is best, with an R O C A U C of zero point six seven nine and a P R A U C of zero point six three nine. Logistic regression is only a little behind. A score near zero point seven means churn is genuinely hard to predict from eight numbers per customer, and that leaves room for the neural networks."}
+
+  - type: image
+    kicker: "Actual results · test set"
+    title: "The confusion matrix: where XGBoost is right and wrong"
+    chapter: "Confusion matrix"
+    color: pink
+    image: charts/confusion_matrix.png
+    say: "A confusion matrix shows the four possible outcomes for every customer in the test month."
+    notes:
+      - {text: "TP 9,654: churners we caught", icon: verified, say: "True positives: nine thousand six hundred and fifty four churners we correctly flagged."}
+      - {text: "FN 9,330: churners we missed", icon: warning, say: "False negatives: nine thousand three hundred and thirty churners we missed. At this threshold we catch only about half of them."}
+      - {text: "FP 6,702: loyal customers flagged", icon: mark_email_read, say: "False positives: six thousand seven hundred and two loyal customers flagged by mistake. They get a voucher they didn't need."}
+      - {text: "TN 22,348: stayers left alone", icon: thumb_up, say: "And true negatives: twenty two thousand customers correctly left alone."}
+
+  - type: image
+    kicker: "Actual results · test set"
+    title: "ROC and precision-recall curves"
+    chapter: "ROC and PR curves"
+    color: orange
+    image: charts/roc_pr.png
+    say: "These curves show every possible threshold at once."
+    notes:
+      - {text: "Clearly above the random-guess line", icon: trending_up, say: "On the left, the R O C curves sit clearly above the dashed random guess line, but far from the perfect top left corner."}
+      - {text: "The three models almost overlap", icon: compare_arrows, say: "The three models almost sit on top of each other. Our features carry most of the signal, not the algorithm."}
+      - {text: "Precision falls as recall rises", icon: insights, say: "On the right, precision starts near ninety percent for the riskiest customers, and falls towards the forty percent base rate as we try to catch every churner. Catching more churners always costs more false alarms."}
+
+  - type: image
+    kicker: "Actual results · explainability"
+    title: "What drives the XGBoost prediction?"
+    chapter: "Feature importance"
+    color: yellow
+    image: charts/feature_importance.png
+    say: "XGBoost can also tell us which features it relied on most."
+    notes:
+      - {text: "Frequency + recency: 78% of the gain", icon: history, say: "Purchase frequency provides forty two percent of the gain, and recency thirty six percent. Together, almost eighty percent."}
+      - {text: "Monetary 9%, sessions 5%, sentiment 3%", icon: payments, say: "Spend in the last ninety days adds nine percent, website sessions five percent, and review sentiment three percent."}
+      - {text: "Others under 2%: next episodes can do better", icon: lightbulb, say: "The rest are below two percent. Review sentiment is weak as a single star average, and in episode twelve we'll get much richer signals from the review text itself."}
+
+  - type: section
+    number: "05"
+    title: "Threshold & Business Cost"
+    sub: "From probabilities to dollars"
+    color: green
+    chapter: "Threshold and business cost"
+    say: "A model gives probabilities. The business needs decisions. Let's connect the two."
+
+  - type: cards
+    kicker: "The business rule"
+    title: "Every mistake has a price"
+    chapter: "Threshold and business cost"
+    color: green
+    columns: 2
+    text: "Contact a customer if their churn score is above the threshold. But which threshold?"
+    say: "RetailPulse will send a retention voucher to every customer whose churn score is above a threshold. Both kinds of mistake cost money."
+    items:
+      - {text: "Voucher: $20 per customer contacted", sub: "False positives waste vouchers", icon: sell, color: yellow, say: "Each voucher costs twenty dollars, so false positives waste money."}
+      - {text: "Missed churner: $40 of lost margin", sub: "False negatives lose customers", icon: money_off, color: red, say: "But each churner we miss costs forty dollars of lost margin. Missing a churner is twice as bad as a wasted voucher."}
+
+  - type: code
+    kicker: "Step 5 · Threshold"
+    title: "Find the threshold with the lowest cost"
+    chapter: "Threshold and business cost"
+    color: green
+    file: code/threshold.py
+    output_file: outputs/threshold.txt
+    layout: stack
+    steps:
+      - {lines: "6-11", say: "We write the business rule as a cost function: twenty dollars for every customer we contact, plus forty dollars for every churner we fail to contact."}
+      - {lines: "13-17", say: "We load XGBoost and score the validation and test customers."}
+      - {lines: "19-21", say: "Then we try every threshold from zero point zero five to zero point nine five, and keep the cheapest one. Notice we choose it on validation data, never on test data."}
+      - {lines: "23-28", say: "Finally, we compare four strategies on the test month: contact nobody, contact everyone, the default threshold of zero point five, and our tuned threshold."}
+      - {lines: "30-31", say: "And we save the chosen threshold next to the model."}
+      - {output: true, say: "Contacting nobody costs fifteen thousand eight hundred dollars per thousand customers. Contacting everyone costs twenty thousand, even worse than doing nothing! The default threshold costs fourteen thousand five hundred and eighty. Our tuned threshold of zero point six contacts only the riskiest nineteen percent, catches thirty five percent of churners, and costs fourteen thousand and forty one dollars, the cheapest option."}
+
+  - type: image
+    kicker: "Actual results · validation"
+    title: "The cost curve has a sweet spot"
+    chapter: "Threshold and business cost"
+    color: green
+    image: charts/cost_threshold.png
+    say: "Here is the cost curve behind that choice."
+    notes:
+      - {text: "Too low: vouchers for everyone", icon: campaign, say: "With a low threshold, we send vouchers to almost everyone, and the cost climbs to twenty thousand dollars."}
+      - {text: "Too high: churners slip away", icon: person_off, say: "With a high threshold, we miss more and more churners, and the cost climbs again."}
+      - {text: "Sweet spot at 0.60, not 0.50", icon: track_changes, say: "The sweet spot is zero point six, not the default zero point five. The right threshold comes from the business, not from the algorithm."}
+
+  - type: stats
+    kicker: "Actual results · test month"
+    title: "The baseline in business terms"
+    chapter: "Results"
+    color: yellow
+    say: "So, here is what our classical baseline delivers on the unseen test month."
+    items:
+      - {value: "0.679", label: "ROC-AUC (XGBoost)", sub: "vs 0.500 for a coin flip", icon: show_chart, color: orange, say: "An R O C A U C of zero point six seven nine."}
+      - {value: "19", unit: "%", label: "Customers contacted", sub: "the riskiest, at threshold 0.60", icon: filter_alt, color: green, say: "Only the riskiest nineteen percent of customers get a voucher."}
+      - {value: "$14,041", label: "Cost per 1,000 customers", sub: "vs $15,809 doing nothing", icon: savings, color: yellow, say: "Fourteen thousand dollars per thousand customers, instead of fifteen thousand eight hundred by doing nothing."}
+      - {value: "11", unit: "%", label: "Churn cost saved", sub: "$539 per 1k better than threshold 0.5", icon: paid, color: cyan, say: "That is eleven percent of the churn cost saved, and it beats the default threshold by over five hundred dollars per thousand customers. Across a hundred and eighty million customers, that adds up fast."}
+
+  - type: table
+    kicker: "Handoff to episodes 7 & 8"
+    title: "The baseline to beat (test month)"
+    chapter: "The baseline to beat"
+    color: cyan
+    columns: ["Model", "ROC-AUC", "PR-AUC", "F1 @0.5", "Role"]
+    column_colors: [muted, orange, pink, yellow, green]
+    say: "And here is our scoreboard. These are the numbers the neural networks must beat."
+    rows:
+      - {cells: ["Dummy (always 'stays')", "0.500", "0.395", "0.000", "Sanity check"], say: "The dummy model is our floor."}
+      - {cells: ["Logistic regression", "0.674", "0.632", "0.546", "Simple, explainable"], say: "Logistic regression is simple and explainable."}
+      - {cells: ["Random forest", "0.678", "0.638", "0.541", "Robust ensemble"]}
+      - {cells: ["XGBoost", "0.679", "0.639", "0.546", "Baseline to beat"], say: "And XGBoost, with zero point six seven nine, is the baseline to beat. Saved as churn baseline X G B, with its business threshold."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Loaded Gold churn features with time-based splits", say: "We loaded the Gold churn features, split by time."}
+      - {text: "Pipelines: scaling + model in one leak-free object", say: "We built a scikit-learn pipeline that keeps scaling leak free."}
+      - {text: "LogReg = one neuron, in sklearn, PyTorch and Keras", say: "We saw that logistic regression is one neuron, in scikit-learn, PyTorch and Keras."}
+      - {text: "Random forest (bagging) vs XGBoost (boosting)", say: "We trained a random forest and XGBoost, with early stopping."}
+      - {text: "Accuracy lies: use precision, recall, F1, ROC-AUC, PR-AUC", say: "We learned why accuracy lies, and which metrics to use instead."}
+      - {text: "Business threshold 0.60 cuts churn cost by 11%", say: "And we chose a business threshold that cuts the cost of churn by eleven percent."}
+    handoff: "Baseline to beat: XGBoost ROC-AUC 0.679, PR-AUC 0.639"
+    handoff_say: "Our baseline to beat is XGBoost, with an R O C A U C of zero point six seven nine. In episode seven, we'll build our first real neural network in PyTorch, with datasets, data loaders and a full training loop, and see if it can beat it."
+
+thumbnail:
+  lines: ["BEAT THIS", "*BASELINE*"]
+  chips: [["EP 6 · CHURN", [34, 211, 238]], ["scikit-learn", [250, 204, 21]], ["XGBoost", [251, 146, 60]]]
+
+short:
+  say:
+    - "Before you train a neural network, train a baseline."
+    - "Our dummy model scored sixty percent accuracy, by never catching a single churner."
+    - "XGBoost reached an R O C A U C of zero point six eight, the score our neural networks must beat."
+    - "And choosing the right threshold cut the cost of churn by eleven percent."
+    - "Episode six is live. Subscribe for the full series!"
+  points:
+    - "60% accuracy that catches zero churners"
+    - "Logistic regression, random forest, XGBoost"
+    - "ROC-AUC 0.679 on the unseen test month"
+    - "Business threshold cuts churn cost 11%"
+
+youtube:
+  title: "Classical ML Baseline: scikit-learn & XGBoost for Churn | Machine Learning From Scratch Ep 6"
+  hook: "Before deep learning, build a baseline you can trust. In episode 6 we predict which RetailPulse customers will stop buying in the next 90 days with scikit-learn pipelines, logistic regression, random forests and XGBoost, measure them with precision, recall, F1, ROC-AUC and PR-AUC, and pick the threshold that cuts the cost of churn by 11%. Logistic regression is also built as one neuron in PyTorch and Keras."
+  tags: ["scikit-learn tutorial", "xgboost tutorial", "churn prediction", "logistic regression", "random forest", "gradient boosting", "classification metrics", "confusion matrix", "roc auc", "precision recall", "threshold tuning", "machine learning baseline", "pytorch tutorial", "tensorflow tutorial", "machine learning course", "ml for beginners"]
+  hashtags: ["#MachineLearning", "#XGBoost", "#ScikitLearn", "#PyTorch", "#TensorFlow", "#DataScience"]
+  pinned_comment: "Episode 6 of 20 is live! Our XGBoost baseline scores ROC-AUC 0.679. Do you think the PyTorch neural network in episode 7 will beat it? Tell me below. Code is linked in the description."

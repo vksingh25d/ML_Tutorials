@@ -1,0 +1,5 @@
+NumPy:  (2000000, 2) float64
+Torch:  (2000000, 2) torch.float64
+TF:     (2000000, 2) float64
+ndim: 0 1 2
+MB: 32.0 -> 16.0

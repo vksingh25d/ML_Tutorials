@@ -1,0 +1,23 @@
+{
+  "model": "churn_mlp_torch",
+  "version": "1.0",
+  "owner": "RetailPulse ML team",
+  "intended_use": "rank customers for retention offers; human approves spend",
+  "training_data": "gold.customer_features (seed 42)",
+  "features": [
+    "recency_days",
+    "frequency_90d",
+    "monetary_90d",
+    "avg_basket",
+    "return_rate",
+    "sessions_30d",
+    "tenure_days",
+    "review_sentiment"
+  ],
+  "excluded_features": [
+    "age",
+    "country"
+  ],
+  "test_auc": 0.539,
+  "fairness_ratio": 0.94
+}

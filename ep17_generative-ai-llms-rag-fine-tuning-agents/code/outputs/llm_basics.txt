@@ -1,0 +1,4 @@
+Parameters: 1.54 billion
+Tokens: ['Retail', 'P', 'ulse', 'Ġships', 'Ġespresso', 'Ġmachines']
+Next token: [(' to', 0.285), (' and', 0.152), (',', 0.119), (' from', 0.092), (' in', 0.034)]
+LLM alone: RetailPulse does not have a specific return window for electronics products; it depends on the individual retailer's policies.

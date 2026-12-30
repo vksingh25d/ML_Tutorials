@@ -1,0 +1,26 @@
+{
+ "baskets": 536822,
+ "mean_items": 5.271,
+ "std_items": 3.352,
+ "numpy": {
+  "per_item": 34.02,
+  "w": 114.03,
+  "b": 179.5,
+  "final_mse": 17037.1
+ },
+ "torch": {
+  "per_item": 34.02,
+  "w": 114.03,
+  "b": 179.5,
+  "final_mse": 17037.1
+ },
+ "tf": {
+  "per_item": 34.02,
+  "w": 114.03,
+  "b": 179.5,
+  "final_mse": 17037.1
+ },
+ "closed_form_per_item": 34.02,
+ "closed_form_intercept": 0.19,
+ "rmse_dollars": 130.53
+}

@@ -1,0 +1,7 @@
+market    IQR flags  z>3 flags
+EUR           1,924        633
+GBP           1,821        614
+INR           2,201        548
+USD           6,770      2,344
+flagged 12,716 of 2,000,000 lines (0.64%)
+policy: FLAG with is_outlier, never delete

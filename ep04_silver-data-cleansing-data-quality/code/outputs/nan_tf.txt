@@ -1,0 +1,2 @@
+bronze: loss=nan  grad=[nan, nan]
+silver: loss=17536.4  grad=[-513.9, -10913.7]

@@ -1,0 +1,12 @@
+Bronze photos:      12,360
+Corrupt files:         125
+Tiny thumbnails:        66
+Exact duplicates:      355
+Missing QA label:      123
+Grayscale -> RGB:      468
+gold.product_images 11,704 rows, 4,514 SKUs
+Defect rate:         17.9%
+split
+train    8178
+test     1789
+val      1737

@@ -1,0 +1,340 @@
+episode: 2
+title: "Tensors, Autograd & Gradient Descent"
+short_title: "Tensors, Autograd & Gradient Descent"
+subtitle: "How a model actually learns, in PyTorch and TensorFlow"
+slug: tensors-autograd-gradient-descent
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode two: Tensors, Autograd and Gradient Descent."
+  - "In episode one, we set up PyTorch and TensorFlow, and generated the RetailPulse Bronze sample. Today we start right there, with that same data."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Turn RetailPulse data into tensors", sub: "From pandas and NumPy to PyTorch and TensorFlow", icon: grid_on, color: cyan, say: "First, we turn the two million RetailPulse transactions from episode one into tensors, in both frameworks."}
+    - {text: "Shapes, broadcasting and devices", sub: "The everyday tensor skills, on CPU, GPU or Apple MPS", icon: view_in_ar, color: violet, say: "Second, you will learn the everyday tensor skills: shapes, broadcasting, and moving work to a CPU, a GPU, or an Apple chip."}
+    - {text: "Autograd vs GradientTape", sub: "How frameworks compute gradients for you", icon: functions, color: pink, say: "Third, we meet autograd in PyTorch and the GradientTape in TensorFlow, the engines that compute gradients for you."}
+    - {text: "Gradient descent: by hand, then in both frameworks", sub: "Fit basket value from basket size on 536K orders", icon: trending_down, color: green, say: "And finally, we write gradient descent by hand, then fit the same line to half a million RetailPulse baskets in PyTorch and in TensorFlow."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why spend a whole episode on tensors and gradients?"
+  points:
+    - {text: "Every RetailPulse model trains this way", sub: "Churn, forecasting, NLP, vision: B1 to B8", icon: hub, color: cyan, say: "Because every model we build for RetailPulse, from churn and sales forecasting to text, images and pricing, business questions B1 to B8, learns with exactly this loop."}
+    - {text: "Understand it once, debug it forever", sub: "No more black boxes when training goes wrong", icon: bug_report, color: pink, say: "Because once you understand the loop, training stops being a black box. When a model refuses to learn, you will know where to look."}
+    - {text: "A first business answer from real data", sub: "How much is one more item worth in a basket?", icon: shopping_cart, color: green, say: "And because we will answer a first real business question: how much revenue does one extra item add to a RetailPulse basket?"}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From Data to Tensors"
+    sub: "NumPy arrays, shapes, broadcasting and devices"
+    color: cyan
+    chapter: "From data to tensors"
+    say: "Let's start by turning data into tensors."
+
+  - type: code
+    kicker: "Step 1 · NumPy to tensors"
+    title: "Two million transactions become a tensor"
+    chapter: "NumPy to tensors"
+    color: cyan
+    file: code/numpy_to_tensors.py
+    output_file: outputs/numpy_to_tensors.txt
+    run: "python numpy_to_tensors.py"
+    steps:
+      - {lines: "1-6", say: "We import pandas, PyTorch and TensorFlow, and the RetailPulse data generator from our project."}
+      - {lines: "8-9", say: "Calling generate recreates the exact Bronze sample from episode one, with the same seed of forty two, and we load the transactions table."}
+      - {lines: "10-11", say: "We pick two columns, quantity and unit price, and convert them to a NumPy array. NumPy is the standard Python library for grids of numbers."}
+      - {lines: "13-16", say: "torch dot from numpy wraps that array as a PyTorch tensor without copying it. They share the same memory. TensorFlow's convert to tensor makes its own copy."}
+      - {lines: "18", say: "Next, the number of dimensions. One cell is a scalar, with zero dimensions. One column is a vector, with one. The whole table is a matrix, with two."}
+      - {lines: "19-20", say: "Finally we convert from sixty four bit to thirty two bit floats, the standard for deep learning."}
+      - {output: true, say: "The real output: two million by two, in every library. Zero, one and two dimensions. And thirty two bit floats halve the memory, from thirty two megabytes to sixteen."}
+
+  - type: table
+    kicker: "Tensor vocabulary"
+    title: "A tensor is a grid with any number of dimensions"
+    chapter: "Tensor ranks"
+    color: violet
+    columns: ["Dimensions", "Name", "Shape", "RetailPulse example"]
+    column_colors: [yellow, cyan, violet, green]
+    say: "Let's lock in the vocabulary. The number of dimensions is often called the rank of a tensor."
+    rows:
+      - {cells: ["0", "Scalar", "()", "One price: 27.59"], say: "Zero dimensions is a scalar, a single number, like one price."}
+      - {cells: ["1", "Vector", "(2,000,000,)", "Every quantity"], say: "One dimension is a vector, like all two million quantities."}
+      - {cells: ["2", "Matrix", "(2,000,000, 2)", "Quantity and price table"], say: "Two dimensions is a matrix, rows and columns, like our table."}
+      - {cells: ["3", "3-D tensor", "(stores, days, products)", "Daily sales cube"], say: "Three dimensions could be sales per store, per day, per product."}
+      - {cells: ["4", "4-D tensor", "(batch, colour, height, width)", "Product photos"], say: "And four dimensions, a batch of colour images, like product photos in episode thirteen."}
+
+  - type: code
+    kicker: "Step 2 · Shapes & broadcasting"
+    title: "Reshape, broadcast and multiply"
+    chapter: "Shapes and broadcasting"
+    color: violet
+    file: code/shapes_broadcasting.py
+    output_file: outputs/shapes_broadcasting.txt
+    run: "python shapes_broadcasting.py"
+    steps:
+      - {lines: "4-7", say: "A tiny basket again: three order lines, shape three by two. Dot T transposes it to two by three, and reshape rearranges the same six numbers into any shape that fits."}
+      - {lines: "9-12", say: "Now broadcasting. We multiply a three by two tensor by just two numbers. The small one is stretched across every row, so the price rises ten percent, with no loop. TensorFlow broadcasts the same way."}
+      - {lines: "14-16", say: "Broadcasting also standardises data: subtract each column's mean, divide by its standard deviation, and every column is centred on zero."}
+      - {lines: "18-20", say: "And the most important line: a linear model is just a matrix multiply. The at sign multiplies the inputs by two weights, then we add a bias, b."}
+      - {output: true, say: "The output confirms it: new shapes, prices up ten percent in both frameworks, column means of zero, and three predictions. Training simply finds good values for w and b."}
+
+  - type: code
+    kicker: "Step 3 · Devices"
+    title: "CPU, GPU or Apple MPS: same code"
+    chapter: "Devices: CPU, GPU, MPS"
+    color: torch
+    file: code/devices.py
+    output_file: outputs/devices.txt
+    run: "python devices.py"
+    steps:
+      - {lines: "5-11", say: "Tensors live on a device. PyTorch picks the best one: CUDA for an NVIDIA graphics card, M P S for Apple silicon Macs, otherwise the CPU."}
+      - {lines: "13-16", say: "Dot to device moves a tensor there, and any maths on it runs on that device. Here we time a two thousand by two thousand matrix multiply."}
+      - {lines: "18-21", say: "TensorFlow places work on the GPU automatically when it finds one. We can list its devices, and pin work to a specific device with tf dot device."}
+      - {output: true, say: "No GPU here, so everything runs on the CPU, and the multiply still takes well under a second. Your code does not change when a GPU appears. We scale up in episode nine."}
+
+  - type: section
+    number: "02"
+    title: "Autograd: Gradients for Free"
+    sub: "PyTorch autograd vs TensorFlow GradientTape"
+    color: pink
+    chapter: "Autograd"
+    say: "Now, the magic that makes deep learning possible: automatic gradients."
+
+  - type: cards
+    kicker: "The idea"
+    title: "A gradient tells each weight which way to move"
+    chapter: "What is a gradient?"
+    color: pink
+    columns: 2
+    text: "Learning = nudging each weight in the direction that makes the error smaller."
+    say: "A model learns by nudging its weights to make its mistakes smaller. A gradient tells each weight which way to move, and by how much."
+    items:
+      - {text: "Loss: one number for how wrong we are", sub: "Mean squared error = average of (prediction - truth)²", icon: error_outline, color: red, say: "First, the loss. It is a single number that measures how wrong the model is. We use mean squared error: the average of the squared mistakes."}
+      - {text: "Gradient: the slope of the loss", sub: "Positive slope: go down; negative slope: go up", icon: show_chart, color: yellow, say: "Second, the gradient. It is the slope of the loss for each weight. If the slope is positive, decrease the weight. If it is negative, increase it."}
+      - {text: "Chain rule: slopes multiply backwards", sub: "Through every operation, from the loss to each weight", icon: link, color: violet, say: "Third, the chain rule. A model is a chain of simple operations, and their slopes multiply together, from the loss back to every weight."}
+      - {text: "Autograd does the calculus for you", sub: "PyTorch backward() · TensorFlow GradientTape", icon: auto_fix_high, color: green, say: "And the good news: you never do that calculus yourself. Autograd records every operation, then walks backwards to compute all the gradients automatically."}
+
+  - type: diagram
+    kicker: "The computation graph"
+    title: "Forward to the loss, backward to the gradients"
+    chapter: "Computation graph"
+    color: violet
+    say: "Here is what autograd records, for one basket of three items worth one hundred dollars."
+    nodes:
+      - {label: "Inputs", sub: "x = 3 items, y = $100", icon: input, color: cyan, say: "The inputs: three items, and the true value, one hundred dollars."}
+      - {label: "Predict", sub: "w·x + b = 10·3 + 0 = 30", icon: calculate, color: violet, say: "The forward pass predicts w times x plus b. With w at ten and b at zero, that is thirty dollars."}
+      - {label: "Error", sub: "30 - 100 = -70", icon: compare_arrows, color: orange, say: "The error is thirty minus one hundred, minus seventy."}
+      - {label: "Loss", sub: "(-70)² = 4,900", icon: error_outline, color: red, say: "Squared, the loss is four thousand nine hundred."}
+      - {label: "backward()", sub: "Chain rule, end to start", icon: undo, color: pink, say: "Then the backward pass applies the chain rule, from the loss back to the start."}
+      - {label: "Gradients", sub: "dw = 2·(-70)·3 = -420 · db = -140", icon: functions, color: green, say: "Giving the gradients: minus four hundred and twenty for w, and minus one hundred and forty for b. Both negative, so both weights should go up."}
+    caption: "PyTorch builds this graph as code runs  ·  TensorFlow records it on a GradientTape"
+    caption_say: "PyTorch builds this graph automatically as your code runs. TensorFlow records the same operations on a tape. Let's check both in code."
+
+  - type: code
+    kicker: "Step 4 · Autograd vs GradientTape"
+    title: "Three ways to get the same gradients"
+    chapter: "Autograd vs GradientTape"
+    color: pink
+    file: code/autograd.py
+    output_file: outputs/autograd.txt
+    run: "python autograd.py"
+    layout: stack
+    steps:
+      - {lines: "4", say: "Our basket: three items, worth one hundred dollars."}
+      - {lines: "6-11", say: "In PyTorch, requires grad tells a tensor to remember every operation. We compute the squared error and call loss dot backward. The gradients appear in w dot grad and b dot grad."}
+      - {lines: "13-18", say: "In TensorFlow, trainable values are Variables. A Gradient Tape block records the maths, then the tape gives us the gradients for w and b."}
+      - {lines: "20-22", say: "And to prove there is no magic, we compute the same gradients by hand, with the chain rule: two times the error times x for w, and two times the error for b."}
+      - {output: true, say: "All three agree exactly: a loss of four thousand nine hundred, and gradients of minus four twenty and minus one forty. Autograd is just the chain rule, done for you."}
+
+  - type: section
+    number: "03"
+    title: "Gradient Descent by Hand"
+    sub: "Fit basket value on 536K RetailPulse orders"
+    color: green
+    chapter: "Gradient descent"
+    say: "Now we have gradients. Let's use them to learn from real RetailPulse data."
+
+  - type: diagram
+    kicker: "The training loop"
+    title: "Four steps, repeated until the loss stops falling"
+    chapter: "The training loop"
+    color: green
+    say: "Gradient descent is a loop with four steps. Picture walking down a foggy hill, always stepping in the steepest downhill direction."
+    nodes:
+      - {label: "1. Predict", sub: "pred = w·x + b", icon: online_prediction, color: cyan, say: "One: predict with the current weights."}
+      - {label: "2. Loss", sub: "mean((pred - y)²)", icon: error_outline, color: red, say: "Two: measure the loss."}
+      - {label: "3. Gradients", sub: "dL/dw, dL/db", icon: functions, color: violet, say: "Three: compute the gradients."}
+      - {label: "4. Step", sub: "w = w - lr · dw", icon: trending_down, color: green, say: "Four: step each weight a little way against its gradient. The size of that step is the learning rate, l r."}
+      - {label: "Repeat", sub: "One pass over the data = one epoch", icon: replay, color: yellow, say: "Then repeat. Each full pass over the data is called an epoch."}
+    caption: "Every model in this series, from linear regression to LLMs, trains with this loop"
+    caption_say: "Every model in this series, from this straight line to large language models, trains with exactly this loop."
+
+  - type: code
+    kicker: "Step 5 · Prepare the data"
+    title: "From Bronze transactions to basket totals"
+    chapter: "Prepare basket data"
+    color: bronze
+    file: code/prep_basket.py
+    output_file: outputs/prep_basket.txt
+    run: "python prep_basket.py"
+    layout: stack
+    steps:
+      - {lines: "3-5", say: "Our business question: how does basket value grow with the number of items? We keep only valid lines: positive quantities, known prices, and US dollars. Then value is quantity times price."}
+      - {lines: "7-9", say: "We group the lines by order, one row per basket with its total items and value, and drop rare bulk orders above twenty items. The full Silver cleansing comes in episode four."}
+      - {lines: "11-14", say: "Then we print the counts, some statistics, and the correlation between items and value."}
+      - {output: true, say: "One point one million clean dollar lines become five hundred and thirty six thousand baskets. The average basket has five point three items, worth one hundred and seventy nine dollars fifty. And a correlation of zero point six six says bigger baskets are worth more."}
+
+  - type: image
+    kicker: "Look before you train"
+    title: "Basket value vs items, from the real run"
+    chapter: "Look at the data"
+    color: cyan
+    image: charts/basket_data.png
+    say: "Always look at your data before you train."
+    notes:
+      - {text: "Clear upward trend", icon: trending_up, say: "Each dot is a basket, and the yellow line is the average value for each basket size. The trend rises steadily."}
+      - {text: "Lots of spread per size", icon: scatter_plot, say: "But there is a lot of spread. Five items can be cheap socks or an expensive jacket."}
+      - {text: "A straight line is a fair first model", icon: straighten, say: "So a straight line, value equals w times items plus b, is a fair first model."}
+
+  - type: code
+    kicker: "Step 6 · Gradient descent by hand"
+    title: "The training loop in plain NumPy"
+    chapter: "Gradient descent by hand"
+    color: green
+    file: code/gd_by_hand.py
+    output_file: outputs/gd_by_hand.txt
+    run: "python gd_by_hand.py"
+    steps:
+      - {lines: "4-7", say: "We load the baskets into NumPy, and standardise the items, so they are centred on zero with a spread of one. That keeps the steps balanced."}
+      - {lines: "9", say: "We start with w and b at zero, and a learning rate of zero point one."}
+      - {lines: "10-13", say: "Inside the loop, steps one and two: predict, then compute the mean squared error."}
+      - {lines: "14-16", say: "Step three: the gradients, using the same chain rule formulas as before, averaged over every basket. Step four: move w and b a small step against their gradients."}
+      - {lines: "17-20", say: "We print progress every ten epochs, and at the end, convert w back to dollars per real item by dividing by the standard deviation."}
+      - {output: true, say: "The loss falls from sixty two thousand to about seventeen thousand, and stops changing by epoch forty: the bottom of the hill. Each extra item adds thirty four dollars and two cents to a basket."}
+
+  - type: image
+    kicker: "The most important knob"
+    title: "Learning rate: too small, just right, too big"
+    chapter: "Learning rate"
+    color: yellow
+    image: charts/learning_rates.png
+    say: "The learning rate is the most important setting in all of training. Here is the same loop, on the same data, with four learning rates."
+    notes:
+      - {text: "0.01: too small, very slow", icon: hourglass_bottom, color: muted, say: "At zero point zero one, the steps are tiny, and after forty epochs the weight is still far from the best value."}
+      - {text: "0.1: smooth and fast", icon: check_circle, color: green, say: "At zero point one, the loss drops smoothly and quickly."}
+      - {text: "0.95: zig-zags across the valley", icon: swap_vert, color: yellow, say: "At zero point nine five, the weight overshoots back and forth across the valley, as you can see on the right."}
+      - {text: "1.05: diverges and explodes", icon: warning, color: pink, say: "And at one point zero five, every step overshoots more, and the loss explodes. If your loss ever shoots up, lower the learning rate first."}
+
+  - type: section
+    number: "04"
+    title: "The Same Loop in PyTorch and TensorFlow"
+    sub: "Optimizers and autograd replace the hand-written maths"
+    color: orange
+    chapter: "PyTorch vs TensorFlow"
+    say: "Now let's let the frameworks do the work, and write the same loop in PyTorch and TensorFlow."
+
+  - type: code_compare
+    kicker: "Step 7 · Fit the line in both frameworks"
+    title: "Same model, same data, two frameworks"
+    chapter: "Fit the line in both frameworks"
+    color: orange
+    left: {file: code/fit_line_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/fit_line_tf.py, label: "TensorFlow", color: tf}
+    say: "On the left, PyTorch. On the right, TensorFlow. Same data, same model, same learning rate."
+    steps:
+      - {side: both, lines: "4-9", say: "Both set the seed to forty two, load the baskets as thirty two bit tensors, and standardise the items, just like our NumPy version."}
+      - {side: left, lines: "11-13", say: "In PyTorch, w and b are tensors with requires grad, and the optimizer is S G D, stochastic gradient descent."}
+      - {side: right, lines: "11-13", say: "In TensorFlow, w and b are Variables, and the optimizer is Keras S G D, with the same learning rate."}
+      - {side: left, lines: "15-19", say: "The PyTorch loop: compute the loss, zero the old gradients, call backward, and step. Optimizer dot step does the update we wrote by hand."}
+      - {side: right, lines: "15-19", say: "The TensorFlow loop: record the loss on a GradientTape, get the gradients, and apply them. Same four steps."}
+      - {side: both, lines: "20-24", say: "Both print the loss every twenty epochs, then the final weights, and the dollars per extra item."}
+
+  - type: table
+    kicker: "Actual results"
+    title: "Three implementations, one answer"
+    chapter: "Results"
+    color: green
+    columns: ["", "Final loss (MSE)", "w", "b", "$ per extra item"]
+    column_colors: [muted, green, cyan, violet, yellow]
+    say: "We ran all three on the five hundred and thirty six thousand baskets. Here are the real outputs."
+    rows:
+      - {cells: ["NumPy by hand", "17,037.1", "114.03", "179.50", "$34.02"], say: "NumPy by hand."}
+      - {cells: ["PyTorch autograd + SGD", "17,037.1", "114.03", "179.50", "$34.02"], say: "PyTorch, with autograd."}
+      - {cells: ["TensorFlow GradientTape + SGD", "17,037.1", "114.03", "179.50", "$34.02"], say: "And TensorFlow, with the GradientTape. Identical, to every printed digit. The frameworks really are just doing the maths we wrote by hand."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "The fitted line and the training curve"
+    chapter: "Results"
+    color: green
+    image: charts/fit_result.png
+    say: "And here it is visually."
+    notes:
+      - {text: "All three lines overlap exactly", icon: stacked_line_chart, color: green, say: "On the left, the NumPy, PyTorch and TensorFlow lines sit exactly on top of each other."}
+      - {text: "Loss flattens by about epoch 20", icon: trending_down, color: cyan, say: "On the right, the loss falls fast and flattens around epoch twenty. Both frameworks trace the same curve."}
+      - {text: "Matches the exact maths: $34.02", icon: verified, color: yellow, say: "And a classic closed form least squares fit gives the same thirty four dollars and two cents, so gradient descent found the true best line."}
+
+  - type: stats
+    kicker: "What it means for RetailPulse"
+    title: "A first answer from real data"
+    chapter: "Business takeaway"
+    color: yellow
+    say: "So what does this mean for the business?"
+    items:
+      - {value: "536,822", label: "Baskets learned from", sub: "1.09M clean USD order lines", icon: shopping_basket, color: cyan, say: "We learned from over half a million real baskets,"}
+      - {value: "34.02", label: "Dollars per extra item", sub: "Same in NumPy, PyTorch and TF", icon: add_shopping_cart, color: green, say: "and each extra item adds about thirty four dollars of revenue. That is a useful number for promotions like buy three, get one free."}
+      - {value: "0.66", label: "Correlation", sub: "Items explain part of value", icon: insights, color: violet, say: "The correlation is zero point six six, so basket size explains a good part of the value,"}
+      - {value: "130.53", label: "Typical error in dollars (RMSE)", sub: "Square root of the final loss", icon: error_outline, color: pink, say: "but the typical error is still about one hundred and thirty dollars. One feature is not enough. In the coming episodes we add many more features, and many more layers."}
+
+  - type: table
+    kicker: "Cheat sheet"
+    title: "PyTorch and TensorFlow, word for word"
+    chapter: "Cheat sheet"
+    color: orange
+    columns: ["Concept", "PyTorch", "TensorFlow"]
+    column_colors: [muted, torch, tf]
+    say: "Here is your cheat sheet, to translate between the two frameworks."
+    rows:
+      - {cells: ["From NumPy", "torch.from_numpy(a)", "tf.convert_to_tensor(a)"]}
+      - {cells: ["Trainable weight", "torch.zeros(1, requires_grad=True)", "tf.Variable(0.0)"]}
+      - {cells: ["Record + gradients", "loss.backward(), then w.grad", "GradientTape, then tape.gradient()"]}
+      - {cells: ["Update step", "opt.zero_grad(); opt.step()", "opt.apply_gradients(...)"]}
+      - {cells: ["Device", "x.to('cuda' / 'mps')", "with tf.device('/GPU:0')"], say: "And choosing a device. Different words, identical ideas."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Tensors: NumPy to PyTorch and TensorFlow, ranks and dtypes", say: "We turned RetailPulse data into tensors, and learned ranks and data types."}
+      - {text: "Shapes, broadcasting, matrix multiply, devices", say: "We used shapes, broadcasting, and matrix multiplies, on any device."}
+      - {text: "Autograd and GradientTape compute exact gradients", say: "We saw autograd and the GradientTape compute exact gradients, matching the chain rule by hand."}
+      - {text: "Gradient descent: predict, loss, gradients, step", say: "We wrote gradient descent by hand, and learned why the learning rate matters."}
+      - {text: "536K baskets: +$34.02 per item, in both frameworks", say: "And we fitted half a million baskets in both frameworks: thirty four dollars and two cents per extra item."}
+    handoff: "The mental model of training: tensors, gradients and the training loop"
+    handoff_say: "You now have the mental model of training that every later episode uses. In episode three, we go back to the data, and ingest RetailPulse at petabyte scale into the Bronze layer with PySpark."
+
+thumbnail:
+  lines: ["HOW MODELS", "ACTUALLY *LEARN*"]
+  chips: [["EP 2 · TENSORS & AUTOGRAD", [34, 211, 238]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "How does a machine learning model actually learn?"
+    - "It predicts, measures its mistake, and follows the gradient downhill."
+    - "Autograd in PyTorch and the GradientTape in TensorFlow compute those gradients for you."
+    - "On half a million real baskets, both frameworks found the same answer: thirty four dollars per extra item."
+    - "Episode two is live. Subscribe for the full twenty episode series!"
+  points:
+    - "Tensors, shapes and broadcasting"
+    - "Autograd vs GradientTape"
+    - "Gradient descent, by hand"
+    - "Same answer in PyTorch + TensorFlow"
+
+youtube:
+  title: "Tensors, Autograd & Gradient Descent Explained | PyTorch & TensorFlow From Scratch Ep 2"
+  hook: "How does a model actually learn? In episode 2 we turn 2 million RetailPulse transactions into tensors, master shapes, broadcasting and devices (CPU, GPU, Apple MPS), compare PyTorch autograd with TensorFlow's GradientTape, then write gradient descent by hand and fit 536K real baskets in both frameworks."
+  tags: ["pytorch tutorial", "tensorflow tutorial", "tensors explained", "autograd", "gradienttape", "gradient descent", "backpropagation", "learning rate", "machine learning course", "ml for beginners", "pytorch vs tensorflow", "linear regression from scratch"]
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#Python", "#DeepLearning", "#AI"]
+  pinned_comment: "Episode 2 of 20 is live! Try the learning-rate experiment yourself: what is the biggest learning rate that still converges on your machine? Tell me below. Code is linked in the description."

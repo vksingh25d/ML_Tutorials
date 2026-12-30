@@ -1,0 +1,387 @@
+episode: 3
+title: "Bronze Layer: Ingesting Petabyte-Scale Data with PySpark"
+short_title: "Ingest Petabytes with PySpark"
+subtitle: "Spark, schemas, partitioning and Delta Lake, step by step"
+slug: bronze-layer-ingest-petabytes-pyspark
+color: bronze
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode three: The Bronze Layer, ingesting petabyte scale data with PySpark."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Why one computer is not enough", sub: "How Spark splits petabytes into parallel tasks", icon: hub, color: cyan, say: "First, why a single computer cannot handle RetailPulse's two point one petabytes, and how Spark splits the work across many machines."}
+    - {text: "Read JSON, CSV and Parquet the right way", sub: "Schemas, data types and broken records", icon: description, color: violet, say: "Second, how to read JSON, CSV and Parquet files properly, with schemas, and what to do with broken records."}
+    - {text: "Land all six sources as Bronze Delta tables", sub: "Lineage, partitioning, file sizing and time travel", icon: inventory_2, color: bronze, say: "Third, we will land all six RetailPulse sources as Bronze tables in Delta Lake, with partitioning, healthy file sizes, and time travel."}
+    - {text: "Do the petabyte math", sub: "From a laptop sample to the full 2.1 PB estate", icon: calculate, color: green, say: "And finally, we will use our real measurements to do the math for the full two point one petabyte estate."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why spend a whole episode just loading data?"
+  points:
+    - {text: "Every model is only as good as its raw data", sub: "Bronze feeds all eight business questions", icon: verified, color: pink, say: "Because every model in this series, churn, forecasting, text, images and recommendations, is only as trustworthy as the raw data underneath it."}
+    - {text: "Bronze never loses anything", sub: "Stored as-is, with history and lineage", icon: history, color: bronze, say: "Because Bronze keeps everything exactly as it arrived, with history and lineage, so we can always go back, fix a mistake, and replay."}
+    - {text: "The same code runs on a laptop and a cluster", sub: "Production skills, ready for Silver in episode 4", icon: rocket_launch, color: green, say: "And because the code you write today runs unchanged on a laptop sample and on a petabyte cluster. These are real production skills."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Why Big Data Needs Spark"
+    sub: "From one laptop to a cluster of machines"
+    color: cyan
+    chapter: "Why Spark"
+    say: "In episode one, we met RetailPulse and generated a sample of its data. In episode two, we learned how tensors and gradients work. Now we go back to the data, and build the first layer of our pipeline: Bronze."
+
+  - type: diagram
+    kicker: "Where we are"
+    title: "Today we build the Bronze layer"
+    chapter: "Why Spark"
+    color: bronze
+    say: "Here is our journey again. Today we focus on one step: getting raw data safely into the Bronze layer."
+    nodes:
+      - {label: "Raw sources", sub: "Files land from 6 systems", icon: cloud_download, color: muted, say: "Raw files land from six source systems."}
+      - {label: "Bronze", sub: "TODAY: ingest as-is", icon: inventory_2, color: bronze, say: "We ingest them into Bronze, exactly as they arrived. That is today."}
+      - {label: "Silver", sub: "Episode 4: cleanse", icon: cleaning_services, color: silver, say: "In episode four, the Silver layer will clean them."}
+      - {label: "Gold", sub: "Episode 5: features", icon: workspace_premium, color: gold, say: "In episode five, Gold turns them into features."}
+      - {label: "Models", sub: "PyTorch + TensorFlow", icon: psychology, color: violet, say: "And then our PyTorch and TensorFlow models learn from them."}
+    caption: "Bronze rule: never edit raw data, only add it, with history"
+    caption_say: "The Bronze rule is simple. We never change raw data. We only add it, and we keep its history."
+
+  - type: stats
+    kicker: "The scale problem"
+    title: "Why one computer is not enough"
+    chapter: "Why Spark"
+    color: cyan
+    say: "So why can't we just use pandas on a big laptop, like in episode one?"
+    items:
+      - {value: "2.1", unit: "PB", label: "Raw data estate", sub: "2,100 TB across six sources", icon: storage, color: yellow, say: "RetailPulse holds two point one petabytes. That's two thousand one hundred terabytes."}
+      - {value: "~8", unit: "days", label: "To read it once on a laptop", sub: "At a fast 3 GB per second SSD", icon: hourglass_bottom, color: red, say: "Even a fast laptop drive, reading three gigabytes per second, would need about eight days just to read it once."}
+      - {value: "~4", unit: "TB", label: "New data every day", sub: "Arrives faster than one machine can keep up", icon: trending_up, color: orange, say: "And about four terabytes of new data arrive every single day."}
+      - {value: "1000s", label: "Machines working together", sub: "Spark splits the job into small tasks", icon: hub, color: green, say: "The answer is to split the work across many machines, working in parallel. That is exactly what Apache Spark does."}
+
+  - type: diagram
+    kicker: "How Spark works"
+    title: "Split the data, run tasks in parallel"
+    chapter: "Why Spark"
+    color: cyan
+    say: "Here is how Spark works, in plain English."
+    nodes:
+      - {label: "Your Python", sub: "PySpark code on the driver", icon: code, color: python, say: "You write normal Python code, using PySpark. It runs on a machine called the driver."}
+      - {label: "Lazy plan", sub: "Spark plans first, runs later", icon: account_tree, color: violet, say: "Spark doesn't run each line straight away. It builds a plan first, and optimises it."}
+      - {label: "Partitions", sub: "Data cut into ~128 MB chunks", icon: grid_view, color: blue, say: "It cuts the data into chunks called partitions, about a hundred and twenty eight megabytes each."}
+      - {label: "Executors", sub: "One task per chunk, in parallel", icon: dns, color: cyan, say: "Executors, on many machines, process one partition per task, all at the same time."}
+      - {label: "Results", sub: "Tables written back to storage", icon: task_alt, color: green, say: "And the results are written back to storage as tables."}
+    caption: "local[*] on a laptop = every CPU core is a tiny cluster"
+    caption_say: "On a laptop, Spark uses every CPU core as a tiny cluster. So we can learn everything locally, and run the same code on a real cluster later."
+
+  - type: code
+    kicker: "Step 1 · Spark session"
+    title: "Start Spark with Delta Lake"
+    chapter: "Spark session"
+    color: cyan
+    file: code/lakehouse.py
+    output_file: outputs/lakehouse.txt
+    run: "pip install pyspark delta-spark && python lakehouse.py"
+    steps:
+      - {lines: "1-7", say: "First, install PySpark and Delta Lake with pip. Our lakehouse file defines two folders: landing, where raw files arrive, and bronze, where our Delta tables will live."}
+      - {lines: "10-13", say: "A Spark session is your entry point to Spark. local star means: use every core on this machine. On a real cluster, you simply remove this line."}
+      - {lines: "14-17", say: "These two settings switch on Delta Lake, a storage layer that adds transactions and history on top of plain Parquet files."}
+      - {lines: "18-22", say: "We use UTC time everywhere, eight shuffle partitions because this is a small laptop, and Apache Arrow for fast transfers to pandas and tensors later."}
+      - {lines: "23-29", say: "getOrCreate starts the session. Then we create a database called bronze, and register any Bronze tables we already wrote."}
+      - {lines: "32-39", say: "Finally, we print what we got."}
+      - {output: true, say: "Spark four point two is running, on eight cores, so eight tasks can run at the same time. Delta Lake is enabled, and our bronze database is ready."}
+
+  - type: section
+    number: "02"
+    title: "Reading Raw Formats"
+    sub: "JSON, CSV and Parquet, and why schemas matter"
+    color: violet
+    chapter: "Reading formats"
+    say: "Next, let's read the raw files. RetailPulse data arrives in three different formats."
+
+  - type: table
+    kicker: "File formats"
+    title: "The formats RetailPulse receives"
+    chapter: "Reading formats"
+    color: violet
+    columns: ["Format", "Looks like", "Schema", "RetailPulse source"]
+    say: "Each format behaves differently, and it is important to know why."
+    rows:
+      - {cells: ["JSON", "Text, one event per line", "Guessed by scanning", "Clickstream, reviews"], say: "JSON is text, with one event per line. Spark has to scan the data to guess the columns."}
+      - {cells: ["CSV", "Text, comma separated", "None: all strings", "Stores export"], say: "CSV is plain text too, with no types at all, so every column is read as a string."}
+      - {cells: ["Parquet", "Binary, columnar, compressed", "Stored in the file", "Transactions, customers, products"], say: "Parquet is binary, column by column, and compressed. The schema travels inside the file."}
+      - {cells: ["Delta Lake", "Parquet + transaction log", "Enforced on write", "Every bronze.* table"], say: "And Delta Lake is Parquet plus a transaction log. That is what we will write all our Bronze tables in."}
+
+  - type: code
+    kicker: "Step 2 · Read raw files"
+    title: "JSON, CSV and Parquet in PySpark"
+    chapter: "Reading formats"
+    color: violet
+    file: code/read_formats.py
+    output_file: outputs/read_formats.txt
+    layout: stack
+    steps:
+      - {lines: "1-7", say: "We reuse episode one's data generator, with the same seed, forty two. Its files are our landing zone: exactly what RetailPulse's systems would drop into cloud storage."}
+      - {lines: "9-10", say: "A small helper prints every column with its data type."}
+      - {lines: "12-17", say: "spark dot read dot json reads the clickstream. Spark has to scan the data to guess the schema, so we time it."}
+      - {lines: "19-22", say: "For CSV, we tell Spark that the first line is a header."}
+      - {lines: "24-29", say: "And Parquet just works, because the schema is stored in the file. We also print how many partitions Spark split it into."}
+      - {output: true, say: "Look at the results. Half a million click events, but Spark needed an extra pass over the data just to guess the schema. The CSV store i d came back as a string, which is wrong. And Parquet arrived fully typed, in eight partitions, one per core. The lesson: at petabyte scale, never let Spark guess. Declare your schema."}
+
+  - type: code
+    kicker: "Step 3 · Ingestion contract"
+    title: "One contract for all six sources"
+    chapter: "Schemas"
+    color: violet
+    file: code/sources.py
+    steps:
+      - {lines: "1-3", say: "So we write an ingestion contract: one dictionary that describes every source. These two lines turn a timestamp into a year and month, which we will use for partitioning."}
+      - {lines: "5-7", say: "Customers and products are Parquet, so their schema comes from the file."}
+      - {lines: "8-9", say: "The stores CSV gets an explicit schema, so store i d is an integer, not text."}
+      - {lines: "10-11", say: "Transactions will be partitioned by month."}
+      - {lines: "12-16", say: "The clickstream gets an explicit schema too, plus a special column called underscore corrupt record. Any line that does not parse lands there, instead of crashing the job."}
+      - {lines: "17-20", say: "And reviews keep their free text exactly as written. That unstructured text is what we will feed to transformers in episode twelve."}
+
+  - type: code
+    kicker: "Step 4 · Bad records"
+    title: "When a broken file arrives"
+    chapter: "Bad records"
+    color: red
+    file: code/bad_records.py
+    output_file: outputs/bad_records.txt
+    steps:
+      - {lines: "1-5", say: "Real pipelines receive broken files. Let's simulate one, using our clickstream schema."}
+      - {lines: "7-13", say: "A late file arrives with three lines: one good event, one line cut off halfway, and an HTML error page from a failed web server. This happens in real life all the time."}
+      - {lines: "15-22", say: "We read it in Spark's three modes: permissive, drop malformed, and fail fast."}
+      - {lines: "24-26", say: "Then we show what permissive mode kept."}
+      - {output: true, say: "Permissive kept all three rows, and flagged the two broken ones in the corrupt record column. Drop malformed silently threw them away: data loss, with no trace. Fail fast stopped the whole job. For Bronze we choose permissive: keep everything, flag the bad lines, and let the Silver layer decide what to do with them."}
+
+  - type: section
+    number: "03"
+    title: "Landing the Bronze Layer"
+    sub: "Six sources into Delta Lake tables"
+    color: bronze
+    chapter: "Bronze ingestion"
+    say: "Now we have everything we need to build the Bronze layer itself."
+
+  - type: diagram
+    kicker: "The ingestion flow"
+    title: "From landing files to bronze tables"
+    chapter: "Bronze ingestion"
+    color: bronze
+    say: "Every source goes through the same five steps."
+    nodes:
+      - {label: "Landing", sub: "Raw files as delivered", icon: folder_open, color: muted, say: "Files arrive in the landing zone."}
+      - {label: "Read", sub: "With the contract's schema", icon: rule, color: violet, say: "Spark reads them using the contract's schema."}
+      - {label: "Lineage", sub: "When, which file, which batch", icon: fingerprint, color: cyan, say: "We add lineage columns: when it was ingested, from which file, in which batch."}
+      - {label: "Partition", sub: "By month, right-sized files", icon: calendar_month, color: yellow, say: "Large tables are partitioned by month."}
+      - {label: "bronze.*", sub: "Delta tables, append + history", icon: inventory_2, color: bronze, say: "And everything is written as a Delta table, in the bronze database."}
+
+  - type: code
+    kicker: "Step 5 · Ingest"
+    title: "Ingest all six sources into bronze.*"
+    chapter: "Bronze ingestion"
+    color: bronze
+    file: code/ingest_bronze.py
+    output_file: outputs/ingest_bronze.txt
+    layout: stack
+    steps:
+      - {lines: "9-13", say: "One function ingests any source. It picks the reader for the format, and applies the contract's schema when there is one, so Spark never has to guess."}
+      - {lines: "14-17", say: "Then we add three lineage columns: the ingestion time, the source file name, and a batch i d. Months from now, you can answer the question: where did this row come from?"}
+      - {lines: "18-23", say: "We write in Delta format. For partitioned tables, we add an event month column, and repartition by it, so each month is written as one healthy file instead of many tiny ones."}
+      - {lines: "24-25", say: "And we register the table as bronze dot name, so anyone can query it with SQL."}
+      - {lines: "28-43", say: "The main block loops over all six sources, times each one, and reads the row count, file count and size from Delta's table details."}
+      - {lines: "44-48", say: "Finally, it prints the totals, and saves the numbers for our storage math later."}
+      - {output: true, say: "All six Bronze tables are in. Two million transactions in forty eight monthly files. Half a million click events, and a hundred thousand reviews. Look at the sizes: the clickstream JSON shrank from forty three megabytes to about eight, because Delta stores it as compressed Parquet. Transactions grew a little, because they were already compressed Parquet and we added lineage columns. That's two point seven million rows, in under a minute, on a laptop."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "Our Bronze layer, on a laptop"
+    chapter: "Bronze ingestion"
+    color: bronze
+    say: "Here is what we just built."
+    items:
+      - {value: "6", label: "bronze.* Delta tables", sub: "One per RetailPulse source", icon: inventory_2, color: bronze, say: "Six Bronze Delta tables, one per source,"}
+      - {value: "2,706,200", label: "Rows ingested", sub: "Same schemas as the full 2.1 PB estate", icon: table_rows, color: cyan, say: "two point seven million rows, with the same schemas as the full estate,"}
+      - {value: "55.3", unit: "MB", label: "Stored in Delta", sub: "From 95.7 MB of landing files", icon: compress, color: green, say: "and ninety six megabytes of landing files, stored in fifty five megabytes of Delta."}
+      - {value: "3", label: "Lineage columns per row", sub: "_ingested_at, _source_file, _batch_id", icon: fingerprint, color: violet, say: "And every row knows when, and from where, it arrived."}
+
+  - type: section
+    number: "04"
+    title: "Partitioning & File Sizing"
+    sub: "The small-file problem, and how to avoid it"
+    color: yellow
+    chapter: "Partitioning"
+    say: "Now, one of the most important skills in big data: choosing how to split your files."
+
+  - type: code
+    kicker: "Step 6 · Partitioning"
+    title: "Same data, four ways to write it"
+    chapter: "Partitioning"
+    color: yellow
+    file: code/partitioning.py
+    output_file: outputs/partitioning.txt
+    layout: stack
+    steps:
+      - {lines: "5-8", say: "We take the two million transactions, and add a day column and a month column."}
+      - {lines: "10-17", say: "This helper writes a Delta table, and reports how many files it created, and their average size."}
+      - {lines: "19-23", say: "We write the same data four ways: with no partitions, by day, by month, and by month after repartitioning, so each month is gathered into one task."}
+      - {lines: "25-29", say: "Then we query a single month, and count how many files Spark actually has to read."}
+      - {output: true, say: "Partitioning by day created almost three thousand files, of only twenty two kilobytes each. That is the famous small file problem: opening each file costs more time than reading it. By month we get ninety six files, and after repartitioning, forty eight files, one per month. And a query for March twenty twenty four reads just one file out of forty eight. That's called partition pruning."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "The small-file problem, visualised"
+    chapter: "Partitioning"
+    color: yellow
+    image: charts/small_files.png
+    say: "Here are the same numbers as a chart, on a log scale."
+    notes:
+      - {text: "By day: 2,920 files of ~22 KB each", icon: warning, color: red, say: "Partitioning by day explodes the file count, and the files become tiny."}
+      - {text: "Repartition by month: 48 files, 1 per month", icon: check_circle, color: green, say: "Repartitioning by month gives one healthy file per month."}
+      - {text: "At 2.1 PB, aim for 128 MB to 1 GB per file", icon: straighten, color: yellow, say: "At full scale, aim for files between a hundred and twenty eight megabytes and one gigabyte."}
+
+  - type: cards
+    kicker: "Rules of thumb"
+    title: "How to partition and size files at scale"
+    chapter: "Partitioning"
+    color: yellow
+    columns: 2
+    say: "Here are the rules of thumb that professionals use."
+    items:
+      - {text: "Partition by a column you filter on", sub: "Usually a date, like event_month", icon: filter_alt, color: cyan, say: "Partition by a column that most queries filter on. Usually that is a date."}
+      - {text: "Keep partitions coarse", sub: "Thousands, not millions; never by customer_id", icon: grid_view, color: orange, say: "Keep partitions coarse. Thousands of partitions, not millions. Never partition by something like customer i d."}
+      - {text: "Target 128 MB to 1 GB files", sub: "Repartition before writing, OPTIMIZE after", icon: straighten, color: green, say: "Target files of a hundred and twenty eight megabytes to one gigabyte. Repartition before writing, and compact afterwards."}
+      - {text: "Latest trend: liquid clustering", sub: "Delta and Iceberg cluster data without fixed partitions", icon: auto_awesome, color: violet, say: "And a recent trend: liquid clustering, in Delta Lake, and similar features in Apache Iceberg, organise data automatically, without fixed partition folders."}
+
+  - type: section
+    number: "05"
+    title: "Delta Lake Superpowers"
+    sub: "Appends, schema enforcement, compaction and time travel"
+    color: blue
+    chapter: "Delta Lake"
+    say: "Why Delta Lake, and not just plain Parquet files? Let's see four superpowers."
+
+  - type: code
+    kicker: "Step 7 · Delta Lake"
+    title: "History, safety and time travel"
+    chapter: "Delta Lake"
+    color: blue
+    file: code/delta_features.py
+    output_file: outputs/delta_features.txt
+    steps:
+      - {lines: "1-10", say: "First, the late clickstream file from earlier arrives. We append it to bronze dot clickstream, as batch two, broken lines and all."}
+      - {lines: "12-18", say: "Next, a buggy upstream job tries to write a column the table has never seen, called coupon. Let's see what Delta does."}
+      - {lines: "20-22", say: "OPTIMIZE compacts small files into bigger ones."}
+      - {lines: "24-28", say: "Every write to a Delta table is a commit in its transaction log. DESCRIBE HISTORY shows them all."}
+      - {lines: "30-32", say: "And time travel lets us read the table exactly as it was at an earlier version."}
+      - {output: true, say: "The bad write was rejected with a metadata mismatch error, so the table stays safe. OPTIMIZE merged the late file into its month. The history shows three versions: the first write, our append of three rows, and the optimize. And version zero still has exactly five hundred thousand rows, while today we have five hundred thousand and three. Nothing is ever lost."}
+
+  - type: cards
+    kicker: "Why Delta Lake"
+    title: "Four superpowers for the Bronze layer"
+    chapter: "Delta Lake"
+    color: blue
+    columns: 2
+    say: "So here is why every Bronze table in this series is a Delta table."
+    items:
+      - {text: "ACID transactions", sub: "Readers never see a half-written file", icon: lock, color: cyan, say: "ACID transactions: readers never see a half written table, even while a job is writing."}
+      - {text: "Schema enforcement", sub: "Bad writers are rejected, not merged", icon: shield, color: red, say: "Schema enforcement: unexpected columns are rejected, unless you deliberately allow them."}
+      - {text: "History and time travel", sub: "Audit, reproduce and roll back any version", icon: history, color: violet, say: "History and time travel: you can reproduce exactly the data a model was trained on."}
+      - {text: "Open format", sub: "Parquet + JSON log; readable by Spark, Polars, DuckDB", icon: lock_open, color: green, say: "And it is an open format. Spark, Polars, DuckDB and many other tools can read it."}
+
+  - type: section
+    number: "06"
+    title: "The Petabyte Math"
+    sub: "From a 96 MB sample to the 2.1 PB estate"
+    color: green
+    chapter: "Petabyte math"
+    say: "Our laptop sample is tiny. So how does this scale to two point one petabytes? Let's do the math, using our real measurements."
+
+  - type: code
+    kicker: "Step 8 · Scale it up"
+    title: "Storage, files and cluster size"
+    chapter: "Petabyte math"
+    color: green
+    file: code/storage_math.py
+    output_file: outputs/storage_math.txt
+    steps:
+      - {lines: "1-11", say: "We load the numbers our ingestion just saved, and measure how much each format changed in size when it became Delta. We also set a planning figure: one cluster core can parse about twenty megabytes per second."}
+      - {lines: "13-23", say: "Then we take the RetailPulse estate from episode one, in terabytes, and apply the measured ratios. Images stay as they are."}
+      - {lines: "25-28", say: "With one gigabyte files, how many files is that? And how many read tasks, at a hundred and twenty eight megabytes each?"}
+      - {lines: "30-33", say: "And finally, how many cores do we need to ingest each day's four terabytes in one hour?"}
+      - {output: true, say: "JSON shrinks to nineteen percent of its raw size, while Parquet grows a little, to a hundred and eight percent. So two point one one petabytes of raw data becomes about one point one two petabytes in Bronze. That's about one point one million files, and about eight point seven million read tasks. And to ingest four terabytes a day in one hour, we need about fifty six cores: just four worker machines with sixteen cores each."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "RetailPulse Bronze at full scale"
+    chapter: "Petabyte math"
+    color: green
+    say: "Here is the full scale picture."
+    items:
+      - {value: "1.12", unit: "PB", label: "Bronze at full scale", sub: "From 2.11 PB raw; JSON shrinks to 19%", icon: compress, color: green, say: "Two point one petabytes of raw data becomes about one point one in Bronze,"}
+      - {value: "1.1", unit: "M", label: "Files of 1 GB", sub: "Right-sized, never tiny", icon: description, color: yellow, say: "stored in about one point one million right sized files,"}
+      - {value: "8.7", unit: "M", label: "Read tasks of 128 MB", sub: "Spread across the cluster", icon: grid_view, color: cyan, say: "read by about eight point seven million parallel tasks,"}
+      - {value: "56", label: "Cores for 4 TB a day", sub: "4 workers × 16 cores, 1-hour daily load", icon: dns, color: violet, say: "and the daily load needs only fifty six cores. That is the power of Spark."}
+
+  - type: section
+    number: "07"
+    title: "From Bronze to Tensors"
+    sub: "Connecting Spark to PyTorch and TensorFlow"
+    color: torch
+    chapter: "Bronze to tensors"
+    say: "Finally, let's connect Spark to the tools of this course, PyTorch and TensorFlow."
+
+  - type: code
+    kicker: "Step 9 · Tensors"
+    title: "Can we train on Bronze data yet?"
+    chapter: "Bronze to tensors"
+    color: torch
+    file: code/bronze_to_tensors.py
+    output_file: outputs/bronze_to_tensors.txt
+    steps:
+      - {lines: "1-8", say: "We read the quantity and price columns from bronze dot transactions, and convert them to pandas and then NumPy, using Arrow for speed."}
+      - {lines: "10-12", say: "torch dot from NumPy, and tf dot constant, turn them into tensors, just like in episodes one and two."}
+      - {lines: "14-15", say: "Now let's ask both frameworks a simple question: what is the average price?"}
+      - {lines: "17-18", say: "And let's count missing prices and negative quantities."}
+      - {output: true, say: "Two million rows by two columns. But both PyTorch and TensorFlow say the mean price is N a N, not a number. Five thousand missing prices poison the whole calculation, and five thousand negative quantities are still there. A model trained on this would learn nonsense. That is exactly why we need the Silver layer."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Spark splits big data into partitions and parallel tasks", say: "Spark splits huge data into partitions, and processes them in parallel."}
+      - {text: "Read JSON, CSV and Parquet with explicit schemas", say: "We read JSON, CSV and Parquet, and learned to declare schemas instead of guessing."}
+      - {text: "Bad records flagged, never silently dropped", say: "Broken records are flagged, never silently dropped."}
+      - {text: "Six bronze.* Delta tables with lineage and history", say: "We landed six Bronze Delta tables, with lineage, history and time travel."}
+      - {text: "Monthly partitions, right-sized files, petabyte math", say: "And we sized files and partitions, and scaled the math to two petabytes."}
+    handoff: "bronze.* Delta tables, raw and complete, with the dirt still in"
+    handoff_say: "You now have six Bronze tables, complete and safe, with all the dirt still inside. In episode four, we build the Silver layer: we remove duplicates, fix types and bad values, and add data quality checks, so our models can finally learn from clean data."
+
+thumbnail:
+  lines: ["INGEST", "*PETABYTES*", "WITH *PYSPARK*"]
+  chips: [["EP 3 · BRONZE LAYER", [205, 127, 50]], ["PySpark", [226, 90, 28]], ["Delta Lake", [0, 173, 216]]]
+
+short:
+  say:
+    - "How do you load petabytes of data, when one laptop would take eight days just to read it?"
+    - "You use PySpark: it splits the data into chunks, and processes them in parallel."
+    - "Partition by day, and you get thousands of tiny files. Partition by month, and you get one healthy file per month."
+    - "And Delta Lake gives you history and time travel, so you never lose raw data."
+    - "Episode three of Machine Learning From Scratch is live. Subscribe for the full series!"
+  points:
+    - "2.1 PB: too big for one machine"
+    - "PySpark: split it, run it in parallel"
+    - "Avoid the small-file problem"
+    - "Delta Lake: history + time travel"
+
+youtube:
+  title: "Bronze Layer: Ingest Petabyte-Scale Data with PySpark & Delta Lake | ML From Scratch Ep 3 (PyTorch & TensorFlow)"
+  hook: "How do you load 2.1 petabytes of raw data before training a single model? In episode 3 we build the Bronze layer for RetailPulse with PySpark and Delta Lake: Spark sessions, JSON/CSV/Parquet, explicit schemas, bad-record handling, partitioning, the small-file problem, time travel, and the storage math for the full estate, all with real code and real output."
+  tags: ["pyspark tutorial", "delta lake tutorial", "bronze layer", "medallion architecture", "data ingestion", "apache spark for beginners", "partitioning spark", "small file problem", "delta lake time travel", "petabyte data", "data engineering for machine learning", "lakehouse", "pyspark json csv parquet", "spark schema", "end to end machine learning project"]
+  hashtags: ["#PySpark", "#DeltaLake", "#DataEngineering", "#MachineLearning", "#PyTorch", "#TensorFlow"]
+  pinned_comment: "Episode 3 of 20 is live! What partitioning mistake have you seen in real life: by day, by customer, or no partitions at all? Tell me below. All the PySpark code is linked in the description."
+  linkedin: "New episode of Machine Learning From Scratch: the Bronze layer. We ingest RetailPulse's 2.1 PB estate design with PySpark + Delta Lake: explicit schemas, bad-record handling, monthly partitions vs the small-file problem, time travel, and the real storage math. Same code on a laptop and a cluster. #PySpark #DeltaLake #DataEngineering #MachineLearning"
+  x: "Ep 3 of ML From Scratch: ingest petabytes with PySpark + Delta Lake. Partition by day = 2,920 tiny files. By month = 48 healthy ones. Real code, real output. #PySpark #DeltaLake #MachineLearning"
+  community: "Episode 3 is live: the Bronze layer with PySpark and Delta Lake. Next week we clean it all in the Silver layer. Which data-quality problem should I cover in depth?"

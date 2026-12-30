@@ -1,0 +1,2 @@
+keras-mlp-64   val_auc=0.6808  -> logged to MLflow
+keras-mlp-128  val_auc=0.6811  -> logged to MLflow

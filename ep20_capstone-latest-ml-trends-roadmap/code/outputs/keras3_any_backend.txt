@@ -1,0 +1,3 @@
+backend=tensorflow  ROC-AUC 0.533  train  4.2s
+backend=torch       ROC-AUC 0.533  train  2.2s
+backend=jax         ROC-AUC 0.532  train  1.7s

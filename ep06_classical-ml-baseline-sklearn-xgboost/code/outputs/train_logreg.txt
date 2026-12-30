@@ -1,0 +1,10 @@
+Dummy   accuracy 0.604
+LogReg  accuracy 0.662  ROC-AUC 0.676
+sessions_30d       -0.083
+review_sentiment   -0.047
+tenure_days        -0.024
+return_rate        -0.010
+frequency_90d      -0.008
+monetary_90d       -0.003
+avg_basket          0.008
+recency_days        0.770

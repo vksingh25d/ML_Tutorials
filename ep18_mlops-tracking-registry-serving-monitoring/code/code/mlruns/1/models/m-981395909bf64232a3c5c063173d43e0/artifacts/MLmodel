@@ -1,0 +1,20 @@
+artifact_path: /home/ubuntu/repos/ml-video-series/template/episodes/ep18/code/mlruns/1/models/m-981395909bf64232a3c5c063173d43e0/artifacts
+flavors:
+  keras:
+    data: data
+    keras_backend: tensorflow
+    keras_version: 3.16.0
+    save_exported_model: false
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.keras
+    python_version: 3.12.16
+mlflow_version: 3.19.0
+model_id: m-981395909bf64232a3c5c063173d43e0
+model_size_bytes: 144912
+model_uuid: m-981395909bf64232a3c5c063173d43e0
+prompts: null
+run_id: 952f16a8a5a14a80b81fad197a49d1bf
+utc_time_created: '2026-12-29 14:18:27.598748'

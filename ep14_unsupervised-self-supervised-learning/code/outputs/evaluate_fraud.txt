@@ -1,0 +1,7 @@
+torch  AUC 0.936  precision 0.75  recall 0.75  flagged 998
+keras  AUC 0.976  precision 0.75  recall 0.75  flagged 998
+pattern
+card_test    1.0
+price_cut    1.0
+resale       0.0
+takeover     1.0

@@ -1,0 +1,9 @@
+Parameters: 22,713,216
+Embeddings: (5008, 384) float32
+
+Cosine similarity:
+                      running shoe  trainers for  espresso mac  refund my or
+running shoes                 1.00          0.63          0.12          0.08
+trainers for jogging          0.63          1.00          0.05          0.02
+espresso machine              0.12          0.05          1.00          0.23
+refund my order               0.08          0.02          0.23          1.00

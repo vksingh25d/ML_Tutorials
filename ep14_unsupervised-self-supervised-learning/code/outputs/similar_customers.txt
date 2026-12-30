@@ -1,0 +1,2 @@
+Raw features : right customer in top 10 = 30%
+SSL embedding: right customer in top 10 = 37%

@@ -1,0 +1,6 @@
+GET  /health -> {'status': 'ok', 'model': 'churn_mlp_torch@champion', 'runtime': 'onnx'}
+POST /predict -> 200 in 142 ms
+   {'customer_id': 1, 'churn_prob': 0.309, 'action': 'no_action'}
+   {'customer_id': 2, 'churn_prob': 0.428, 'action': 'no_action'}
+   {'customer_id': 3, 'churn_prob': 0.46, 'action': 'no_action'}
+bad input     -> 422

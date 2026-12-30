@@ -1,0 +1,11 @@
+rule               failed rows
+missing_price            5,000
+unknown_currency             0
+unknown_store                0
+unknown_sku                  0
+bad_quantity                 0
+future_event                 0
+silver.transactions  1,995,000
+quarantine               5,000
+pass rate               99.75%
+gate: PASSED -> silver.* published

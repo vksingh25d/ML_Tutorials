@@ -1,0 +1,1 @@
+torch batch (1024, 8)  churn=0.422  pos_weight=1.38

@@ -1,0 +1,9 @@
+ sku_id   listed_as   predicted  p_dmg_torch  p_dmg_keras           action
+   9001 Electronics Electronics         0.09         0.20          publish
+   9002     Fashion     Fashion         0.78         0.25    HOLD: damaged
+   9003        Home        Home         0.04         0.02          publish
+   9004       Books Electronics         0.24         0.01 FIX: wrong photo
+   9005     Grocery     Grocery         0.64         1.00    HOLD: damaged
+   9006      Sports      Sports         0.14         0.08          publish
+   9007        Toys        Toys         0.10         0.25          publish
+   9008       Books       Books         0.09         0.03          publish

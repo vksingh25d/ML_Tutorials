@@ -1,0 +1,7 @@
+health   {'status': 'ok', 'models': 3}
+loyal    {'churn_probability': 0.147, 'risk': 'low'}
+fading   {'churn_probability': 0.559, 'risk': 'medium'}
+review   {'sentiment': 'negative', 'confidence': 0.999, 'route': 'auto'}
+sku 5017 {'defect_probability': 1.0, 'action': 'hold for QC'}
+bad input 422 Input should be greater than or equal to 0
+200 calls: p50 8.1 ms | p95 19.6 ms

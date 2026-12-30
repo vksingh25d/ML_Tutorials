@@ -1,0 +1,7 @@
+epoch 0  loss 0.7144  saved
+epoch 1  loss 0.6607  saved
+epoch 2  loss 0.6323  saved
+CRASH: spot instance lost at epoch 3
+Restarting the same fit() call...
+epoch 3  loss 0.6188  saved
+epoch 4  loss 0.6151  saved

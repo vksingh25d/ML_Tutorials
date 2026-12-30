@@ -1,0 +1,3 @@
+loyal       churn prob 0.25  ok
+cooling     churn prob 0.40  ok
+gone quiet  churn prob 0.96  AT RISK

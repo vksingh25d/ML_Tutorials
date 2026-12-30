@@ -1,0 +1,4 @@
+Recall@1 100% | Recall@4 100% | MRR 1.00
+Answer correctness 70% | Citation rate 60%
+  How many days do I have to return a laptop? -> According to source [1], most items can be returned within 30 days of delivery f
+  Can I return opened lipstick? -> I don't know.

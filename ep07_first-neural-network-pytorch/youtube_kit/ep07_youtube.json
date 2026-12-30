@@ -1,0 +1,92 @@
+{
+  "title": "Your First Neural Network in PyTorch: Training Loop, Early Stopping & Churn Prediction | ML From Scratch Ep 7",
+  "description": "Build your first neural network in PyTorch, step by step. In episode 7 we turn RetailPulse's Gold customer features into tensors with Dataset and DataLoader, build an nn.Module, write the full training loop with BCEWithLogitsLoss and AdamW, add early stopping, compare it with the episode 6 baseline, save churn_mlp_torch.pt, and predict churn for brand-new customers.\n\nEpisode 7 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Turn Gold features into tensors\n- Build a network with nn.Module\n- Write the training loop yourself\n- Evaluate, save and predict\n\nWHY IT MATTERS\n- Answer B1: who will churn in the next 90 days?\n- Learn the loop behind every deep learning model\n- Hand a trained model to episode 8\n\nCHAPTERS\n0:00 Intro\n0:11 Overview & Purpose\n1:19 Gold data to tensors\n2:56 Dataset and DataLoader\n4:35 The network\n5:49 Activations\n6:25 nn.Module\n7:29 Loss and optimizer\n8:09 The training loop\n9:31 Early stopping\n11:07 Results\n12:08 Baseline comparison\n13:23 Predict new customers\n14:13 PyTorch vs Keras\n14:44 Recap\n15:33 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep07_first-neural-network-pytorch/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#PyTorch #MachineLearning #DeepLearning #NeuralNetworks #Python #AI",
+  "tags": [
+    "pytorch tutorial",
+    "first neural network",
+    "pytorch training loop",
+    "nn.Module",
+    "pytorch dataloader",
+    "early stopping",
+    "churn prediction",
+    "machine learning course",
+    "deep learning for beginners",
+    "pytorch for beginners",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:11",
+      "Overview & Purpose"
+    ],
+    [
+      "1:19",
+      "Gold data to tensors"
+    ],
+    [
+      "2:56",
+      "Dataset and DataLoader"
+    ],
+    [
+      "4:35",
+      "The network"
+    ],
+    [
+      "5:49",
+      "Activations"
+    ],
+    [
+      "6:25",
+      "nn.Module"
+    ],
+    [
+      "7:29",
+      "Loss and optimizer"
+    ],
+    [
+      "8:09",
+      "The training loop"
+    ],
+    [
+      "9:31",
+      "Early stopping"
+    ],
+    [
+      "11:07",
+      "Results"
+    ],
+    [
+      "12:08",
+      "Baseline comparison"
+    ],
+    [
+      "13:23",
+      "Predict new customers"
+    ],
+    [
+      "14:13",
+      "PyTorch vs Keras"
+    ],
+    [
+      "14:44",
+      "Recap"
+    ],
+    [
+      "15:33",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 958.63
+}

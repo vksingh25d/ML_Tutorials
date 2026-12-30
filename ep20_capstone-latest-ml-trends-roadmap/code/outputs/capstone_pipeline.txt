@@ -1,0 +1,6 @@
+Bronze  transactions 2,000,000  customers 101,000
+Silver  transactions 2,000,000  customers 100,000
+Gold    customer_features 99,988 rows x 10 cols
+        churn rate 30.4%
+PyTorch MLP   test ROC-AUC 0.539
+Keras MLP     test ROC-AUC 0.535

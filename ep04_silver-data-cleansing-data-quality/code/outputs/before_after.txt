@@ -1,0 +1,10 @@
+check                 bronze        silver
+order lines        2,000,000     1,995,000
+null price             5,000             0
+negative qty           5,000             0
+currencies                 4             1
+dup customers          1,000             0
+event_ts       timestamp_ntz     timestamp
+store_id              string           int
+published: customers, products, stores,
+           transactions, clickstream, reviews

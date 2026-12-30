@@ -1,0 +1,6 @@
+Model                   params     fp16    8-bit    4-bit
+Qwen2.5-0.5B-Instruct    0.49B    1.0GB    0.5GB    0.2GB
+Qwen2.5-1.5B-Instruct    1.54B    3.1GB    1.5GB    0.8GB
+Qwen2.5-7B-Instruct      7.62B   15.2GB    7.6GB    3.8GB
+
+No GPU on this laptop: QLoRA config ready, 4-bit NF4 + double quant

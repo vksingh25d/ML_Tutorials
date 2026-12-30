@@ -1,0 +1,395 @@
+episode: 5
+title: "Gold Layer: Feature Engineering & Leakage-Safe Splits"
+short_title: "Gold Features & Leakage-Safe Splits"
+subtitle: "RFM, window features, the churn label and time-based splits"
+slug: gold-feature-engineering-leakage-safe-splits
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode five: The Gold Layer, Feature Engineering and Leakage-Safe Splits."
+  - "In episode four, we cleaned RetailPulse's data into a trusted Silver layer: typed, de-duplicated, and with every price in US dollars. Today, we turn that Silver data into Gold: the exact tables our models will learn from."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Build customer features with PySpark", sub: "RFM, time windows and joins at scale", icon: tune, color: cyan, say: "First, we will build customer features with PySpark: recency, frequency and monetary value, plus behaviour features, using time windows and joins that scale to petabytes."}
+    - {text: "Define the churn label: churned_next_90d", sub: "A question about the future, asked at a cutoff date", icon: person_off, color: pink, say: "Second, we will define the churn label, churned next ninety days, as a question about the future."}
+    - {text: "Split by time, never at random", sub: "Train, validation and test with zero leakage", icon: timeline, color: violet, say: "Third, we will split the data by time into train, validation and test, and prove why that protects us from data leakage."}
+    - {text: "Ship two Gold tables, ready for models", sub: "gold.customer_features and gold.store_sku_weekly", icon: rocket_launch, color: green, say: "And finally, we will meet feature stores, handle class imbalance, and ship two Gold tables, with PyTorch and TensorFlow loaders ready for the next episode."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why spend a whole episode on features, instead of models?"
+  points:
+    - {text: "Models learn from features, not raw rows", sub: "Good features often beat a bigger model", icon: insights, color: cyan, say: "Because models learn from features, not raw rows. Good features often beat a bigger, fancier model."}
+    - {text: "Leakage is the silent killer of ML projects", sub: "Perfect in the lab, useless in production", icon: warning, color: red, say: "Because data leakage is the silent killer of machine learning projects. A leaky model looks perfect in the lab, and fails on its first real day."}
+    - {text: "Gold powers business questions B1 and B2", sub: "Churn in episodes 6 to 10, forecasting in 11", icon: flag, color: yellow, say: "And because these Gold tables power RetailPulse's business questions: B1, which customers will churn, in episodes six to ten, and B2, how much each store will sell, in episode eleven."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From Silver to Gold"
+    sub: "Turning clean rows into model-ready features"
+    color: gold
+    chapter: "Silver to Gold"
+    say: "Let's start with the big picture: from Silver to Gold."
+
+  - type: diagram
+    kicker: "The Gold pipeline"
+    title: "Silver tables in, model-ready Gold tables out"
+    chapter: "Silver to Gold"
+    color: gold
+    say: "Here is the pipeline we will build today, step by step."
+    nodes:
+      - {label: "Silver", sub: "Clean, typed tables", icon: layers, color: silver, say: "We start from the four clean Silver tables: customers, transactions, clickstream and reviews."}
+      - {label: "Cutoff", sub: "Pick a moment in time", icon: event, color: cyan, say: "We pick a cutoff date, a moment in time where we pretend we are making the prediction."}
+      - {label: "Features", sub: "Windows over the past", icon: functions, color: violet, say: "We compute features using only the data from before that cutoff."}
+      - {label: "Label", sub: "What happens next 90d", icon: person_off, color: pink, say: "We look at the next ninety days to create the label: did the customer churn?"}
+      - {label: "Split", sub: "Train, val, test by time", icon: timeline, color: orange, say: "We split the rows by time, into train, validation and test."}
+      - {label: "Gold", sub: "Delta tables", icon: verified, color: gold, say: "And we save the result as Gold Delta tables, versioned and ready for every model in this series."}
+
+  - type: table
+    kicker: "The Gold contract"
+    title: "gold.customer_features: one row per customer, per snapshot"
+    chapter: "Silver to Gold"
+    color: cyan
+    columns: ["Feature", "Meaning", "Window"]
+    column_colors: [cyan, text, yellow]
+    say: "A feature is simply a number that describes a customer at a moment in time. Here is our shared Gold contract. The first three are the classic RFM features."
+    rows:
+      - {cells: ["recency_days", "Days since last purchase", "365 days"], say: "Recency: how many days since the last purchase. Customers who have not bought for a while are more likely to leave."}
+      - {cells: ["frequency_90d", "Number of orders", "90 days"], say: "Frequency: how many orders in the last ninety days."}
+      - {cells: ["monetary_90d", "Money spent, in USD", "90 days"], say: "Monetary: how much money they spent in the last ninety days."}
+      - {cells: ["avg_basket / return_rate", "Spend per order, share returned", "365 days"], say: "Then behaviour features: the average basket value, and the share of lines that were returned."}
+      - {cells: ["sessions_30d", "Website and app sessions", "30 days"], say: "Sessions in the last thirty days, from the clickstream."}
+      - {cells: ["tenure_days / review_sentiment", "Days since signup, review mood", "all past"], say: "Tenure, how long they have been a customer, and review sentiment, how happy their reviews sound."}
+      - {cells: ["churned_next_90d", "LABEL: no purchase in next 90 days", "future 90d"], say: "And finally the label, the answer we want to predict: churned next ninety days. Notice it is the only column that looks into the future."}
+
+  - type: code
+    kicker: "Step 1 · Read Silver"
+    title: "Load the Silver layer into Spark"
+    chapter: "Load Silver"
+    color: silver
+    file: code/load_silver.py
+    output_file: outputs/load_silver.txt
+    run: "python make_silver.py && python load_silver.py"
+    steps:
+      - {lines: "1-3", say: "Let's code. If you are starting at this episode, make silver dot py rebuilds the Silver layer from the seeded generator in about a minute. Then we start a Spark session, with Delta Lake switched on."}
+      - {lines: "4-6", say: "We read the four Silver tables we need. On the real estate these are petabyte-scale Delta tables. On our laptop, it is the same schema, at sample size."}
+      - {lines: "8-9", say: "We count the rows in each table,"}
+      - {lines: "11-14", say: "and peek at three transactions."}
+      - {output: true, say: "Here's the real output. A hundred thousand customers, one point two five million transactions, about three hundred and twenty four thousand click events and a hundred thousand reviews. And every amount is already in US dollars. Silver did its job."}
+
+  - type: section
+    number: "02"
+    title: "Point-in-Time Features"
+    sub: "RFM, window aggregations and joins at scale"
+    color: violet
+    chapter: "Point-in-time features"
+    say: "Now, the most important idea of the episode: point-in-time features."
+
+  - type: cards
+    kicker: "The golden rule"
+    title: "Only use what you would have known at the time"
+    chapter: "Point-in-time features"
+    color: violet
+    columns: 2
+    text: "Imagine it is 1 October 2023 and you must predict who leaves in the next 90 days. You cannot see the future."
+    say: "Imagine it is the first of October, twenty twenty three, and the business asks: who will leave us in the next ninety days? You only know the past. So your features must only use the past."
+    items:
+      - {text: "Cutoff = the prediction moment", sub: "Also called the snapshot date or as-of date", icon: event, color: cyan, say: "We call that moment the cutoff, or snapshot date."}
+      - {text: "Features: strictly BEFORE the cutoff", sub: "Rolling windows of 30, 90 and 365 days", icon: history, color: green, say: "Features use only rows strictly before the cutoff, in rolling windows of thirty, ninety and three hundred and sixty five days."}
+      - {text: "Label: strictly AFTER the cutoff", sub: "Did they buy anything in the next 90 days?", icon: update, color: pink, say: "The label uses only the ninety days after the cutoff."}
+      - {text: "Many cutoffs = many training rows", sub: "One snapshot per quarter, like a time machine", icon: calendar_month, color: yellow, say: "And by repeating this at many cutoffs, one per quarter, we get lots of honest training examples, like a time machine."}
+
+  - type: code
+    kicker: "Step 2 · Features"
+    title: "RFM and window features with PySpark"
+    chapter: "RFM & window features"
+    color: violet
+    file: code/gold_features.py
+    output_file: outputs/gold_features.txt
+    layout: stack
+    steps:
+      - {lines: "5-9", say: "Here is the heart of today's code: one function, features at, that takes the Silver tables and a cutoff date. The first thing it does is keep only the rows before the cutoff. That single line is our leakage shield."}
+      - {lines: "11-15", say: "Over the last three hundred and sixty five days, we group by customer. Recency is the number of days from the last purchase to the cutoff. We also sum the spend, count distinct orders, and average the return flag to get the return rate."}
+      - {lines: "16-18", say: "Over the last ninety days, we compute frequency, the number of orders, and monetary, the money spent. That's R, F and M."}
+      - {lines: "19-21", say: "From the clickstream, we count distinct sessions in the last thirty days. Same rule: only before the cutoff."}
+      - {lines: "22-26", say: "Review sentiment turns star ratings into a number between minus one and plus one. Our sample reviews have no date, so we flag sentiment as a static trait. In production you would filter reviews by their posted date, exactly like transactions. Tenure is days since signup."}
+      - {lines: "28-31", say: "Now we join everything on customer id. The review table is small, so we broadcast it: Spark copies it to every machine, instead of shuffling the big table across the network. That is how joins stay fast at petabyte scale."}
+      - {lines: "32-37", say: "We drop customers who had not signed up yet, compute the average basket, fill missing counts with zero, and stamp each row with its snapshot date."}
+      - {output: true, say: "Run it for the first of October twenty twenty three. Forty nine thousand two hundred and seventeen active customers, each described by real numbers. Customer one last bought thirty six days ago, placed four orders in the last ninety days, and spent four hundred and thirty one dollars."}
+
+  - type: cards
+    kicker: "Joins at scale"
+    title: "How this runs on 2.1 PB, not just a laptop"
+    chapter: "Joins at scale"
+    color: blue
+    columns: 2
+    say: "The same code runs on a cluster. Here are four tricks that keep it fast on petabytes."
+    items:
+      - {text: "Filter early, aggregate early", sub: "Shrink billions of rows to one row per customer", icon: filter_alt, color: cyan, say: "Filter and aggregate first. Billions of transactions shrink to one row per customer before any join."}
+      - {text: "Broadcast small tables", sub: "Copy lookups to every worker, skip the shuffle", icon: call_merge, color: violet, say: "Broadcast small tables, like reviews or calendars, so the huge table never moves."}
+      - {text: "Partition by date, cluster by key", sub: "Delta skips files it doesn't need", icon: table_chart, color: yellow, say: "Partition Gold by date and cluster by customer id, so Delta Lake can skip files it doesn't need."}
+      - {text: "Compute only the new snapshot", sub: "Incremental: one quarter at a time", icon: update, color: green, say: "And compute incrementally: each quarter, add only the new snapshot instead of recomputing all history."}
+
+  - type: section
+    number: "03"
+    title: "The Churn Label"
+    sub: "churned_next_90d: a question about the future"
+    color: pink
+    chapter: "Churn label"
+    say: "We have features. Now we need the answer we want to predict: the label."
+
+  - type: code
+    kicker: "Step 3 · Label"
+    title: "Define churned_next_90d"
+    chapter: "Churn label"
+    color: pink
+    file: code/gold_label.py
+    output_file: outputs/gold_label.txt
+    steps:
+      - {lines: "5-8", say: "attach label takes the features, the transactions and the same cutoff. The label window starts at the cutoff and ends ninety days later."}
+      - {lines: "9-11", say: "We find every customer who bought something, not a return, inside that future window."}
+      - {lines: "12-16", say: "Then a left join: if a customer is missing from the buyers list, they churned, so the label is one. Otherwise it is zero."}
+      - {output: true, say: "And the real result. The features come from the year before the cutoff, the label from the ninety days after. Twenty nine thousand customers stayed, and about twenty thousand churned. That is forty one percent. Remember that number; it matters for class imbalance."}
+
+  - type: section
+    number: "04"
+    title: "Leakage-Safe Splits"
+    sub: "Train on the past, test on the future"
+    color: orange
+    chapter: "Leakage-safe splits"
+    say: "Next, the topic that separates beginners from professionals: data leakage."
+
+  - type: cards
+    kicker: "Data leakage"
+    title: "Four ways the future sneaks into training"
+    chapter: "Leakage-safe splits"
+    color: red
+    columns: 2
+    text: "Leakage = the model sees information at training time that it will NOT have at prediction time."
+    say: "Data leakage means the model sees information during training that it will not have when it makes real predictions. Here are the four most common ways it happens."
+    items:
+      - {text: "Features computed after the cutoff", sub: "Like recency measured on the day labels arrive", icon: visibility_off, color: red, say: "One. Features computed after the cutoff, for example on the day the labels became available."}
+      - {text: "Random row splits", sub: "Next year's rows end up in training", icon: shuffle, color: orange, say: "Two. Random splits, which put rows from the future into the training set."}
+      - {text: "Overlapping label windows", sub: "Train labels peek into the test period", icon: compare_arrows, color: yellow, say: "Three. Overlapping windows, where the training labels peek into the test period."}
+      - {text: "Preprocessing fit on all data", sub: "Scalers and encoders must fit on train only", icon: scale, color: pink, say: "And four. Fitting scalers or encoders on all the data, instead of on the training set only."}
+
+  - type: image
+    kicker: "Time-based split"
+    title: "8 train snapshots, then validation, then test"
+    chapter: "Time-based splits"
+    color: orange
+    image: assets/timeline.png
+    say: "Here is our time-based split, drawn from the real build. Each bar is one snapshot: faint is the year of history used for features, solid is the ninety day label window."
+    notes:
+      - {text: "Train: 8 quarterly snapshots, 2022-01 to 2023-10", icon: school, color: cyan, say: "We train on eight quarterly snapshots, from January twenty twenty two to October twenty twenty three."}
+      - {text: "Validation: 2024-01-01, for tuning", icon: tune, color: violet, say: "We tune on the January twenty twenty four snapshot."}
+      - {text: "Test: 2024-04-01, touched once at the end", icon: fact_check, color: pink, say: "And we test, only once, on April twenty twenty four."}
+      - {text: "Each label window ends before the next split starts", icon: lock_clock, color: green, say: "Notice every label window ends before the next split begins. Nothing from the future leaks backwards."}
+
+  - type: code
+    kicker: "Step 4 · Build Gold"
+    title: "Build every snapshot and save to Delta"
+    chapter: "Build Gold"
+    color: gold
+    file: code/build_gold.py
+    output_file: outputs/build_gold.txt
+    run: "python build_gold.py"
+    steps:
+      - {lines: "8-11", say: "Now we build the whole table. Eight quarterly cutoffs are labelled train, then one validation and one test cutoff."}
+      - {lines: "12-15", say: "These are the shared contract columns every later episode will use."}
+      - {lines: "22-25", say: "For each cutoff, we compute features, attach the label, tag the split, and union all the snapshots into one Gold table."}
+      - {lines: "27-29", say: "We write it as a Delta table, partitioned by split, and export a Parquet copy for model training."}
+      - {lines: "31-38", say: "Then we read it back and summarise each split."}
+      - {output: true, say: "The real result: almost four hundred thousand training rows, and about forty nine thousand rows each for validation and test. The churn rate stays near forty percent in every split, so the three sets are comparable."}
+
+  - type: code
+    kicker: "Step 5 · Prove it"
+    title: "What leakage does to a model, in real numbers"
+    chapter: "Leakage experiment"
+    color: red
+    file: code/leakage_check.py
+    output_file: outputs/leakage_check.txt
+    layout: stack
+    steps:
+      - {lines: "13-20", say: "Let's prove why this matters. Here we simulate a very common bug: the table was built ninety days later, when labels were ready, and recency was measured as of that day, not the cutoff."}
+      - {lines: "23-26", say: "A small helper trains a gradient boosted tree classifier, and measures the area under the ROC curve, or AUC. One point zero is perfect, and zero point five is a coin flip."}
+      - {lines: "29-32", say: "We compare three setups: leaky recency, a random row split, and our honest time split."}
+      - {lines: "34-39", say: "And print the score for each one."}
+      - {output: true, say: "Look at that. The leaky model scores a perfect one point zero. Too good to be true, and it is. In production it would collapse. Our honest setup scores zero point six eight. Lower, but real. That is the number we will try to beat from episode six onwards."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Leakage looks brilliant until it meets the real future"
+    chapter: "Leakage experiment"
+    color: red
+    image: assets/leakage_auc.png
+    say: "Here are the three scores side by side."
+    notes:
+      - {text: "Leaky: 1.000. A perfect score is a red flag", icon: warning, color: red, say: "A perfect score is not a reason to celebrate. It's a reason to look for leakage."}
+      - {text: "Random split: 0.689. Slightly optimistic", icon: shuffle, color: orange, say: "The random split scores zero point six eight nine, a little higher than honest, because it mixes future rows into training. On real data with trends and seasons, that gap is usually much bigger."}
+      - {text: "Honest time split: 0.683. The truth", icon: verified, color: green, say: "The honest time split, zero point six eight three, is the score you can actually promise the business."}
+
+  - type: section
+    number: "05"
+    title: "Feature Store & Class Imbalance"
+    sub: "Reuse features safely, and respect the minority class"
+    color: green
+    chapter: "Feature store"
+    say: "Two more professional ideas: feature stores, and class imbalance."
+
+  - type: cards
+    kicker: "Feature store"
+    title: "Define a feature once, use it everywhere"
+    chapter: "Feature store"
+    color: green
+    columns: 2
+    say: "As RetailPulse grows, many teams need the same features. A feature store is a central catalogue for them."
+    items:
+      - {text: "Registry", sub: "Name, entity, timestamp, owner, TTL", icon: inventory_2, color: cyan, say: "The registry describes each feature once: its name, entity, timestamp, owner, and time to live."}
+      - {text: "Offline store", sub: "Delta history for training, point-in-time joins", icon: storage, color: violet, say: "The offline store keeps the full history, like our Delta table, for training."}
+      - {text: "Online store", sub: "Latest values in milliseconds for the app", icon: bolt, color: yellow, say: "The online store serves the latest values in milliseconds, for the prediction app in episode nineteen."}
+      - {text: "Tools: Feast, Databricks, Tecton, Vertex AI", sub: "Same idea, different platforms", icon: hub, color: pink, say: "Popular tools include Feast, the Databricks feature store, Tecton, and Vertex AI. Different products, same idea."}
+
+  - type: code
+    kicker: "Step 6 · Feature store"
+    title: "A point-in-time lookup, the feature store way"
+    chapter: "Feature store"
+    color: green
+    file: code/feature_store.py
+    output_file: outputs/feature_store.txt
+    layout: stack
+    steps:
+      - {lines: "3-13", say: "Here is a tiny feature store in plain pandas. First, we register the feature view: entity, timestamp, time to live, owner and features. Review sentiment is flagged as static, because it has no event time."}
+      - {lines: "14-17", say: "We load the offline store, our Gold table."}
+      - {lines: "19-22", say: "Now, three requests for customer one, at three different dates."}
+      - {lines: "24-28", say: "merge as of finds, for each request, the latest snapshot at or before that date. Direction backward means it never looks forward in time. This is a point-in-time join."}
+      - {output: true, say: "The real output. A request in November twenty twenty three gets the October snapshot. February gets January. May gets April. Each answer is exactly what we knew at that moment, no more."}
+
+  - type: image
+    kicker: "Class imbalance"
+    title: "About 2 churners for every 3 stayers"
+    chapter: "Class imbalance"
+    color: yellow
+    image: assets/churn_by_snapshot.png
+    say: "Now, class imbalance. This chart shows the churn rate in every snapshot of our real Gold table."
+    notes:
+      - {text: "Churn is 40% to 42% in every snapshot", icon: equalizer, color: yellow, say: "About forty percent of active customers churn in each snapshot, and it is stable over time."}
+      - {text: "Mild imbalance here; fraud can be 1 in 1,000", icon: balance, color: orange, say: "That is a mild imbalance. Fraud or defect detection can be one in a thousand."}
+      - {text: "Accuracy misleads: always 'stay' scores 60%", icon: report, color: red, say: "And accuracy can fool you. A model that always predicts stay is sixty percent accurate, and completely useless."}
+
+  - type: cards
+    kicker: "Class imbalance"
+    title: "Four ways to handle an imbalanced label"
+    chapter: "Class imbalance"
+    color: yellow
+    columns: 2
+    say: "Here are four ways to deal with it."
+    items:
+      - {text: "Class weights", sub: "pos_weight in PyTorch, class_weight in Keras", icon: scale, color: cyan, say: "Class weights make mistakes on the rare class cost more. We will use this one."}
+      - {text: "Resampling, on TRAIN only", sub: "Undersample, oversample or SMOTE", icon: shuffle, color: violet, say: "Resampling, like undersampling or SMOTE, but only ever on the training set."}
+      - {text: "Tune the decision threshold", sub: "0.5 is rarely the best cut-off", icon: tune, color: green, say: "Tuning the decision threshold, because zero point five is rarely the best cut off."}
+      - {text: "Use the right metrics", sub: "ROC AUC, PR AUC, recall, not plain accuracy", icon: query_stats, color: pink, say: "And using the right metrics: ROC AUC, precision recall AUC, and recall, instead of plain accuracy."}
+
+  - type: code_compare
+    kicker: "Step 7 · Gold to tensors"
+    title: "Load Gold into PyTorch and TensorFlow"
+    chapter: "PyTorch & TensorFlow loaders"
+    color: orange
+    left: {file: code/to_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/to_tf.py, label: "TensorFlow / Keras", color: tf}
+    say: "Finally, let's hand Gold to our two frameworks, side by side."
+    steps:
+      - {side: both, lines: "5-8", say: "Both read the Gold Parquet file and keep only the training split."}
+      - {side: left, lines: "9", say: "In PyTorch, we compute the mean and standard deviation for scaling, on the training rows only."}
+      - {side: right, lines: "8-9", say: "In TensorFlow, a Normalization layer learns the same statistics with adapt, again on training rows only. That avoids leakage number four."}
+      - {side: left, lines: "12-16", say: "A TensorDataset pairs the scaled features with the labels."}
+      - {side: right, lines: "12-15", say: "tf dot data does the same with from tensor slices."}
+      - {side: left, lines: "19-21", say: "For imbalance, PyTorch uses pos weight inside the binary cross entropy loss."}
+      - {side: right, lines: "18-20", say: "Keras uses a class weight dictionary, passed to fit."}
+      - {side: both, lines: "22-25", say: "Then both shuffle the data into batches of one thousand and twenty four rows."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "Gold is ready for training"
+    chapter: "PyTorch & TensorFlow loaders"
+    color: green
+    say: "Here's what we got from the real runs."
+    items:
+      - {value: "490,779", label: "Gold customer rows", sub: "10 snapshots, 12 contract columns", icon: dataset, color: gold, say: "Almost four hundred and ninety one thousand Gold rows across ten snapshots."}
+      - {value: "1024 x 8", label: "One training batch", sub: "Same shape in PyTorch and TensorFlow", icon: grid_view, color: cyan, say: "Both frameworks produce batches of one thousand and twenty four customers by eight features."}
+      - {value: "1.38", label: "Weight on churners", sub: "pos_weight = class_weight[1]", icon: scale, color: yellow, say: "Both give churners a weight of one point three eight."}
+      - {value: "0.683", label: "Honest baseline AUC", sub: "The number to beat in episode 6", icon: flag, color: green, say: "And our honest baseline AUC is zero point six eight three."}
+
+  - type: section
+    number: "06"
+    title: "Gold for Forecasting"
+    sub: "gold.store_sku_weekly for demand forecasting"
+    color: cyan
+    chapter: "Store-SKU weekly"
+    say: "One more Gold table, for business question B2: how much will each store sell?"
+
+  - type: code
+    kicker: "Step 8 · Weekly sales"
+    title: "Build gold.store_sku_weekly"
+    chapter: "Store-SKU weekly"
+    color: cyan
+    file: code/build_store_sku_weekly.py
+    output_file: outputs/build_store_sku_weekly.txt
+    layout: stack
+    steps:
+      - {lines: "10-16", say: "First, two small lookup tables. A calendar of weeks with a holiday flag,"}
+      - {lines: "17-21", say: "and a promotion calendar, seeded with forty two, where about eight percent of category weeks are on promotion."}
+      - {lines: "23-28", say: "Then a window aggregation by week. We cut each timestamp to the start of its week, and sum units and average price per store, product and week."}
+      - {lines: "29-33", say: "We broadcast-join the products, promotions and calendar, three small tables onto a big one, so nothing big gets shuffled."}
+      - {lines: "35-40", say: "Write it to Delta, and check the result."}
+      - {output: true, say: "One point two four million store, product and week rows, covering two hundred and ten weeks, with units, price, promotion and holiday flags. Episode eleven will turn this into a demand forecast."}
+
+  - type: table
+    kicker: "Handoff"
+    title: "The Gold layer we ship today"
+    chapter: "Gold handoff"
+    color: gold
+    columns: ["Gold table", "Grain", "Rows", "Used in"]
+    column_colors: [gold, text, yellow, green]
+    say: "So here is the Gold layer we ship today."
+    rows:
+      - {cells: ["gold.customer_features", "customer x quarterly snapshot", "490,779", "Ep 6-10, 18-19"], say: "gold customer features: one row per customer per snapshot, used for churn in episodes six to ten, and in production in eighteen and nineteen."}
+      - {cells: ["gold.store_sku_weekly", "store x SKU x week", "1,242,174", "Ep 11 forecasting"], say: "gold store SKU weekly, for forecasting in episode eleven."}
+      - {cells: ["Split column", "train / val / test by time", "8 + 1 + 1", "Every model"], say: "And the split column, so every later episode uses exactly the same honest train, validation and test sets."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Point-in-time features: only the past, before each cutoff", say: "We built point-in-time features that only use data from before each cutoff."}
+      - {text: "RFM, window aggregations and broadcast joins in PySpark", say: "We computed RFM and window features with PySpark, using broadcast joins that scale."}
+      - {text: "churned_next_90d: 41% churn at the 2023-10-01 cutoff", say: "We defined the churn label from the next ninety days."}
+      - {text: "Time split: leaky AUC 1.000 vs honest AUC 0.683", say: "We split by time, and proved that leakage fakes a perfect score."}
+      - {text: "Feature store lookups and class weights in PyTorch and TF", say: "And we met feature stores, and handled class imbalance in both frameworks."}
+    handoff: "gold.customer_features and gold.store_sku_weekly, split by time"
+    handoff_say: "You now have two Gold tables, split by time with zero leakage. In episode six, we train our first real churn models: a classical baseline with scikit-learn and XGBoost, and we try to beat zero point six eight."
+
+thumbnail:
+  lines: ["*GOLD* FEATURES", "ZERO *LEAKAGE*"]
+  chips: [["EP 5", [250, 204, 21]], ["PySpark + Delta", [34, 211, 238]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Your churn model scores a perfect one point zero? That's probably data leakage."
+    - "In episode five, we build Gold features with PySpark: recency, frequency and monetary value."
+    - "We split by time, not at random, and the honest score drops to zero point six eight. That is the real number."
+    - "Then we load it into PyTorch and TensorFlow. Subscribe for the full twenty episode series!"
+  points:
+    - "Leaky model: AUC 1.000 (fake)"
+    - "Honest time split: AUC 0.683 (real)"
+    - "RFM + window features in PySpark"
+    - "Gold tables ready for PyTorch & TF"
+
+youtube:
+  title: "Feature Engineering & Data Leakage Explained: Gold Layer with PySpark | PyTorch & TensorFlow Ep 5"
+  hook: "Why does a model with a perfect score fail in production? Data leakage. In episode 5 we turn RetailPulse's Silver data into Gold: RFM and window features in PySpark, a churned_next_90d label, leakage-safe time-based splits, a feature store lookup, class weights, and PyTorch + TensorFlow loaders. With real results: leaky AUC 1.000 vs honest AUC 0.683."
+  tags: ["feature engineering", "data leakage", "pyspark tutorial", "delta lake", "rfm analysis", "churn prediction", "time based split", "feature store", "class imbalance", "pytorch tutorial", "tensorflow tutorial", "machine learning course", "medallion architecture", "gold layer"]
+  hashtags: ["#MachineLearning", "#FeatureEngineering", "#PySpark", "#PyTorch", "#TensorFlow", "#DataScience"]
+  pinned_comment: "Episode 5 of 20! Have you ever been fooled by a model that looked too good? Tell me your leakage story below. Full code is linked in the description, and episode 6 trains the first churn models."

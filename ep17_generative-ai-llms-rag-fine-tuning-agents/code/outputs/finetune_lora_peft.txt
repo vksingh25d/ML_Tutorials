@@ -1,0 +1,6 @@
+BEFORE: **RetailPulse Product Card: Terra Organic Coffee Beans (SKU 2941) - Medium Roast, 1kg Fair Trade** /  / --- /  / ### **Product Name:** Terra Organic Coffee Be
+trainable params: 1,081,344 || all params: 495,114,112 || trainable%: 0.2184
+epoch 1  loss 1.738
+epoch 2  loss 0.718
+AFTER:  Terra Organic Coffee Beans | $22.82. | 2.8/5 / + Medium roast, 1 kg, fair trade / + 32% of shoppers recommend it
+TARGET: Terra Organic Coffee Beans | $22.82. | 2.8/5 / + Medium roast, 1 kg, fair trade / + 32% of shoppers recommend it

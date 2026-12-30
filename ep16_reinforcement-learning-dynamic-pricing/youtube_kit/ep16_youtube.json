@@ -1,0 +1,111 @@
+{
+  "title": "Reinforcement Learning for Dynamic Pricing: Bandits, MDPs & PPO in PyTorch + TensorFlow | ML From Scratch Ep 16",
+  "description": "Can an AI set better prices than a fixed price tag? In episode 16 we turn RetailPulse's demand forecast into pricing decisions: multi-armed bandits (epsilon-greedy vs Thompson sampling), a holiday-season MDP and pricing environment, and a PPO agent built in both PyTorch and TensorFlow/Keras, with safety constraints. Result on 2,000 unseen seasons: +9.5% revenue.\n\nEpisode 16 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Why pricing is a decision, not a forecast\n- Bandits: epsilon-greedy and Thompson sampling\n- MDPs and a pricing environment\n- PPO in PyTorch and TensorFlow, with safety rules\n\nWHY IT MATTERS\n- Every price changes what happens next\n- History never tested other prices\n- Small price gains are big money\n\nCHAPTERS\n0:00 Intro\n0:11 Overview & Purpose\n1:17 From forecast to decision\n1:59 Gold data for pricing\n3:03 The RL loop\n3:39 Multi-armed bandits\n4:23 Bandits in code\n5:40 Bandit results\n6:04 Markov decision processes\n6:40 Pricing environment\n7:41 PPO explained\n8:18 Rollouts and advantages\n8:49 PPO in PyTorch vs Keras\n9:59 Training PPO\n11:06 Safety constraints\n11:46 Results on unseen seasons\n12:56 The learned pricing policy\n13:19 Results summary\n13:40 Recap\n14:29 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep16_reinforcement-learning-dynamic-pricing/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#ReinforcementLearning #MachineLearning #PyTorch #TensorFlow #Python #DynamicPricing",
+  "tags": [
+    "reinforcement learning tutorial",
+    "dynamic pricing",
+    "ppo pytorch",
+    "ppo tensorflow",
+    "multi armed bandit",
+    "thompson sampling",
+    "epsilon greedy",
+    "markov decision process",
+    "reinforcement learning python",
+    "pricing optimization",
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "machine learning course",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:11",
+      "Overview & Purpose"
+    ],
+    [
+      "1:17",
+      "From forecast to decision"
+    ],
+    [
+      "1:59",
+      "Gold data for pricing"
+    ],
+    [
+      "3:03",
+      "The RL loop"
+    ],
+    [
+      "3:39",
+      "Multi-armed bandits"
+    ],
+    [
+      "4:23",
+      "Bandits in code"
+    ],
+    [
+      "5:40",
+      "Bandit results"
+    ],
+    [
+      "6:04",
+      "Markov decision processes"
+    ],
+    [
+      "6:40",
+      "Pricing environment"
+    ],
+    [
+      "7:41",
+      "PPO explained"
+    ],
+    [
+      "8:18",
+      "Rollouts and advantages"
+    ],
+    [
+      "8:49",
+      "PPO in PyTorch vs Keras"
+    ],
+    [
+      "9:59",
+      "Training PPO"
+    ],
+    [
+      "11:06",
+      "Safety constraints"
+    ],
+    [
+      "11:46",
+      "Results on unseen seasons"
+    ],
+    [
+      "12:56",
+      "The learned pricing policy"
+    ],
+    [
+      "13:19",
+      "Results summary"
+    ],
+    [
+      "13:40",
+      "Recap"
+    ],
+    [
+      "14:29",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 894.33
+}

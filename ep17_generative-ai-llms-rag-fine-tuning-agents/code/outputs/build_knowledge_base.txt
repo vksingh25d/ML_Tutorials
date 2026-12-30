@@ -1,0 +1,10 @@
+Knowledge base: 5008 documents
+source
+catalog    5000
+policy        8
+
+Example product document:
+Pixel&Co Vitamin C Serum (SKU 1). Category: Beauty. Price: $56.97. Features: brightening, fragrance free. Customer rating 3.2/5, 48% positive reviews.
+
+Example policy document:
+Returns policy: Most items can be returned within 30 days of delivery for a full refund. Electronics have a 15-day ret...

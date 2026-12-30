@@ -1,0 +1,1 @@
+tf batch (1024, 8)  churn=0.371  class_weight[1]=1.38

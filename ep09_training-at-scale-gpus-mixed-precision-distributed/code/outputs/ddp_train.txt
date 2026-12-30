@@ -1,0 +1,5 @@
+rank 1: 9,082 rows/epoch, last loss 0.607
+rank 2: 9,082 rows/epoch, last loss 0.606
+rank 3: 9,082 rows/epoch, last loss 0.615
+rank 0: 9,082 rows/epoch, last loss 0.594
+world=4: 85,097 rows/s, val AUC 0.679

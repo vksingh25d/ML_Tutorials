@@ -1,0 +1,440 @@
+episode: 14
+title: "Unsupervised & Self-Supervised Learning"
+short_title: "Learning Without Labels"
+subtitle: "Customer segments, fraud scores and embeddings with no labels"
+slug: "unsupervised-self-supervised-learning"
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode fourteen: Unsupervised and Self-Supervised Learning. Learning without labels."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview. In episode thirteen, our models learned to see product photos. Today we go back to the Gold customer table from episode five, and learn from data that has no labels at all."
+  points:
+    - {text: "Scale features, then see them with PCA and UMAP", sub: "Dimensionality reduction", icon: scatter_plot, color: cyan, say: "First, we scale the customer features and look at them in two dimensions with PCA and UMAP."}
+    - {text: "Find customer segments with K-Means", sub: "Clustering", icon: groups, color: green, say: "Then we let K-Means discover customer segments on its own."}
+    - {text: "Catch fraud with autoencoders in PyTorch and Keras", sub: "Anomaly detection", icon: gpp_maybe, color: pink, say: "Next, we build an autoencoder in both PyTorch and Keras, and use it to flag suspicious order lines."}
+    - {text: "Learn customer embeddings with contrastive learning", sub: "Self-supervised learning", icon: hub, color: violet, say: "Then we meet self-supervised learning, the idea behind modern foundation models, and train customer embeddings with a contrastive loss."}
+    - {text: "Run the same ideas on Spark at petabyte scale", sub: "Production", icon: storage, color: yellow, say: "Finally, we run the same ideas on Spark, so they scale to all one hundred and eighty million customers."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why learn without labels?"
+  points:
+    - {text: "B6. Which customers look alike? Which orders look fraudulent?", sub: "RetailPulse business question", icon: help, color: pink, say: "This episode answers business question B six. Which customers look alike, and which orders look fraudulent?"}
+    - {text: "Labels are rare, slow and expensive", sub: "Nobody tags 180 million customers by hand", icon: label_off, color: yellow, say: "Nobody labels one hundred and eighty million customers by hand, and real fraud is confirmed weeks later, if ever. Most data has no labels."}
+    - {text: "Segments steer marketing, fraud scores protect revenue", sub: "Direct business value", icon: savings, color: green, say: "Segments tell marketing who to talk to and how. Fraud scores stop losses before the money leaves."}
+    - {text: "Embeddings power recommendations in Episode 15", sub: "The next step in the series", icon: recommend, color: cyan, say: "And the embeddings we learn today become the starting point for recommendations in episode fifteen."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Learning Without Labels"
+    sub: "Supervised, unsupervised and self-supervised"
+    color: cyan
+    chapter: "Learning without labels"
+    say: "Let's start with the big picture. What does it mean to learn without labels?"
+
+  - type: cards
+    kicker: "Three ways to learn"
+    title: "Where do the answers come from?"
+    chapter: "Learning without labels"
+    color: cyan
+    columns: 3
+    say: "There are three ways a model can learn."
+    items:
+      - {text: "Supervised", sub: "We give the answers. Churned: yes or no", icon: school, color: pink, say: "In supervised learning, we give the model the answers. In episode six, every customer came with a churn label."}
+      - {text: "Unsupervised", sub: "Find structure. Groups, outliers, directions", icon: scatter_plot, color: green, say: "In unsupervised learning, there are no answers. The model finds structure by itself: groups, outliers, and the main directions in the data."}
+      - {text: "Self-supervised", sub: "Make labels from the data itself", icon: auto_awesome, color: violet, say: "In self-supervised learning, the data labels itself. Hide part of the input, and ask the model to predict it. This is how GPT, BERT and CLIP were trained."}
+
+  - type: diagram
+    kicker: "Today's pipeline"
+    title: "From Gold features to segments, fraud scores and embeddings"
+    chapter: "Learning without labels"
+    color: cyan
+    say: "Here is today's pipeline, built on the Gold layer from episode five."
+    nodes:
+      - {label: "Gold features", sub: "customer_features, Ep 05", icon: database, color: gold, say: "We start from the Gold customer features."}
+      - {label: "Scale", sub: "mean 0, std 1", icon: tune, color: cyan, say: "We scale them, so every feature counts equally."}
+      - {label: "PCA / UMAP", sub: "see the data in 2D", icon: scatter_plot, color: violet, say: "We look at them in two dimensions."}
+      - {label: "K-Means", sub: "customer segments", icon: groups, color: green, say: "K-Means turns customers into segments."}
+      - {label: "Autoencoder", sub: "fraud scores per order line", icon: gpp_maybe, color: pink, say: "An autoencoder scores every order line for fraud."}
+      - {label: "Contrastive", sub: "customer embeddings", icon: hub, color: yellow, say: "And contrastive learning turns each customer into an embedding."}
+    caption: "Handoff to Episode 15: gold.customer_segments  ·  gold.fraud_scores  ·  customer embeddings"
+    caption_say: "These three outputs are what we hand to episode fifteen."
+
+  - type: code
+    kicker: "Step 1 · Load Gold"
+    title: "The Gold customer table from Episode 5"
+    chapter: "Load the Gold features"
+    color: green
+    file: code/load_gold.py
+    output_file: outputs/load_gold.txt
+    run: python load_gold.py
+    steps:
+      - {lines: "1-2", say: "We import pandas, and a small helper that rebuilds the episode five Gold table from the seeded RetailPulse sample, if it is not on disk yet."}
+      - {lines: "4-5", say: "We load gold dot customer features. One row per customer."}
+      - {lines: "7-10", say: "We pick the eight behaviour features, and print the mean, standard deviation and maximum of each."}
+      - {lines: "11", say: "Notice what we do not use. The churn label stays aside. Today, no model sees a label."}
+      - {output: true, say: "One hundred thousand customers. And look at the scales. Tenure goes up to two thousand days, while return rate never passes zero point five. That difference matters a lot, as we will see next."}
+
+  - type: section
+    number: "02"
+    title: "Scaling, PCA & UMAP"
+    sub: "Put features on one scale, then see the data"
+    color: violet
+    chapter: "Scaling, PCA and UMAP"
+    say: "Part two. Scaling, and seeing high dimensional data."
+
+  - type: cards
+    kicker: "Why scale first?"
+    title: "Distances decide everything"
+    chapter: "Scaling, PCA and UMAP"
+    color: violet
+    columns: 3
+    say: "Why do we scale first?"
+    items:
+      - {text: "Unsupervised methods measure distance", sub: "K-Means, PCA, nearest neighbours", icon: straighten, color: cyan, say: "Unsupervised methods compare customers by distance."}
+      - {text: "Big numbers shout", sub: "Tenure in days drowns return rate", icon: campaign, color: pink, say: "Without scaling, a feature measured in thousands, like tenure in days, would drown out a feature like return rate."}
+      - {text: "StandardScaler fixes it", sub: "z = (x - mean) / std", icon: tune, color: green, say: "StandardScaler subtracts the mean and divides by the standard deviation. Now every feature has mean zero and standard deviation one."}
+
+  - type: code
+    kicker: "Step 2 · Scale and reduce"
+    title: "StandardScaler, PCA and UMAP"
+    chapter: "Scaling, PCA and UMAP"
+    color: violet
+    file: code/scale_pca.py
+    output_file: outputs/scale_pca.txt
+    run: pip install umap-learn && python scale_pca.py
+    steps:
+      - {lines: "1-5", say: "We import NumPy, pandas, UMAP, and PCA and StandardScaler from scikit-learn."}
+      - {lines: "7-11", say: "We load the eight features and scale them. Every column now has a standard deviation of one."}
+      - {lines: "13-16", say: "PCA finds the directions where customers differ most. We print how much variance each direction explains, and keep the first two for a plot."}
+      - {lines: "18-21", say: "UMAP is non-linear. It keeps customers that are close in eight dimensions close in two. We run it on twenty thousand customers, and save both views."}
+      - {output: true, say: "The first two PCA components explain only thirty nine percent of the variance. Real customer behaviour is not a straight line, which is exactly why UMAP exists."}
+
+  - type: image
+    kicker: "PCA vs UMAP"
+    title: "The same customers, two ways to look"
+    chapter: "Scaling, PCA and UMAP"
+    color: violet
+    image: charts/pca_umap.png
+    say: "Here are the same twenty thousand customers, coloured by the segments we are about to find."
+    notes:
+      - {text: "PCA: one overlapping cloud", color: cyan, say: "PCA squeezes everything onto two straight axes, so the groups overlap."}
+      - {text: "UMAP: clear islands of similar customers", color: violet, say: "UMAP pulls similar customers into clear islands."}
+      - {text: "Use them to look, not to decide", color: yellow, say: "Use these plots to explore. The real clustering happens in all eight dimensions."}
+
+  - type: section
+    number: "03"
+    title: "K-Means Customer Segments"
+    sub: "Let the data group customers"
+    color: green
+    chapter: "K-Means segments"
+    say: "Part three. Customer segments with K-Means."
+
+  - type: diagram
+    kicker: "How K-Means works"
+    title: "Four steps, repeated until nothing moves"
+    chapter: "K-Means segments"
+    color: green
+    say: "K-Means is simple. It repeats four steps."
+    nodes:
+      - {label: "Pick k centres", sub: "random customers to start", icon: place, color: cyan, say: "Pick k starting centres."}
+      - {label: "Assign", sub: "each customer to nearest centre", icon: call_split, color: violet, say: "Assign every customer to its nearest centre."}
+      - {label: "Update", sub: "centre = mean of its customers", icon: functions, color: pink, say: "Move each centre to the average of its customers."}
+      - {label: "Repeat", sub: "until assignments stop changing", icon: autorenew, color: yellow, say: "Repeat until nothing changes."}
+      - {label: "Segments", sub: "one label per customer", icon: groups, color: green, say: "The result is one segment label for every customer."}
+    caption: "n_init=10: run 10 random starts, keep the tightest result"
+    caption_say: "Because the start is random, we run it ten times and keep the best result."
+
+  - type: code
+    kicker: "Step 3 · Segment"
+    title: "Choose k, fit K-Means, profile the segments"
+    chapter: "K-Means segments"
+    color: green
+    file: code/kmeans_segments.py
+    output_file: outputs/kmeans_segments.txt
+    run: python kmeans_segments.py
+    steps:
+      - {lines: "6-9", say: "We load and scale the same eight features."}
+      - {lines: "11-14", say: "How many segments should there be? We try k from two to seven. Inertia measures how tight the clusters are. Silhouette measures how cleanly they separate, from minus one to one."}
+      - {lines: "16-17", say: "Five gives the highest silhouette, so we fit K-Means with five segments, and give every customer a segment number."}
+      - {lines: "18-23", say: "Then we profile each segment with readable column names. We bring the churn label back only to describe the segments, never to build them."}
+      - {lines: "24-25", say: "And we save gold dot customer segments, our first handoff."}
+      - {output: true, say: "Silhouette peaks at five. Segment zero has no orders for six months. Segment one orders three times in ninety days and spends almost four hundred dollars. Segment four browses the app. Segment three is small, so let's look closer."}
+
+  - type: image
+    kicker: "Choosing k"
+    title: "Elbow and silhouette, from the real run"
+    chapter: "K-Means segments"
+    color: green
+    image: charts/choose_k.png
+    say: "Here is the same k sweep as a chart."
+    notes:
+      - {text: "Inertia always falls as k grows", color: cyan, say: "Inertia always drops when you add clusters, so on its own it cannot choose k."}
+      - {text: "Silhouette peaks at k = 5", color: pink, say: "Silhouette peaks at five, so five segments it is."}
+      - {text: "Scores near 0.2: segments overlap", color: yellow, say: "A score of zero point two means the segments overlap. That is normal for customers, and a good reminder that segments are a simplification."}
+
+  - type: table
+    kicker: "From clusters to business"
+    title: "Five RetailPulse segments and what to do"
+    chapter: "K-Means segments"
+    color: green
+    columns: ["Segment", "Share", "What K-Means found", "Marketing action"]
+    column_colors: [muted, cyan, yellow, green]
+    say: "Clusters are just numbers until we name them. Here is how the business can use them."
+    rows:
+      - {cells: ["Steady buyers", "47%", "1.5 orders, $83 in 90 days", "Loyalty points, cross-sell"], say: "Steady buyers are almost half of all customers. Keep them happy with loyalty points and cross-sell."}
+      - {cells: ["Lapsed", "27%", "No order in 90 days, recency 182 days", "Win-back offer"], say: "Lapsed customers have not ordered for about six months. Send a win-back offer."}
+      - {cells: ["Champions", "13%", "2.9 orders, $383 in 90 days", "VIP early access"], say: "Champions spend almost five times more. Give them early access and VIP service."}
+      - {cells: ["Browsers", "10%", "Active app sessions this month", "Personalised recommendations"], say: "Browsers are active in the app this month. Perfect for the recommendations of episode fifteen."}
+      - {cells: ["Returners", "4%", "6% of lines returned", "Fit and size guidance"], say: "Returners send back six percent of their lines. Better size and fit guidance can save real money."}
+
+  - type: section
+    number: "04"
+    title: "Autoencoder Fraud Detection"
+    sub: "If you can't rebuild it, it's unusual"
+    color: pink
+    chapter: "Autoencoder fraud detection"
+    say: "Part four. Catching fraud with an autoencoder."
+
+  - type: diagram
+    kicker: "The autoencoder idea"
+    title: "Compress, rebuild, measure the error"
+    chapter: "Autoencoder fraud detection"
+    color: pink
+    say: "An autoencoder is a network that learns to copy its input through a narrow bottleneck."
+    nodes:
+      - {label: "Order line", sub: "5 scaled features", icon: receipt_long, color: cyan, say: "The input is one order line with five features."}
+      - {label: "Encoder", sub: "5 → 16 → 2", icon: compress, color: violet, say: "The encoder squeezes it into just two numbers."}
+      - {label: "Code", sub: "2 numbers", icon: radio_button_checked, color: yellow, say: "That tiny code can only hold the common patterns."}
+      - {label: "Decoder", sub: "2 → 16 → 5", icon: expand, color: violet, say: "The decoder tries to rebuild the original line."}
+      - {label: "Error", sub: "high error = suspicious", icon: gpp_maybe, color: pink, say: "Normal lines rebuild well. Unusual lines do not, so the reconstruction error becomes our fraud score."}
+    caption: "Trained on ALL lines, no fraud labels: fraud is so rare the model learns 'normal'"
+    caption_say: "We train on all order lines, with no fraud labels. Fraud is so rare that the model simply learns what normal looks like."
+
+  - type: code
+    kicker: "Step 4 · Fraud features"
+    title: "Five features per order line, plus a test set"
+    chapter: "Autoencoder fraud detection"
+    color: pink
+    file: code/fraud_features.py
+    output_file: outputs/fraud_features.txt
+    run: python fraud_features.py
+    steps:
+      - {lines: "5-8", say: "We read the Silver transactions from episode four. Real fraud labels do not exist, so to measure our detector, we plant one thousand known bad lines."}
+      - {lines: "9-17", say: "Four patterns, two hundred and fifty each. Bulk resale with huge quantities. Price overrides far below the catalogue price. Card testing, ten lines in one hour. And account takeover, with prices far above the customer's habit."}
+      - {lines: "19-31", say: "Then five features per line: the log amount, the quantity, the price compared to the catalogue, lines from the same customer in the same hour, and the amount compared to that customer's usual basket."}
+      - {lines: "32-36", say: "We scale everything and save gold dot fraud features."}
+      - {output: true, say: "About two million lines, one thousand of them planted. Each pattern breaks a different feature, while normal lines stay close to their averages."}
+
+  - type: code_compare
+    kicker: "Step 5 · Same autoencoder, two frameworks"
+    title: "PyTorch vs TensorFlow / Keras"
+    chapter: "Autoencoder in PyTorch and Keras"
+    color: pink
+    left: {file: code/ae_torch.py, label: "PyTorch"}
+    right: {file: code/ae_keras.py, label: "TensorFlow / Keras"}
+    say: "Now the same autoencoder, side by side. PyTorch on the left, Keras on the right."
+    steps:
+      - {side: both, lines: "6-8", say: "Both load the scaled features. No label column, anywhere."}
+      - {side: left, lines: "10-12", say: "In PyTorch, nn dot Sequential stacks the layers: five to sixteen to two is the encoder, two to sixteen to five is the decoder."}
+      - {side: right, lines: "10-13", say: "Keras uses the same Sequential idea with Dense layers. Same shape, same bottleneck of two."}
+      - {side: left, lines: "15-21", say: "PyTorch trains with an explicit loop. Notice the target is the input itself. We use a Huber loss, so a few extreme lines cannot hijack training."}
+      - {side: right, lines: "14-17", say: "Keras hides the loop. Compile with the Huber loss, then fit X to X."}
+      - {side: left, lines: "23-26", say: "The anomaly score is the mean squared reconstruction error. We save the model and the scores."}
+      - {side: right, lines: "19-22", say: "Keras does exactly the same with model dot predict, and saves a dot keras file."}
+
+  - type: code
+    kicker: "Step 6 · Grade the detectors"
+    title: "How many planted frauds did we catch?"
+    chapter: "Grade the fraud scores"
+    color: pink
+    file: code/evaluate_fraud.py
+    output_file: outputs/evaluate_fraud.txt
+    run: python evaluate_fraud.py
+    steps:
+      - {lines: "5-7", say: "Now, and only now, we use the planted labels, purely to grade the scores."}
+      - {lines: "8-14", say: "For each framework, an analyst team can review the top zero point zero five percent of lines, about one thousand a day. We measure A U C, precision and recall at that cut."}
+      - {lines: "16-18", say: "Then we check recall per fraud pattern, and save gold dot fraud scores, our second handoff."}
+      - {output: true, say: "Both frameworks catch seventy five percent of the planted fraud, and three out of four flagged lines are real fraud. Card testing, price overrides and account takeovers are caught every time. But bulk resale is missed completely."}
+
+  - type: image
+    kicker: "Reading the scores"
+    title: "Reconstruction error: normal vs planted fraud"
+    chapter: "Grade the fraud scores"
+    color: pink
+    image: charts/fraud_error.png
+    say: "This chart shows why."
+    notes:
+      - {text: "Most fraud sits far right: easy to flag", color: pink, say: "Most planted fraud has an error thousands of times higher than normal lines."}
+      - {text: "Bulk resale hides among normal lines", color: yellow, say: "Bulk resale is big, but internally consistent. A large quantity with a matching large amount is easy to rebuild, so it looks normal."}
+      - {text: "Lesson: pair autoencoders with rules", color: green, say: "The lesson: an autoencoder finds what is inconsistent, not what is large. In production, pair it with simple business rules and a supervised model."}
+
+  - type: section
+    number: "05"
+    title: "Self-Supervised & Contrastive Learning"
+    sub: "The idea behind modern foundation models"
+    color: violet
+    chapter: "Self-supervised learning"
+    say: "Part five. Self-supervised and contrastive learning."
+
+  - type: cards
+    kicker: "Labels from the data itself"
+    title: "How foundation models learn without labels"
+    chapter: "Self-supervised learning"
+    color: violet
+    columns: 2
+    say: "Self-supervised learning invents a task where the data provides its own answer."
+    items:
+      - {text: "Next-token prediction", sub: "GPT and chat models", icon: forum, color: cyan, say: "Predict the next word. That is how GPT style models learn language."}
+      - {text: "Masked prediction", sub: "BERT, masked autoencoders", icon: visibility_off, color: pink, say: "Hide words or image patches, and predict them back. That is BERT, and masked autoencoders."}
+      - {text: "Contrastive learning", sub: "SimCLR, CLIP", icon: compare_arrows, color: green, say: "Show two views of the same thing, and learn that they match. That is SimCLR and CLIP."}
+      - {text: "Tabular contrastive", sub: "SCARF: corrupt some features", icon: table_chart, color: yellow, say: "For tables like ours, SCARF makes two views of a customer by corrupting some of its features. That is what we build next."}
+
+  - type: diagram
+    kicker: "Contrastive learning"
+    title: "Pull twins together, push strangers apart"
+    chapter: "Self-supervised learning"
+    color: violet
+    say: "Here is how contrastive learning works on customers."
+    nodes:
+      - {label: "Customer row", sub: "8 scaled features", icon: person, color: cyan, say: "Take a customer."}
+      - {label: "Two views", sub: "40% of cells swapped", icon: shuffle, color: yellow, say: "Make two damaged copies, by swapping forty percent of the values with other customers' values."}
+      - {label: "Shared encoder", sub: "8 → 64 → 16", icon: hub, color: violet, say: "Pass both copies through the same encoder."}
+      - {label: "Embeddings", sub: "16 numbers each", icon: scatter_plot, color: green, say: "Each becomes sixteen numbers."}
+      - {label: "InfoNCE loss", sub: "twins close, others far", icon: compare_arrows, color: pink, say: "The loss rewards the two copies of the same customer for being close, and every other customer in the batch for being far."}
+
+  - type: code
+    kicker: "Step 7 · Contrastive pretraining"
+    title: "SCARF-style contrastive learning in PyTorch"
+    chapter: "Contrastive learning in PyTorch"
+    color: violet
+    file: code/contrastive_torch.py
+    output_file: outputs/contrastive_torch.txt
+    run: python contrastive_torch.py
+    steps:
+      - {lines: "8-10", say: "We load the eight scaled features. Again, no labels."}
+      - {lines: "12-15", say: "The view function corrupts forty percent of the cells, replacing them with values from random other customers."}
+      - {lines: "17-18", say: "The encoder is a small network that outputs sixteen numbers."}
+      - {lines: "19-25", say: "Each step takes five hundred and twelve customers, makes two views, and normalises the embeddings. z one times z two transposed gives the similarity of every pair. Cross entropy then asks each view to find its own twin among five hundred and twelve candidates."}
+      - {lines: "26-31", say: "We save the encoder, and an embedding for every customer."}
+      - {output: true, say: "The loss falls from about six point two, which is random guessing, to around five. The encoder has learned what makes a customer recognisable."}
+
+  - type: code
+    kicker: "Step 8 · Does it help?"
+    title: "Find a customer from a damaged profile"
+    chapter: "Contrastive learning in PyTorch"
+    color: violet
+    file: code/similar_customers.py
+    output_file: outputs/similar_customers.txt
+    run: python similar_customers.py
+    steps:
+      - {lines: "11-12", say: "We load the trained encoder."}
+      - {lines: "14-17", say: "We take one thousand customers and damage their profiles, replacing about two of the eight fields. Think of stale or wrong data."}
+      - {lines: "19-22", say: "Then we search all one hundred thousand customers by cosine similarity, and check if the right customer is in the top ten."}
+      - {lines: "24-26", say: "We compare raw scaled features with the self-supervised embedding."}
+      - {output: true, say: "The embedding finds the right customer thirty seven percent of the time, against thirty percent for raw features. A modest gain, learned with zero labels, and exactly the kind of similarity search that recommendations need."}
+
+  - type: code
+    kicker: "Step 9 · Both frameworks"
+    title: "The InfoNCE loss in PyTorch and TensorFlow"
+    chapter: "InfoNCE in both frameworks"
+    color: violet
+    file: code/contrastive_loss_both.py
+    output_file: outputs/contrastive_loss_both.txt
+    run: python contrastive_loss_both.py
+    steps:
+      - {lines: "9-11", say: "Here is the contrastive loss on its own, in PyTorch. Normalise, multiply, divide by the temperature, cross entropy."}
+      - {lines: "13-17", say: "And the same loss in TensorFlow: l two normalise, matmul, and sparse categorical cross entropy from logits."}
+      - {lines: "19-22", say: "We feed both the same random embeddings."}
+      - {output: true, say: "Both frameworks give exactly the same number. And when the two views match perfectly, the loss drops close to zero."}
+
+  - type: section
+    number: "06"
+    title: "From Laptop to Petabytes"
+    sub: "Spark MLlib and pandas UDFs"
+    color: yellow
+    chapter: "At petabyte scale"
+    say: "Part six. Taking it from a laptop to petabytes."
+
+  - type: code
+    kicker: "Step 10 · Scale out"
+    title: "Distributed K-Means and fraud scoring on Spark"
+    chapter: "At petabyte scale"
+    color: yellow
+    file: code/spark_scale.py
+    output_file: outputs/spark_scale.txt
+    run: python spark_scale.py
+    steps:
+      - {lines: "8-12", say: "We start a Spark session and read the Gold table. In production this is the Delta table, with all one hundred and eighty million customers."}
+      - {lines: "13-18", say: "Spark MLlib has its own VectorAssembler, StandardScaler and distributed K-Means. Same idea, spread over a cluster."}
+      - {lines: "20-23", say: "For fraud, we load the PyTorch autoencoder we just trained."}
+      - {lines: "25-29", say: "A pandas U D F ships the model to every executor, and each one scores its own slice of order lines, billions of them in parallel."}
+      - {lines: "31-34", say: "Then we sort by score, and show the most suspicious lines."}
+      - {output: true, say: "Spark's K-Means starts differently, so its groups are not identical, but the lapsed and returner groups come out at almost the same size. And the top scored lines are all planted card testing fraud."}
+
+  - type: stats
+    kicker: "Results at a glance"
+    title: "What we learned without labels"
+    chapter: "Results"
+    color: green
+    say: "Here are today's results, all from real runs."
+    items:
+      - {value: "5", label: "Customer segments", icon: groups, color: green, say: "Five customer segments, found without a single label."}
+      - {value: "75", unit: "%", label: "Fraud recall at 0.05% review", icon: gpp_maybe, color: pink, say: "Seventy five percent of planted fraud caught, while reviewing only zero point zero five percent of lines."}
+      - {value: "0.976", label: "Keras autoencoder AUC", icon: insights, color: yellow, say: "An A U C of zero point nine seven six for the Keras autoencoder."}
+      - {value: "+7", unit: "pts", label: "Retrieval with SSL embeddings", icon: hub, color: violet, say: "And a seven point gain in customer search, from self-supervised embeddings."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Scale first: distance-based methods need equal footing", say: "Always scale before distance based methods."}
+      - {text: "PCA is linear and fast; UMAP shows non-linear islands", say: "PCA is fast and linear. UMAP reveals non-linear structure."}
+      - {text: "K-Means + silhouette found 5 actionable segments", say: "K-Means and the silhouette score gave us five segments, each with a business action."}
+      - {text: "Autoencoders in PyTorch and Keras flag what they can't rebuild", say: "Autoencoders, in PyTorch and Keras, flag what they cannot rebuild, and need rules for consistent but large fraud."}
+      - {text: "Contrastive learning creates embeddings from unlabeled data", say: "Contrastive learning turned unlabeled customers into useful embeddings."}
+      - {text: "Spark MLlib and pandas UDFs scale it to petabytes", say: "And Spark scales all of it to petabytes."}
+    handoff: "gold.customer_segments, gold.fraud_scores and customer embeddings"
+    handoff_say: "We hand off three things: customer segments, fraud scores, and customer embeddings. In episode fifteen, we use them to build a recommendation system with embeddings and two-tower retrieval."
+
+thumbnail:
+  lines:
+    - "NO LABELS?"
+    - "*NO PROBLEM*"
+  chips:
+    - ["EP 14 · UNSUPERVISED", [167, 139, 250]]
+    - ["PyTorch", [238, 76, 44]]
+    - ["TensorFlow", [255, 160, 0]]
+
+short:
+  say:
+    - "Most real data has no labels. So how does a model learn?"
+    - "K-Means finds customer segments on its own."
+    - "An autoencoder flags fraud it cannot rebuild, in PyTorch and Keras."
+    - "And contrastive learning, the idea behind CLIP, turns customers into embeddings."
+    - "Episode fourteen is live. Subscribe for the full series!"
+  points:
+    - "K-Means customer segments"
+    - "Autoencoder fraud detection"
+    - "PCA and UMAP visualisation"
+    - "Contrastive self-supervised learning"
+
+youtube:
+  title: "Unsupervised & Self-Supervised Learning: K-Means, Autoencoders, Contrastive | PyTorch & TensorFlow Ep 14"
+  hook: "Most real data has no labels. In episode 14 of Machine Learning From Scratch we segment 100,000 RetailPulse customers with K-Means, visualise them with PCA and UMAP, catch planted fraud with an autoencoder built in both PyTorch and Keras, and learn customer embeddings with SCARF-style contrastive learning, then scale it all out with Spark."
+  tags:
+    - unsupervised learning
+    - self-supervised learning
+    - k-means clustering python
+    - customer segmentation
+    - pca vs umap
+    - autoencoder anomaly detection
+    - fraud detection machine learning
+    - contrastive learning
+    - pytorch tutorial
+    - tensorflow keras tutorial
+    - pyspark mllib
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#UnsupervisedLearning", "#Python", "#DataScience"]
+  pinned_comment: "Episode 14 of 20 is live! Bulk resale slipped past our autoencoder. What rule or feature would you add to catch it? Tell me below. Code is linked in the description."

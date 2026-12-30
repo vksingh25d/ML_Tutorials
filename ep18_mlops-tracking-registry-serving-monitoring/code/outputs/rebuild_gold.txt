@@ -1,0 +1,6 @@
+        rows  churn_rate
+split                   
+train  60144       0.412
+val    56786       0.406
+test   53610       0.402
+prod   50684       0.398

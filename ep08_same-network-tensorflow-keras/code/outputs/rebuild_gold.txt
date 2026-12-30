@@ -1,0 +1,6 @@
+        rows  churn_rate
+split                   
+train  48992       0.406
+val    48640       0.399
+test   48384       0.395
+Columns: customer_id, tenure_days, recency_days, frequency_90d, monetary_90d, avg_basket, return_rate, sessions_30d, review_sentiment, churned_next_90d

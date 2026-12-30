@@ -1,0 +1,4 @@
+rank 2: holds 529,152 of 2,117,633 params (25%), loss 0.693
+rank 3: holds 529,152 of 2,117,633 params (25%), loss 0.693
+rank 1: holds 529,152 of 2,117,633 params (25%), loss 0.693
+rank 0: holds 530,177 of 2,117,633 params (25%), loss 0.693

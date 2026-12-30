@@ -1,0 +1,5 @@
+0=Lapsed
+1=Champions
+2=Steady buyers
+3=Returners
+4=Browsers

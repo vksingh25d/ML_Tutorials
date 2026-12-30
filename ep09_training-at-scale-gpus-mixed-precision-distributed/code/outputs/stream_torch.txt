@@ -1,0 +1,2 @@
+Streamed 45,407 rows in 16 batches from 8 shards
+Batch shape: (1580, 8) torch.float32

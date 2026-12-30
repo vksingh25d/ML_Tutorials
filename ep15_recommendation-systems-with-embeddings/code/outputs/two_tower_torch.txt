@@ -1,0 +1,6 @@
+epoch 1  in-batch softmax loss 6.956
+epoch 2  in-batch softmax loss 6.729
+epoch 3  in-batch softmax loss 6.646
+epoch 4  in-batch softmax loss 6.611
+Two-tower (PyTorch)          Recall@10 0.047   NDCG@10 0.035
+saved models/recsys_two_tower_torch.pt + embeddings (100001, 32) (5001, 32)

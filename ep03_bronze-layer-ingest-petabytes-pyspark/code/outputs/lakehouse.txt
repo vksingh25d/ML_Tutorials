@@ -1,0 +1,5 @@
+Spark version : 4.2.0
+Master        : local[*]
+Cores (tasks) : 8
+Delta Lake    : enabled
+Databases     : ['bronze', 'default']

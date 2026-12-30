@@ -1,0 +1,8 @@
+Schema matches bronze contract: True
+  known currency              102 bad rows
+  customer_id present          50 bad rows
+  event_ts inside the week     50 bad rows
+  price not negative            0 bad rows
+  reviews with empty text       0
+  image sizes               {(64, 64)}
+Passed 25,048 rows | quarantined 202 (0.8%)

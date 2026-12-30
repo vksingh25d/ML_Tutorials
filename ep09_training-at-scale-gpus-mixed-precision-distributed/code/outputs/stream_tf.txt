@@ -1,0 +1,2 @@
+TFRecord shards: 8 | streamed 45,407 rows
+Batch: (4096, 8)

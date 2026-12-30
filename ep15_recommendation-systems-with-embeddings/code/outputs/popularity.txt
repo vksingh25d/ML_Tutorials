@@ -1,0 +1,3 @@
+test shoppers 20,000 | avg new SKUs each 3.9
+Popularity (best-sellers)    Recall@10 0.017   NDCG@10 0.012
+Random                       Recall@10 0.002   NDCG@10 0.001

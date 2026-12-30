@@ -1,0 +1,369 @@
+episode: 7
+title: "Your First Neural Network in PyTorch"
+short_title: "First Neural Network in PyTorch"
+subtitle: "Dataset, DataLoader, nn.Module and a full training loop for RetailPulse churn"
+slug: first-neural-network-pytorch
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode seven: Your First Neural Network in PyTorch."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview. In episode five we built the gold customer features table, and in episode six we trained classical baselines on it. Today, we build our first neural network on exactly the same data."
+  points:
+    - {text: "Turn Gold features into tensors", sub: "Dataset and DataLoader serve mini-batches", icon: table_chart, color: cyan, say: "First, you will turn gold features into tensors, with a Dataset and a DataLoader."}
+    - {text: "Build a network with nn.Module", sub: "Layers, activations and 2,689 weights", icon: hub, color: torch, say: "Second, you will build a neural network with nn.Module: layers, activations, and weights."}
+    - {text: "Write the training loop yourself", sub: "Loss, optimizer, backpropagation, early stopping", icon: loop, color: violet, say: "Third, you will write the full training loop yourself: loss, optimizer, backpropagation, and early stopping."}
+    - {text: "Evaluate, save and predict", sub: "Real test metrics and churn_mlp_torch.pt", icon: save, color: green, say: "And finally, you will evaluate it on real test data, save it, and predict churn for brand new customers."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. RetailPulse asked question B1: which customers will stop buying in the next ninety days?"
+  points:
+    - {text: "Answer B1: who will churn in the next 90 days?", sub: "So marketing can act before customers leave", icon: person_off, color: pink, say: "A neural network can answer that question, so marketing can act before valuable customers leave."}
+    - {text: "Learn the loop behind every deep learning model", sub: "Language, vision and recommender models use it too", icon: psychology, color: violet, say: "The training loop you learn today is the same loop behind language models, vision models and recommenders."}
+    - {text: "Hand a trained model to episode 8", sub: "churn_mlp_torch.pt, then the same network in Keras", icon: rocket_launch, color: green, say: "And you will finish with a trained model file, ready for episode eight, where we build the same network in Keras."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From Gold Data to Tensors"
+    sub: "Where episodes 5 and 6 left off"
+    color: cyan
+    chapter: "Gold data to tensors"
+    say: "Let's start where we left off: the gold data."
+
+  - type: stats
+    kicker: "Where we left off"
+    title: "gold.customer_features and the baseline to beat"
+    chapter: "Gold data to tensors"
+    color: cyan
+    say: "Here's a quick recap of what the last two episodes handed us."
+    items:
+      - {value: "146,248", label: "Gold rows", sub: "Active customers, 3 snapshots", icon: table_rows, color: cyan, say: "Episode five built gold dot customer features: about one hundred and forty six thousand rows, one per active customer per snapshot."}
+      - {value: "8", label: "Features per customer", sub: "Recency, frequency, spend, tenure...", icon: tune, color: violet, say: "Each row has eight features, like days since the last purchase, and money spent in the last ninety days."}
+      - {value: "39.6", unit: "%", label: "Churn rate (test)", sub: "Label: churned_next_90d", icon: person_off, color: pink, say: "About forty percent of these customers churn, which means they buy nothing in the next ninety days."}
+      - {value: "0.679", label: "Baseline ROC-AUC", sub: "Episode 6 logistic regression", icon: flag, color: yellow, say: "And episode six set the bar: logistic regression scored a ROC-AUC of zero point six seven nine. That's the number our network has to beat."}
+
+  - type: code
+    kicker: "Step 1 · Load Gold"
+    title: "Load the Gold table with pandas"
+    chapter: "Gold data to tensors"
+    color: cyan
+    file: code/load_gold.py
+    output_file: outputs/load_gold.txt
+    run: "python load_gold.py"
+    steps:
+      - {lines: "1-4", say: "pandas reads the gold customer features table from Parquet. If you're joining the series here, the script prepare gold dot py rebuilds this table from the shared sample, with the same seed."}
+      - {lines: "6-9", say: "These are our eight input features, and the target column: churned next ninety days. It is one if the customer stopped buying, and zero if they stayed."}
+      - {lines: "11-12", say: "The table already has time-based splits: train, validation and test. Each one is a later snapshot in time, so the model never peeks into the future."}
+      - {lines: "14", say: "Finally, we print the mean, standard deviation and maximum of every feature."}
+      - {output: true, say: "Here's the real output. Gold keeps active customers only, people who bought something in the past year: about forty nine thousand per split, with roughly forty percent churn in each. But look at the scales: tenure is in the hundreds of days, while return rate is close to zero. Neural networks struggle with mixed scales, so we will standardize them."}
+
+  - type: diagram
+    kicker: "Feeding the network"
+    title: "How data reaches the model"
+    chapter: "Dataset and DataLoader"
+    color: cyan
+    say: "In PyTorch, data reaches a model through two helpers."
+    nodes:
+      - {label: "Gold table", sub: "Parquet rows", icon: table_chart, color: yellow, say: "We start from the gold table."}
+      - {label: "Dataset", sub: "One customer -> (x, y)", icon: person, color: cyan, say: "A Dataset knows how to return one customer: the feature tensor x, and the label y."}
+      - {label: "DataLoader", sub: "Shuffled batches of 512", icon: view_module, color: violet, say: "A DataLoader groups customers into shuffled mini batches, so the model learns from five hundred and twelve customers at a time."}
+      - {label: "Model", sub: "Forward pass", icon: hub, color: torch, say: "And each batch goes into the model."}
+    caption: "Scale with the TRAIN mean and std only  ·  never peek at validation or test"
+    caption_say: "One rule matters here: compute the scaling statistics on the training data only. Using validation or test data would leak information from the future."
+
+  - type: code
+    kicker: "Step 2 · Dataset + DataLoader"
+    title: "Turn customers into mini-batches"
+    chapter: "Dataset and DataLoader"
+    color: torch
+    file: code/churn_data.py
+    output_file: outputs/churn_data.txt
+    run: "python churn_data.py"
+    steps:
+      - {lines: "1-9", say: "We import torch, plus the Dataset and DataLoader classes, and list the same features and target."}
+      - {lines: "12-17", say: "A Dataset is a class that wraps your data. In the constructor we standardize every feature: subtract the mean, divide by the standard deviation. Then we store x and y as float tensors. y gets an extra dimension, so its shape is N by one."}
+      - {lines: "19-23", say: "A Dataset needs just two methods. len returns how many customers there are, and getitem returns one customer: its features and its label."}
+      - {lines: "26-30", say: "make loaders reads the gold table, splits it, and computes the mean and standard deviation from the training split only."}
+      - {lines: "31-36", say: "Then a DataLoader wraps each Dataset. It serves batches of five hundred and twelve customers, and shuffles the training data every epoch."}
+      - {lines: "39-48", say: "To check it, we print the size of each split, and grab one batch."}
+      - {output: true, say: "The training set has forty nine thousand customers, in ninety six batches. One batch of x is five hundred and twelve by eight, as thirty two bit floats, and y is five hundred and twelve by one. Every feature is now centered around zero."}
+
+  - type: section
+    number: "02"
+    title: "Building the Network"
+    sub: "Neurons, layers and activations with nn.Module"
+    color: torch
+    chapter: "The network"
+    say: "Now, let's build the network."
+
+  - type: cards
+    kicker: "The idea"
+    title: "What is a neural network?"
+    chapter: "The network"
+    color: torch
+    say: "First, what actually is a neural network? It's simpler than it sounds."
+    items:
+      - {text: "A neuron = weighted sum + activation", sub: "w1·x1 + w2·x2 + ... + bias, then a non-linear function", icon: functions, color: cyan, say: "It's built from small units called neurons. Each neuron multiplies every input by a weight, adds them up with a bias, and passes the result through an activation function."}
+      - {text: "Layers stack neurons", sub: "Input 8  ->  hidden 64  ->  hidden 32  ->  output 1", icon: layers, color: violet, say: "Neurons are stacked in layers. Our network has an input layer with eight features, two hidden layers, and one output."}
+      - {text: "Training = finding good weights", sub: "Start random, then improve with gradient descent", icon: tune, color: green, say: "At the start, the weights are random. Training means nudging them, step by step, until the predictions get better. That's the gradient descent you learned in episode two."}
+
+  - type: diagram
+    kicker: "Our architecture"
+    title: "8 features in, 1 churn score out"
+    chapter: "The network"
+    color: torch
+    say: "Here's the exact network we'll build for churn."
+    nodes:
+      - {label: "Input", sub: "8 features", icon: input, color: cyan, say: "Eight customer features come in."}
+      - {label: "Hidden 1", sub: "64 neurons + ReLU · 576 weights", icon: hub, color: torch, say: "The first hidden layer has sixty four neurons. Eight inputs times sixty four, plus sixty four biases, is five hundred and seventy six weights."}
+      - {label: "Hidden 2", sub: "32 neurons + ReLU · 2,080 weights", icon: hub, color: violet, say: "The second hidden layer has thirty two neurons, and two thousand and eighty weights."}
+      - {label: "Output", sub: "1 logit · 33 weights", icon: output, color: pink, say: "The output layer gives one raw score, called a logit."}
+      - {label: "Sigmoid", sub: "Churn probability, 0 to 1", icon: percent, color: green, say: "And sigmoid turns that score into a churn probability between zero and one."}
+    caption: "576 + 2,080 + 33 = 2,689 trainable parameters"
+    caption_say: "Add them up, and our network has two thousand six hundred and eighty nine trainable parameters. Small, but a real neural network."
+
+  - type: image
+    kicker: "Activations"
+    title: "Activation functions add the bends"
+    chapter: "Activations"
+    color: torch
+    image: charts/activations.png
+    say: "Without activations, stacking layers would still give us one straight line. Activation functions add the bends that let a network learn curved, real-world patterns."
+    notes:
+      - {text: "ReLU: max(0, x), the default for hidden layers", icon: bolt, color: torch, say: "ReLU simply turns negative values into zero. It's fast and works well, so it's the default for hidden layers, and it's what we use."}
+      - {text: "Sigmoid: squashes any score into 0 to 1", icon: percent, color: cyan, say: "Sigmoid squashes any number into the range zero to one, so it turns the final score into a probability."}
+      - {text: "Tanh and GELU: smoother cousins", icon: show_chart, color: violet, say: "Tanh and GELU are smoother cousins. GELU is popular in transformers, which you will meet later in the series."}
+
+  - type: code
+    kicker: "Step 3 · nn.Module"
+    title: "Define the network as a class"
+    chapter: "nn.Module"
+    color: torch
+    file: code/churn_model.py
+    output_file: outputs/churn_model.txt
+    run: "python churn_model.py"
+    steps:
+      - {lines: "1-2", say: "Now the PyTorch code. We import torch, and nn, the neural network module."}
+      - {lines: "5-9", say: "Every PyTorch model is a class that inherits from nn.Module. In init, we call the parent constructor, then define our layers."}
+      - {lines: "10-16", say: "nn dot Sequential chains layers in order: a linear layer from eight inputs to sixty four neurons, ReLU, sixty four to thirty two, ReLU, and finally thirty two to a single output, the logit."}
+      - {lines: "18-19", say: "forward says how data flows through the model. Here it simply runs the sequence. You never call forward directly: you just call model of x."}
+      - {lines: "22-27", say: "Let's create the model, print it, and count its parameters."}
+      - {lines: "28-33", say: "Then we pass three random, fake customers through it. Sigmoid converts each logit into a probability."}
+      - {output: true, say: "PyTorch prints our layers, and confirms two thousand six hundred and eighty nine trainable parameters. The weights are still random, so every customer gets roughly the same guess. The model knows nothing yet. Let's teach it."}
+
+  - type: section
+    number: "03"
+    title: "Training the Network"
+    sub: "Loss, optimizer and the training loop"
+    color: violet
+    chapter: "Training"
+    say: "Time to train."
+
+  - type: table
+    kicker: "Before training"
+    title: "Loss function, class weight and optimizer"
+    chapter: "Loss and optimizer"
+    color: violet
+    columns: ["Choice", "What we use", "Why"]
+    column_colors: [muted, cyan, green]
+    say: "Before we train, we make three choices."
+    rows:
+      - {cells: ["Loss function", "BCEWithLogitsLoss", "Measures how wrong a yes/no prediction is"], say: "First, the loss function: one number that says how wrong the model is. For a yes or no question like churn, we use binary cross entropy. The with-logits version applies the sigmoid inside, which is more numerically stable."}
+      - {cells: ["Class weight", "pos_weight = 1.46", "Churners are rarer, so their errors count more"], say: "Second, only about forty percent of customers churn. pos weight makes each missed churner count one point four six times as much, so the model can't just predict 'stays' for everyone."}
+      - {cells: ["Optimizer", "AdamW, lr = 0.001", "Uses gradients to adjust every weight"], say: "Third, the optimizer. AdamW uses the gradients to adjust every weight, and the learning rate, zero point zero zero one, controls how big each step is."}
+
+  - type: diagram
+    kicker: "The training loop"
+    title: "Five steps, repeated for every mini-batch"
+    chapter: "The training loop"
+    color: violet
+    say: "Training is one small loop, repeated over and over."
+    nodes:
+      - {label: "Forward", sub: "model(x) -> logits", icon: arrow_forward, color: cyan, say: "One: the forward pass. The batch goes through the network, and we get predictions."}
+      - {label: "Loss", sub: "loss_fn(logits, y)", icon: error_outline, color: pink, say: "Two: the loss compares the predictions with the true labels."}
+      - {label: "Zero grads", sub: "optimizer.zero_grad()", icon: restart_alt, color: yellow, say: "Three: we clear the old gradients, because PyTorch adds them up by default."}
+      - {label: "Backward", sub: "loss.backward()", icon: arrow_back, color: violet, say: "Four: backpropagation. loss dot backward uses autograd, from episode two, to compute the gradient of the loss for every single weight."}
+      - {label: "Step", sub: "optimizer.step()", icon: trending_down, color: green, say: "Five: optimizer dot step moves every weight a little, in the direction that reduces the loss."}
+    caption: "One pass over all 96 training batches = one epoch"
+    caption_say: "Do this for all ninety six batches, and that's one epoch."
+
+  - type: code
+    kicker: "Step 4 · The loop in code"
+    title: "train_one_epoch and evaluate"
+    chapter: "The training loop"
+    color: violet
+    file: code/churn_loop.py
+    steps:
+      - {lines: "5-7", say: "Here's that loop in code. model dot train switches the model into training mode, which matters later for layers like dropout."}
+      - {lines: "8-13", say: "For every mini batch: forward pass, loss, zero grad, backward, and step. These five lines are the heart of deep learning, from this small network all the way to giant language models."}
+      - {lines: "14-15", say: "We also keep a running total, to report the average loss for the epoch."}
+      - {lines: "18-21", say: "Evaluation looks similar, with two differences. The no grad decorator turns off gradient tracking, which saves memory and time. And model dot eval switches to evaluation mode."}
+      - {lines: "22-28", say: "We collect the predicted probabilities for every customer, and return the average loss, plus the ROC-AUC score you met in episode six."}
+
+  - type: code
+    kicker: "Step 5 · Train"
+    title: "Train with early stopping, then save"
+    chapter: "Early stopping"
+    color: violet
+    file: code/train_churn.py
+    output_file: outputs/train_churn.txt
+    run: "python train_churn.py"
+    steps:
+      - {lines: "1-14", say: "Now we put it all together. We fix the random seed to forty two, so you get exactly my numbers. Then we build the data loaders, and create the model."}
+      - {lines: "16-20", say: "We compute pos weight from the training labels, and create the loss and the AdamW optimizer."}
+      - {lines: "22-27", say: "Then we loop over up to one hundred epochs. Each epoch trains on the training set, then measures loss and ROC-AUC on the validation set."}
+      - {lines: "28-33", say: "This is early stopping. Whenever the validation loss improves, we save a copy of the weights. Otherwise, we count one more epoch without progress."}
+      - {lines: "34-39", say: "We print one line per epoch, with a star for each improvement. After five epochs without improvement, we stop. Training longer would only memorize the training data."}
+      - {lines: "41-46", say: "Finally, we save the best weights, plus the feature list and the scaling statistics, to churn M L P torch dot P T. That file is this episode's handoff."}
+      - {output: true, say: "And here's the real run, on a laptop CPU. Validation ROC-AUC climbs to about zero point six eight. The validation loss improves until epoch five, then stalls. So early stopping kicks in at epoch ten, and we keep the epoch five weights."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Learning curves: when to stop"
+    chapter: "Early stopping"
+    color: violet
+    image: charts/learning_curves.png
+    say: "Charts tell the story faster than numbers. These come straight from the training history."
+    notes:
+      - {text: "Train loss keeps falling", icon: trending_down, color: torch, say: "The training loss, in orange, keeps falling."}
+      - {text: "Validation loss flattens after epoch 5", icon: show_chart, color: cyan, say: "But the validation loss, in blue, flattens out after epoch five. From there, the model learns the training data, not the general pattern."}
+      - {text: "Early stopping keeps the best weights", icon: save, color: yellow, say: "That's exactly what early stopping is for. It keeps the epoch five weights, and stops wasting time."}
+
+  - type: section
+    number: "04"
+    title: "Results and Predictions"
+    sub: "Test metrics, the baseline, and brand-new customers"
+    color: green
+    chapter: "Results"
+    say: "So, how good is our first neural network?"
+
+  - type: code
+    kicker: "Step 6 · Evaluate"
+    title: "Reload the model and test it"
+    chapter: "Results"
+    color: green
+    file: code/evaluate_churn.py
+    output_file: outputs/evaluate_churn.txt
+    run: "python evaluate_churn.py"
+    steps:
+      - {lines: "1-12", say: "First, we load churn M L P torch dot P T from disk, into a fresh model. This is how any other program, or the next episode, will use it."}
+      - {lines: "14-18", say: "Then we score the test set: customers from the latest snapshot, which the model has never seen. A probability of zero point five or more means 'will churn'."}
+      - {lines: "20-27", say: "We print ROC-AUC, PR-AUC, precision, recall, F1, and the confusion matrix. All the metrics from episode six."}
+      - {lines: "29-31", say: "And one business metric: if marketing contacts only the ten percent riskiest customers, how many of them really churn?"}
+      - {output: true, say: "Here are the real results, on about forty eight thousand test customers. ROC-AUC is zero point six eight four, and PR-AUC is zero point six four. And among the ten percent riskiest customers, eighty five percent really churn, compared with forty percent overall. That's a lift of two point one five times."}
+
+  - type: table
+    kicker: "Did we beat the baseline?"
+    title: "PyTorch MLP vs the episode 6 baselines"
+    chapter: "Baseline comparison"
+    color: green
+    columns: ["Model (same test set)", "ROC-AUC", "PR-AUC", "F1"]
+    column_colors: [muted, cyan, violet, green]
+    say: "Here's the honest comparison, on the same test set, with the episode six recipe rebuilt on the same data."
+    rows:
+      - {cells: ["Logistic regression (Ep 6)", "0.6788", "0.6375", "0.552"], say: "Logistic regression scored zero point six seven nine ROC-AUC."}
+      - {cells: ["XGBoost (Ep 6)", "0.6800", "0.6419", "0.536"], say: "XGBoost scored zero point six eight zero."}
+      - {cells: ["PyTorch MLP (Ep 7)", "0.6840", "0.6435", "0.535"], say: "And our first neural network scores zero point six eight four ROC-AUC, plus the best PR-AUC. It is the best at ranking customers by risk, while logistic regression keeps a slightly higher F1 at the default threshold."}
+
+  - type: cards
+    kicker: "What the numbers mean"
+    title: "Honest takeaways"
+    chapter: "Baseline comparison"
+    color: green
+    columns: 2
+    say: "So what do these numbers mean?"
+    items:
+      - {text: "A small but real win", sub: "Best ROC-AUC and PR-AUC on the same test set", icon: insights, color: yellow, say: "First, our network wins, but only by a little. With just eight features, the limit is the information in the features, not the algorithm."}
+      - {text: "Neural nets are not magic on small tables", sub: "Tree models are hard to beat on tabular data", icon: table_chart, color: cyan, say: "Second, on small tables, neural networks are not magic. Tree models like XGBoost are very hard to beat. Networks shine on text, images and huge datasets, which is exactly where this series is heading."}
+      - {text: "Very useful: 2.15x lift", sub: "Top 10% riskiest: 85.0% churn vs 39.6% average", icon: campaign, color: green, say: "Third, the model is already very useful. Among the ten percent riskiest customers, eighty five percent really churn. That is two point one five times better than random outreach."}
+      - {text: "Next: tuning and regularisation", sub: "Dropout, schedules and tuning in episode 10", icon: tune, color: violet, say: "And we'll improve it. In episode ten, we tune and regularize this network, and explain its predictions."}
+
+  - type: code
+    kicker: "Step 7 · Predict"
+    title: "Predict churn for brand-new customers"
+    chapter: "Predict new customers"
+    color: green
+    file: code/predict_new.py
+    output_file: outputs/predict_new.txt
+    run: "python predict_new.py"
+    steps:
+      - {lines: "6-9", say: "Now the fun part: predictions for brand new customers. We reload the model, and switch it to evaluation mode."}
+      - {lines: "11-20", say: "Here are three customers the model has never seen. Asha bought two days ago, five times this quarter, and loves us. Ben is an average customer. Carla hasn't bought anything in four hundred and twenty days, and left a negative review."}
+      - {lines: "22-24", say: "Important: new data must be scaled with the same training mean and standard deviation that we saved in the checkpoint."}
+      - {lines: "25-30", say: "Then a forward pass, a sigmoid, and a simple business rule: a risk of zero point five or more triggers a win-back offer."}
+      - {output: true, say: "Asha gets a low risk of zero point three one, Ben zero point four two, and Carla zero point nine eight, so Carla gets the win-back offer. That's business question B1, answered by a neural network."}
+
+  - type: code_compare
+    kicker: "Coming next"
+    title: "The same network in Keras"
+    chapter: "PyTorch vs Keras"
+    color: tf
+    say: "Before we wrap up, here's a sneak peek at the next episode."
+    left:
+      label: "PyTorch"
+      filename: churn_model.py
+      code: |
+        import torch
+        from torch import nn
+
+
+        class ChurnMLP(nn.Module):
+            """8 customer features -> 64 -> 32 -> 1 churn score."""
+
+            def __init__(self, n_features=8):
+                super().__init__()
+                self.net = nn.Sequential(
+                    nn.Linear(n_features, 64),  # layer 1: 8 -> 64
+                    nn.ReLU(),
+                    nn.Linear(64, 32),          # layer 2: 64 -> 32
+                    nn.ReLU(),
+                    nn.Linear(32, 1),           # output: 1 logit
+                )
+
+            def forward(self, x):
+                return self.net(x)
+    right:
+      label: "TensorFlow / Keras"
+      file: code/keras_preview.py
+    steps:
+      - {side: left, lines: "10-16", say: "On the left is our PyTorch class: linear sixty four, ReLU, linear thirty two, ReLU, linear one."}
+      - {side: right, lines: "4-9", say: "On the right is the same architecture in Keras: dense sixty four with ReLU, dense thirty two with ReLU, and dense one."}
+      - {side: both, say: "Same layers, and the same two thousand six hundred and eighty nine parameters. In episode eight, we train this Keras version and compare the two frameworks side by side."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Gold features -> standardized tensors with Dataset + DataLoader", say: "We turned gold features into standardized tensors, with a Dataset and a DataLoader."}
+      - {text: "ChurnMLP: an nn.Module, 8 -> 64 -> 32 -> 1 with ReLU", say: "We built ChurnMLP, an nn.Module with two hidden layers and ReLU activations."}
+      - {text: "BCEWithLogitsLoss + pos_weight, and the AdamW optimizer", say: "We chose a loss with class weights, and the AdamW optimizer."}
+      - {text: "The 5-step loop: forward, loss, zero_grad, backward, step", say: "We wrote the five step training loop: forward, loss, zero grad, backward, step."}
+      - {text: "Early stopping; test ROC-AUC 0.684 and a 2.15x lift", say: "And with early stopping, we reached a test ROC-AUC of zero point six eight four, and a two point one five times lift."}
+    handoff: "churn_mlp_torch.pt: a trained PyTorch churn model, with its scaling stats"
+    handoff_say: "Our handoff is churn M L P torch dot P T: a trained PyTorch churn model, saved with its feature list and scaling statistics. In episode eight, we build the very same network in TensorFlow and Keras, and compare the two frameworks side by side."
+
+thumbnail:
+  lines: ["YOUR FIRST", "*NEURAL NETWORK*"]
+  chips: [["EP 7 · PYTORCH", [238, 76, 44]], ["nn.Module", [167, 139, 250]], ["Churn model", [236, 72, 153]]]
+
+short:
+  say:
+    - "Your first neural network in PyTorch comes down to a five step loop."
+    - "Forward pass, loss, zero grad, backward, step."
+    - "We trained one on RetailPulse customer data to predict churn."
+    - "Then saved it, and scored brand new customers."
+    - "Episode seven is live. Subscribe for the full twenty episode series!"
+  points:
+    - "Dataset + DataLoader from Gold data"
+    - "nn.Module: 8 -> 64 -> 32 -> 1"
+    - "The 5-step training loop"
+    - "Early stopping + save the model"
+
+youtube:
+  title: "Your First Neural Network in PyTorch: Training Loop, Early Stopping & Churn Prediction | ML From Scratch Ep 7"
+  hook: "Build your first neural network in PyTorch, step by step. In episode 7 we turn RetailPulse's Gold customer features into tensors with Dataset and DataLoader, build an nn.Module, write the full training loop with BCEWithLogitsLoss and AdamW, add early stopping, compare it with the episode 6 baseline, save churn_mlp_torch.pt, and predict churn for brand-new customers."
+  tags: ["pytorch tutorial", "first neural network", "pytorch training loop", "nn.Module", "pytorch dataloader", "early stopping", "churn prediction", "machine learning course", "deep learning for beginners", "pytorch for beginners"]
+  hashtags: ["#PyTorch", "#MachineLearning", "#DeepLearning", "#NeuralNetworks", "#Python", "#AI"]
+  pinned_comment: "Episode 7 of 20 is live! Which of the 5 training-loop steps (forward, loss, zero_grad, backward, step) clicked for you today? Tell me below. Code is linked in the description."

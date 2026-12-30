@@ -1,0 +1,911 @@
+1
+00:00:01,000 --> 00:00:05,496
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,496 --> 00:00:06,095
+I'm Vikas.
+
+3
+00:00:06,545 --> 00:00:09,192
+This is episode twelve: Unstructured Text.
+
+4
+00:00:09,192 --> 00:00:12,280
+We'll read RetailPulse reviews and support chats,
+
+5
+00:00:12,280 --> 00:00:15,430
+with natural language processing and Transformers.
+
+6
+00:00:17,233 --> 00:00:19,081
+Here is the overview of this episode.
+
+7
+00:00:19,531 --> 00:00:22,245
+First, we clean messy review and chat text,
+
+8
+00:00:22,245 --> 00:00:25,591
+and mask personal data like emails and phone numbers.
+
+9
+00:00:26,041 --> 00:00:30,764
+Second, you will see how a model reads text: as tokens, and then as embeddings,
+
+10
+00:00:30,764 --> 00:00:32,498
+vectors that capture meaning.
+
+11
+00:00:32,948 --> 00:00:36,968
+Third, we fine-tune a pre-trained Transformer to read sentiment,
+
+12
+00:00:36,968 --> 00:00:38,914
+in both PyTorch and TensorFlow.
+
+13
+00:00:39,364 --> 00:00:42,409
+Fourth, we find the topics customers chat about,
+
+14
+00:00:42,409 --> 00:00:46,215
+and use named entity recognition to redact names and places.
+
+15
+00:00:46,665 --> 00:00:49,979
+And finally, we turn every review into a sentiment score,
+
+16
+00:00:49,979 --> 00:00:52,537
+and feed it into the Gold customer features.
+
+17
+00:00:54,066 --> 00:00:57,398
+And here is the purpose. Why spend a whole episode on text?
+
+18
+00:00:57,848 --> 00:01:02,148
+Because numbers tell you what customers did, but text tells you why.
+
+19
+00:01:02,148 --> 00:01:05,499
+RetailPulse has sixty terabytes of reviews and chats.
+
+20
+00:01:05,949 --> 00:01:09,571
+It answers business question B3: what are customers saying,
+
+21
+00:01:09,571 --> 00:01:11,412
+and how do they feel about us?
+
+22
+00:01:11,862 --> 00:01:15,549
+And the sentiment feature we build today feeds the churn model,
+
+23
+00:01:15,549 --> 00:01:19,821
+while these text skills lead straight into large language models and RAG,
+
+24
+00:01:19,821 --> 00:01:20,991
+later in the series.
+
+25
+00:01:22,500 --> 00:01:25,771
+Let's start with the data. Where are we in the RetailPulse story?
+
+26
+00:01:27,299 --> 00:01:30,627
+In episode four, we built the Silver layer for tables.
+
+27
+00:01:30,627 --> 00:01:35,433
+Today we do the same for free text, and the steps always follow this pipeline.
+
+28
+00:01:35,883 --> 00:01:40,221
+Raw reviews and chats land in Bronze, exactly as customers typed them.
+
+29
+00:01:40,671 --> 00:01:43,964
+We clean them and mask personal data, to make Silver text.
+
+30
+00:01:44,414 --> 00:01:48,198
+A tokenizer cuts text into pieces and turns them into numbers.
+
+31
+00:01:48,648 --> 00:01:52,589
+An embedding model turns those numbers into vectors that capture meaning.
+
+32
+00:01:53,039 --> 00:01:56,580
+A Transformer, fine-tuned on our labels, reads the sentiment.
+
+33
+00:01:57,030 --> 00:02:01,378
+And the result becomes a Gold feature, review sentiment, for every customer.
+
+34
+00:02:01,828 --> 00:02:06,852
+At full scale this is sixty terabytes of text, processed with Spark and GPUs.
+
+35
+00:02:06,852 --> 00:02:12,203
+On your laptop we use a sample of one hundred thousand reviews and twenty thousand
+
+36
+00:02:12,203 --> 00:02:14,030
+chats, with the same schema.
+
+37
+00:02:15,533 --> 00:02:20,359
+We start from the shared RetailPulse generator, the same one from episode one,
+
+38
+00:02:20,359 --> 00:02:23,144
+plus a small text generator for this episode.
+
+39
+00:02:23,594 --> 00:02:26,756
+We regenerate the Bronze sample with seed forty two,
+
+40
+00:02:26,756 --> 00:02:29,553
+then load the reviews and the product catalog.
+
+41
+00:02:30,003 --> 00:02:33,271
+Next, we give every review realistic, messy text,
+
+42
+00:02:33,271 --> 00:02:36,272
+keeping the same review ids and star ratings.
+
+43
+00:02:36,272 --> 00:02:39,808
+And we create twenty thousand customer support chats.
+
+44
+00:02:39,808 --> 00:02:42,342
+Both are saved back to Bronze as JSON.
+
+45
+00:02:42,792 --> 00:02:46,619
+Finally we print a few examples, so we can see what we are dealing with.
+
+46
+00:02:47,069 --> 00:02:51,954
+Look at this. Shouting in capitals, HTML tags, mixed feelings in one review,
+
+47
+00:02:51,954 --> 00:02:56,710
+and an order number in a chat. This is what real customer text looks like.
+
+48
+00:02:58,233 --> 00:03:02,055
+Now let's clean it. We load the Bronze reviews and chats with pandas.
+
+49
+00:03:02,505 --> 00:03:07,391
+Customers often type personal data into free text: emails, phone numbers,
+
+50
+00:03:07,391 --> 00:03:11,742
+order numbers and links. These regular expressions find each one,
+
+51
+00:03:11,742 --> 00:03:14,084
+and give it a safe placeholder tag.
+
+52
+00:03:14,534 --> 00:03:18,494
+The clean function strips HTML tags, masks the personal data,
+
+53
+00:03:18,494 --> 00:03:22,843
+and tidies the whitespace. Notice we do not remove words or emojis.
+
+54
+00:03:22,843 --> 00:03:27,906
+Modern Transformers learn from the full sentence, so light cleaning is better.
+
+55
+00:03:28,356 --> 00:03:33,456
+We remove duplicate reviews and empty text, and create the label from the stars:
+
+56
+00:03:33,456 --> 00:03:38,110
+one or two stars is negative, three is neutral, four or five is positive.
+
+57
+00:03:38,560 --> 00:03:42,614
+Then we write the Silver tables, and the Gold table review text,
+
+58
+00:03:42,614 --> 00:03:46,859
+with exactly the columns from our shared contract: review id, text,
+
+59
+00:03:46,859 --> 00:03:47,936
+rating and label.
+
+60
+00:03:48,386 --> 00:03:50,638
+The email address is now just a tag.
+
+61
+00:03:50,638 --> 00:03:53,953
+Across reviews and chats we masked thirteen thousand,
+
+62
+00:03:53,953 --> 00:03:57,330
+eight hundred and seventy six pieces of personal data.
+
+63
+00:03:57,330 --> 00:03:59,707
+The labels are forty percent negative,
+
+64
+00:03:59,707 --> 00:04:02,834
+twenty percent neutral and forty percent positive.
+
+65
+00:04:04,366 --> 00:04:08,871
+A neural network can only do math on numbers. So how does it read words?
+
+66
+00:04:10,399 --> 00:04:14,241
+We take one review. The simplest tokenizer just splits on spaces,
+
+67
+00:04:14,241 --> 00:04:19,028
+but then slow with a full stop, and slow without one, become two different words.
+
+68
+00:04:19,478 --> 00:04:20,804
+On the PyTorch side,
+
+69
+00:04:20,804 --> 00:04:25,315
+Hugging Face's AutoTokenizer loads DistilBERT's WordPiece tokenizer.
+
+70
+00:04:25,315 --> 00:04:30,621
+It splits text into sub-words from a fixed vocabulary of thirty thousand pieces,
+
+71
+00:04:30,621 --> 00:04:33,540
+so even new or misspelled words can be read.
+
+72
+00:04:33,990 --> 00:04:35,465
+On the TensorFlow side,
+
+73
+00:04:35,465 --> 00:04:40,273
+KerasHub loads the very same vocabulary straight from the Hugging Face Hub.
+
+74
+00:04:40,273 --> 00:04:42,132
+We compare the ids from both.
+
+75
+00:04:42,582 --> 00:04:47,842
+Every review becomes a list of ids. CLS marks the start, SEP marks the end,
+
+76
+00:04:47,842 --> 00:04:50,297
+and punctuation gets its own token.
+
+77
+00:04:50,297 --> 00:04:53,734
+And both frameworks produce exactly the same ids.
+
+78
+00:04:55,266 --> 00:04:56,856
+Token ids are just labels.
+
+79
+00:04:56,856 --> 00:05:01,930
+An embedding model turns a whole sentence into a vector of three hundred and eighty
+
+80
+00:05:01,930 --> 00:05:04,314
+four numbers that captures its meaning.
+
+81
+00:05:04,764 --> 00:05:08,946
+Our query is: the parcel came broken. We compare it with four reviews.
+
+82
+00:05:09,396 --> 00:05:12,622
+We encode everything, and measure cosine similarity:
+
+83
+00:05:12,622 --> 00:05:15,847
+how closely two vectors point in the same direction.
+
+84
+00:05:16,297 --> 00:05:18,949
+The two reviews about damage score highest,
+
+85
+00:05:18,949 --> 00:05:21,846
+even though they share no words with the query.
+
+86
+00:05:21,846 --> 00:05:26,039
+The happy jacket review scores almost zero. That is semantic search,
+
+87
+00:05:26,039 --> 00:05:29,245
+and it's the foundation of RAG, later in the series.
+
+88
+00:05:30,766 --> 00:05:33,825
+Now, business question B3. How do customers feel?
+
+89
+00:05:33,825 --> 00:05:36,009
+We'll start with a simple baseline.
+
+90
+00:05:37,533 --> 00:05:42,147
+We take eight thousand reviews with seed forty two: six thousand to train,
+
+91
+00:05:42,147 --> 00:05:45,888
+two thousand to test. We also keep thirty brand new reviews,
+
+92
+00:05:45,888 --> 00:05:48,694
+written in phrasing the model has never seen.
+
+93
+00:05:49,144 --> 00:05:54,261
+TF-IDF counts words and word pairs, and gives rare, telling words more weight.
+
+94
+00:05:54,261 --> 00:05:59,444
+Logistic regression then learns which words mean negative, neutral or positive.
+
+95
+00:05:59,894 --> 00:06:04,541
+We measure accuracy, and macro F1, which treats all three classes equally.
+
+96
+00:06:04,991 --> 00:06:09,115
+On the test set, eighty seven point six percent accuracy. Not bad!
+
+97
+00:06:09,115 --> 00:06:12,677
+But on the new phrasing, it drops to fifty seven percent.
+
+98
+00:06:12,677 --> 00:06:16,176
+Word counting cannot understand words it has never seen.
+
+99
+00:06:16,176 --> 00:06:18,676
+That's exactly where Transformers shine.
+
+100
+00:06:20,199 --> 00:06:23,421
+So what is a Transformer? Here's the idea in four steps.
+
+101
+00:06:23,871 --> 00:06:26,936
+First, it is pre-trained on huge amounts of text,
+
+102
+00:06:26,936 --> 00:06:31,688
+so it already understands language before it ever sees a RetailPulse review.
+
+103
+00:06:32,138 --> 00:06:37,027
+Second, self-attention. Every token looks at every other token in the sentence.
+
+104
+00:06:37,027 --> 00:06:40,430
+That's how it learns that not bad is actually positive.
+
+105
+00:06:40,880 --> 00:06:43,156
+Third, after six layers of attention,
+
+106
+00:06:43,156 --> 00:06:46,231
+the CLS token holds a summary of the whole review.
+
+107
+00:06:46,681 --> 00:06:51,298
+And fourth, fine-tuning. We add a small classifier layer for our three classes,
+
+108
+00:06:51,298 --> 00:06:54,746
+and train the whole model a little on our labelled reviews.
+
+109
+00:06:54,746 --> 00:06:56,207
+That's transfer learning.
+
+110
+00:06:57,733 --> 00:07:02,881
+Here's the PyTorch version. Same seed, same split, same new reviews as the baseline.
+
+111
+00:07:03,331 --> 00:07:07,201
+We load the pre-trained DistilBERT, sixty six million parameters,
+
+112
+00:07:07,201 --> 00:07:10,594
+with a fresh classification head for three labels. AdamW,
+
+113
+00:07:10,594 --> 00:07:13,808
+with a small learning rate, nudges the weights gently,
+
+114
+00:07:13,808 --> 00:07:16,190
+so we don't erase what it already knows.
+
+115
+00:07:16,640 --> 00:07:20,965
+This helper tokenizes a batch, padding every review to the same length,
+
+116
+00:07:20,965 --> 00:07:22,549
+at most sixty four tokens.
+
+117
+00:07:22,999 --> 00:07:25,965
+And this is the classic PyTorch training loop.
+
+118
+00:07:25,965 --> 00:07:30,413
+Forward pass with labels gives the loss, backward computes gradients,
+
+119
+00:07:30,413 --> 00:07:34,604
+and the optimizer takes a step. One pass over the data is enough.
+
+120
+00:07:35,054 --> 00:07:38,762
+Then we switch to evaluation mode, predict without gradients,
+
+121
+00:07:38,762 --> 00:07:41,133
+and measure accuracy on both test sets.
+
+122
+00:07:41,583 --> 00:07:46,845
+And we save the model as review sentiment PT, the handoff for later episodes.
+
+123
+00:07:47,295 --> 00:07:51,272
+The loss falls from one point one, which is random guessing between three classes,
+
+124
+00:07:51,272 --> 00:07:55,200
+to about zero point four five. Test accuracy is eighty seven point seven percent,
+
+125
+00:07:55,200 --> 00:07:58,885
+about the same as the baseline, because some stars disagree with their text,
+
+126
+00:07:58,885 --> 00:08:01,455
+and no model can fix that. But on brand new phrasing,
+
+127
+00:08:01,455 --> 00:08:04,074
+the Transformer scores eighty six point seven percent,
+
+128
+00:08:04,074 --> 00:08:07,566
+against fifty seven for the baseline. That is the power of pre-training.
+
+129
+00:08:09,066 --> 00:08:13,975
+Now TensorFlow. We tell Keras to use the TensorFlow backend, fix the seed,
+
+130
+00:08:13,975 --> 00:08:18,951
+and load the same data. On a laptop CPU we train on three thousand reviews,
+
+131
+00:08:18,951 --> 00:08:23,196
+half of the PyTorch run, and test on the very same two thousand.
+
+132
+00:08:23,646 --> 00:08:28,349
+KerasHub's DistilBERT text classifier loads the same Hugging Face weights,
+
+133
+00:08:28,349 --> 00:08:32,290
+and includes the tokenizer and preprocessing inside the model.
+
+134
+00:08:32,290 --> 00:08:36,167
+Ninety nine percent of our reviews fit in twenty five tokens,
+
+135
+00:08:36,167 --> 00:08:39,027
+so a sequence length of thirty two is plenty.
+
+136
+00:08:39,477 --> 00:08:43,880
+Compile with AdamW and cross entropy. Jit compile turns on XLA,
+
+137
+00:08:43,880 --> 00:08:48,493
+which compiles the whole training step so it runs faster on a CPU.
+
+138
+00:08:48,493 --> 00:08:54,365
+Then fit for one epoch. No manual loop: Keras handles batching and gradients for us.
+
+139
+00:08:54,815 --> 00:08:59,762
+We evaluate on both test sets, and save review sentiment TF, as a Keras file.
+
+140
+00:09:00,212 --> 00:09:04,679
+Keras prints one line for the epoch: training accuracy eighty two percent,
+
+141
+00:09:04,679 --> 00:09:09,328
+loss zero point four nine. On the test set, eighty seven point eight percent.
+
+142
+00:09:09,328 --> 00:09:13,493
+On new phrasing, eighty six point seven percent: the same as PyTorch,
+
+143
+00:09:13,493 --> 00:09:15,184
+with half the training data.
+
+144
+00:09:16,700 --> 00:09:19,911
+Here are all three models side by side, from the real runs.
+
+145
+00:09:20,361 --> 00:09:25,177
+On familiar phrasing, all models look similar. The real test is new phrasing:
+
+146
+00:09:25,177 --> 00:09:28,680
+the word counting baseline drops to fifty seven percent,
+
+147
+00:09:28,680 --> 00:09:31,933
+while the fine-tuned Transformer holds eighty seven.
+
+148
+00:09:32,383 --> 00:09:35,971
+And TensorFlow, trained on only three thousand reviews,
+
+149
+00:09:35,971 --> 00:09:40,408
+matches PyTorch almost exactly. Pre-training does the heavy lifting,
+
+150
+00:09:40,408 --> 00:09:43,279
+so fine-tuning needs far less labelled data.
+
+151
+00:09:43,729 --> 00:09:46,641
+And PyTorch and TensorFlow tell the same story.
+
+152
+00:09:46,641 --> 00:09:49,057
+Choose the framework your team prefers.
+
+153
+00:09:50,566 --> 00:09:54,063
+Reviews have stars, but support chats have no labels at all.
+
+154
+00:09:54,063 --> 00:09:55,752
+So how do we learn from them?
+
+155
+00:09:57,266 --> 00:09:59,111
+This is unsupervised learning.
+
+156
+00:09:59,111 --> 00:10:03,292
+We embed five thousand chats with the same sentence embedding model.
+
+157
+00:10:03,742 --> 00:10:08,308
+K-means groups chats whose vectors are close together into six clusters.
+
+158
+00:10:08,308 --> 00:10:09,830
+Each cluster is a topic.
+
+159
+00:10:10,280 --> 00:10:13,887
+To name each topic, we join its chats into one document,
+
+160
+00:10:13,887 --> 00:10:16,914
+and let TF-IDF pick the most distinctive words.
+
+161
+00:10:17,364 --> 00:10:20,726
+We never showed the model the true intents, but we kept them,
+
+162
+00:10:20,726 --> 00:10:23,040
+so we can check how well the topics match.
+
+163
+00:10:23,490 --> 00:10:27,997
+Six topics appear: wrong sizes and damaged items, payments and discount codes,
+
+164
+00:10:27,997 --> 00:10:31,812
+delivery days and address updates, refunds, deleting account data,
+
+165
+00:10:31,812 --> 00:10:34,354
+and password resets. Without a single label,
+
+166
+00:10:34,354 --> 00:10:38,284
+they match the hidden true intents seventy nine percent of the time.
+
+167
+00:10:38,284 --> 00:10:41,751
+Now the business knows what customers contact support about.
+
+168
+00:10:43,266 --> 00:10:46,540
+Each row is a topic the model found. Each column is the true intent,
+
+169
+00:10:46,540 --> 00:10:50,296
+which the model never saw. Payments and refunds get clean topics of their own.
+
+170
+00:10:50,296 --> 00:10:53,859
+Account questions split into finer groups: data deletion, password resets,
+
+171
+00:10:53,859 --> 00:10:56,507
+and address changes, which land next to delivery chats.
+
+172
+00:10:56,507 --> 00:10:58,866
+Only damaged items and wrong sizes share a topic,
+
+173
+00:10:58,866 --> 00:11:02,766
+because both talk about the item in the order. So embeddings find real structure,
+
+174
+00:11:02,766 --> 00:11:04,933
+and a human then names and checks the topics.
+
+175
+00:11:06,466 --> 00:11:10,833
+Regular expressions catch emails and phone numbers, but not names.
+
+176
+00:11:10,833 --> 00:11:12,685
+Names have no fixed pattern.
+
+177
+00:11:12,685 --> 00:11:16,721
+So we use a Transformer trained for named entity recognition.
+
+178
+00:11:17,171 --> 00:11:21,296
+Our redact function replaces every person and location with a tag.
+
+179
+00:11:21,296 --> 00:11:25,422
+We work from right to left, so the character positions stay valid.
+
+180
+00:11:25,872 --> 00:11:28,942
+We run the model on three hundred chats in batches,
+
+181
+00:11:28,942 --> 00:11:33,035
+print the entities for one example, and count any names left behind.
+
+182
+00:11:33,485 --> 00:11:37,433
+The model finds Tom Rossi as a person, and Berlin as a location,
+
+183
+00:11:37,433 --> 00:11:42,059
+both with a confidence of one. After redaction, the chat keeps its meaning,
+
+184
+00:11:42,059 --> 00:11:46,561
+the charger arrived broken, but the customer can no longer be identified.
+
+185
+00:11:46,561 --> 00:11:50,139
+Across all three hundred chats, zero first names are left.
+
+186
+00:11:51,666 --> 00:11:55,621
+Finally, let's turn all of this into business value, in the Gold layer.
+
+187
+00:11:57,133 --> 00:11:58,833
+We load the Silver reviews,
+
+188
+00:11:58,833 --> 00:12:02,927
+and wrap our fine-tuned PyTorch model in a Hugging Face pipeline,
+
+189
+00:12:02,927 --> 00:12:05,510
+returning the probability of every class.
+
+190
+00:12:05,960 --> 00:12:08,620
+We score all one hundred thousand reviews.
+
+191
+00:12:08,620 --> 00:12:13,369
+The sentiment score is the probability of positive minus the probability of
+
+192
+00:12:13,369 --> 00:12:16,409
+negative, so it runs from minus one to plus one.
+
+193
+00:12:16,859 --> 00:12:18,621
+We average it per customer,
+
+194
+00:12:18,621 --> 00:12:22,668
+and join it into the Gold customer features from episode five.
+
+195
+00:12:22,668 --> 00:12:25,605
+Customers without reviews get a neutral zero.
+
+196
+00:12:26,055 --> 00:12:28,184
+All one hundred thousand reviews are scored,
+
+197
+00:12:28,184 --> 00:12:31,184
+and sixty three thousand customers now have a sentiment score.
+
+198
+00:12:31,184 --> 00:12:33,554
+Customer four averages minus zero point nine six:
+
+199
+00:12:33,554 --> 00:12:36,215
+a very unhappy customer the retention team should call.
+
+200
+00:12:36,215 --> 00:12:39,263
+Customers two and three never wrote a review, so they get zero.
+
+201
+00:12:39,263 --> 00:12:40,618
+And the sanity check passes:
+
+202
+00:12:40,618 --> 00:12:43,521
+one and two star reviews average minus zero point eight six,
+
+203
+00:12:43,521 --> 00:12:47,585
+three stars sit near zero, and four and five stars reach plus zero point eight five.
+
+204
+00:12:49,100 --> 00:12:52,951
+Here is exactly what this episode adds to the RetailPulse platform.
+
+205
+00:12:53,401 --> 00:12:56,178
+Clean, PII-masked reviews and chats in Silver.
+
+206
+00:12:56,628 --> 00:12:58,796
+The Gold review text table, with labels.
+
+207
+00:12:59,246 --> 00:13:02,365
+The new review sentiment feature for every customer,
+
+208
+00:13:02,365 --> 00:13:05,005
+used by the churn model and the Predict app.
+
+209
+00:13:05,455 --> 00:13:10,350
+And two fine-tuned sentiment models, one in PyTorch and one in TensorFlow.
+
+210
+00:13:11,866 --> 00:13:13,639
+Let's recap what we covered today.
+
+211
+00:13:14,089 --> 00:13:15,428
+We cleaned messy text,
+
+212
+00:13:15,428 --> 00:13:20,239
+and masked personal data with regular expressions and named entity recognition.
+
+213
+00:13:20,689 --> 00:13:24,825
+We turned text into sub-word tokens, identical in both frameworks.
+
+214
+00:13:25,275 --> 00:13:30,317
+We used embeddings for semantic search, and to discover chat topics without labels.
+
+215
+00:13:30,767 --> 00:13:36,001
+We fine-tuned DistilBERT in PyTorch and TensorFlow. On reviews worded in new ways,
+
+216
+00:13:36,001 --> 00:13:40,980
+it reached eighty seven percent, against fifty seven for the classic baseline.
+
+217
+00:13:41,430 --> 00:13:43,887
+And we shipped review sentiment to the Gold layer.
+
+218
+00:13:44,337 --> 00:13:47,757
+You now have clean text, a sentiment feature in Gold,
+
+219
+00:13:47,757 --> 00:13:51,565
+and two fine-tuned Transformer models. In episode thirteen,
+
+220
+00:13:51,565 --> 00:13:55,308
+we move from words to pictures: product photos, with CNNs,
+
+221
+00:13:55,308 --> 00:13:58,018
+transfer learning and Vision Transformers.
+
+222
+00:13:59,533 --> 00:14:03,033
+Thanks for watching! If this episode helped you, hit the like button.
+
+223
+00:14:03,483 --> 00:14:05,858
+Subscribe to the channel and tap the bell,
+
+224
+00:14:05,858 --> 00:14:09,364
+so you never miss an episode of Machine Learning From Scratch.
+
+225
+00:14:09,814 --> 00:14:12,173
+Tell me in the comments what you want to build,
+
+226
+00:14:12,173 --> 00:14:15,836
+and share this video with a friend who is starting with machine learning.
+
+227
+00:14:16,286 --> 00:14:20,064
+All the code from today is linked in the description. Keep learning,
+
+228
+00:14:20,064 --> 00:14:22,008
+and I will see you in the next one.

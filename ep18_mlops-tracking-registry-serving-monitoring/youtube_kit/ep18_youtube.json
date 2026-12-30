@@ -1,0 +1,91 @@
+{
+  "title": "MLOps From Scratch: MLflow, ONNX, FastAPI, Docker, TorchServe & Drift Monitoring | PyTorch & TensorFlow Ep 18",
+  "description": "Take a churn model from a notebook to a monitored production API. In episode 18 we track PyTorch and TensorFlow runs with MLflow, register a champion model, export to ONNX, serve it with FastAPI in Docker, TorchServe and TensorFlow Serving, gate releases with CI/CD, and retrain automatically when data drift is detected.\n\nEpisode 18 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Track every experiment with MLflow\n- Version models in a model registry\n- Serve predictions behind an API\n- Automate, monitor and retrain\n\nWHY IT MATTERS\n- A model in a notebook helps nobody\n- Production data changes, quietly\n- Every release must be repeatable and reversible\n\nCHAPTERS\n0:00 Intro\n0:12 Overview & Purpose\n1:06 Where we are\n1:56 The MLOps loop\n3:09 Experiment tracking\n5:08 Model registry\n5:58 Packaging with ONNX\n6:59 FastAPI service\n7:33 Docker\n8:37 TorchServe & TF Serving\n9:53 CI/CD quality gate\n11:10 Drift monitoring\n12:56 Retraining trigger\n14:02 Recap\n14:58 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep18_mlops-tracking-registry-serving-monitoring/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#MLOps #MachineLearning #PyTorch #TensorFlow #MLflow #Python",
+  "tags": [
+    "mlops tutorial",
+    "mlflow tutorial",
+    "model registry",
+    "onnx pytorch",
+    "fastapi machine learning",
+    "docker machine learning",
+    "torchserve",
+    "tensorflow serving",
+    "data drift",
+    "model monitoring",
+    "ci cd for machine learning",
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:12",
+      "Overview & Purpose"
+    ],
+    [
+      "1:06",
+      "Where we are"
+    ],
+    [
+      "1:56",
+      "The MLOps loop"
+    ],
+    [
+      "3:09",
+      "Experiment tracking"
+    ],
+    [
+      "5:08",
+      "Model registry"
+    ],
+    [
+      "5:58",
+      "Packaging with ONNX"
+    ],
+    [
+      "6:59",
+      "FastAPI service"
+    ],
+    [
+      "7:33",
+      "Docker"
+    ],
+    [
+      "8:37",
+      "TorchServe & TF Serving"
+    ],
+    [
+      "9:53",
+      "CI/CD quality gate"
+    ],
+    [
+      "11:10",
+      "Drift monitoring"
+    ],
+    [
+      "12:56",
+      "Retraining trigger"
+    ],
+    [
+      "14:02",
+      "Recap"
+    ],
+    [
+      "14:58",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 922.97
+}

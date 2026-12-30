@@ -1,0 +1,394 @@
+episode: 18
+title: "MLOps: Tracking, Registry, Serving & Monitoring"
+short_title: "MLOps: Track, Serve & Monitor"
+subtitle: "From a notebook model to a monitored production API"
+slug: mlops-tracking-registry-serving-monitoring
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode eighteen: MLOps. Tracking, Registry, Serving and Monitoring."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Track every experiment with MLflow", sub: "Parameters, metrics and models, for PyTorch and TensorFlow", icon: science, color: cyan, say: "First, we track every training run with MLflow, for both PyTorch and TensorFlow."}
+    - {text: "Version models in a model registry", sub: "Champion aliases and one-step rollback", icon: inventory_2, color: violet, say: "Second, we version the best models in a model registry, and mark the champion."}
+    - {text: "Serve predictions behind an API", sub: "ONNX, FastAPI, Docker, TorchServe and TF Serving", icon: rocket_launch, color: pink, say: "Third, we serve predictions over HTTP, with ONNX, FastAPI and Docker, plus TorchServe and TensorFlow Serving."}
+    - {text: "Automate, monitor and retrain", sub: "CI/CD quality gates, drift detection, retraining triggers", icon: monitor_heart, color: green, say: "And fourth, we automate testing, watch for data drift, and retrain when the data changes."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why does a good model still need MLOps?"
+  points:
+    - {text: "A model in a notebook helps nobody", sub: "Value starts when the business can call it", icon: lightbulb, color: yellow, say: "Because a model sitting in a notebook helps nobody. Value starts only when the business can call it."}
+    - {text: "Production data changes, quietly", sub: "Models decay unless someone is watching", icon: trending_down, color: red, say: "Because production data changes quietly, and a model decays unless someone is watching it."}
+    - {text: "Every release must be repeatable and reversible", sub: "Know what is running, roll back in one step", icon: history, color: cyan, say: "And because every release must be repeatable and reversible. You must know exactly what is running, and be able to roll it back in one step."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From Notebook to Production"
+    sub: "What episodes 7 to 17 handed us, and what is missing"
+    color: cyan
+    chapter: "Where we are"
+    say: "In episode seventeen, we finished the modelling journey, all the way to generative AI with retrieval and agents. Now it is time to put our models to work. Let's start with where we are in the RetailPulse story."
+
+  - type: cards
+    kicker: "Where we are"
+    title: "What we have, and what is missing"
+    chapter: "Where we are"
+    color: cyan
+    columns: 2
+    say: "Over the last seventeen episodes we built a lot. But building a model and running it as a product are two different jobs."
+    items:
+      - {text: "Gold customer features", sub: "gold.customer_features, one row per active customer", icon: workspace_premium, color: gold, say: "We have the Gold customer features table, one row per active customer."}
+      - {text: "Churn models in PyTorch and Keras", sub: "Built in episodes 7 and 8, tuned in episode 10", icon: psychology, color: violet, say: "We have churn models in PyTorch and in Keras, built in episodes seven and eight, and tuned in episode ten."}
+      - {text: "Missing: which run made which model?", sub: "Files on a laptop, no history, no lineage", icon: help, color: orange, say: "But which training run produced which model file? Right now, nobody knows. They are just files on a laptop."}
+      - {text: "Missing: an API, a safety net, a watchdog", sub: "No serving, no tests, no monitoring", icon: warning, color: red, say: "And there is no API to call, no automatic tests, and nothing watching the model once it is live. That is what MLOps fixes."}
+
+  - type: diagram
+    kicker: "The big picture"
+    title: "The MLOps loop"
+    chapter: "The MLOps loop"
+    color: violet
+    say: "MLOps means machine learning operations. It is the set of practices that take a model from an experiment to a reliable product, and keep it healthy. Think of it as a loop with six stages."
+    nodes:
+      - {label: "Gold data", sub: "Versioned features", icon: workspace_premium, color: gold, say: "It starts with Gold data, the versioned features from episode five."}
+      - {label: "Track", sub: "Every run recorded", icon: science, color: cyan, say: "We track every training run, so results are never lost."}
+      - {label: "Register", sub: "Versions + champion", icon: inventory_2, color: violet, say: "We register the best model as a numbered version, and mark it as the champion."}
+      - {label: "Package", sub: "ONNX + Docker", icon: inventory, color: orange, say: "We package it, so it runs anywhere."}
+      - {label: "Serve", sub: "Predictions over HTTP", icon: rocket_launch, color: pink, say: "We serve it, so any application can ask for a prediction."}
+      - {label: "Monitor", sub: "Drift + accuracy", icon: monitor_heart, color: green, say: "And we monitor it in production."}
+    caption: "Monitoring triggers retraining, and the loop starts again"
+    caption_say: "When monitoring finds a problem, it triggers retraining, and the loop starts again. Let's build every stage, with real code."
+
+  - type: table
+    kicker: "Today's toolbox"
+    title: "One open-source tool for every stage"
+    chapter: "The MLOps loop"
+    color: violet
+    columns: ["Stage", "Tool", "What it gives RetailPulse"]
+    column_colors: [muted, cyan, green]
+    say: "Here is today's toolbox. Every tool is free and open source."
+    rows:
+      - {cells: ["Track", "MLflow Tracking", "Every run's parameters, metrics and model"], say: "MLflow tracking records every run."}
+      - {cells: ["Register", "MLflow Model Registry", "Numbered versions and the @champion alias"], say: "The MLflow model registry keeps numbered versions, and a champion label."}
+      - {cells: ["Package", "ONNX + Docker", "A portable model inside a portable server"], say: "ONNX and Docker make the model, and the server around it, portable."}
+      - {cells: ["Serve", "FastAPI, TorchServe, TF Serving", "Predictions over HTTP, in milliseconds"], say: "FastAPI, TorchServe and TensorFlow Serving answer prediction requests."}
+      - {cells: ["Automate", "GitHub Actions + pytest", "No model ships without passing its tests"], say: "GitHub Actions and pytest make sure no model ships without passing its tests."}
+      - {cells: ["Monitor", "PSI + KS drift tests", "Alerts, then automatic retraining"], say: "And drift tests raise the alarm, and trigger retraining."}
+
+  - type: section
+    number: "02"
+    title: "Track Every Experiment"
+    sub: "MLflow for PyTorch and TensorFlow"
+    color: cyan
+    chapter: "Experiment tracking"
+    say: "Step one: stop losing experiments. Let's track every run with MLflow."
+
+  - type: code
+    kicker: "Step 1 · MLflow tracking"
+    title: "Log PyTorch runs: params, metrics, model"
+    chapter: "Experiment tracking"
+    color: torch
+    file: code/track_torch.py
+    output_file: outputs/track_torch.txt
+    run: "python track_torch.py"
+    steps:
+      - {lines: "1-7", say: "MLflow is an open source tool that records every training run. We point it at a small local database, name one experiment for churn, and load the Gold train and validation splits from episode five."}
+      - {lines: "9-12", say: "Then a small sweep: three hidden layer sizes. Each one becomes an MLflow run, and we log tags and parameters, so we always know what produced a result."}
+      - {lines: "14-18", say: "During training, a callback logs the loss and the validation AUC after every epoch. That gives us learning curves for free."}
+      - {lines: "19-20", say: "Finally, we log the trained model itself, with an input example, so MLflow knows its input shape."}
+      - {output: true, say: "Three runs, all logged. The smallest network, with thirty two hidden units, scores a validation AUC of zero point six eight two three."}
+
+  - type: code
+    kicker: "Step 2 · Same tracking, TensorFlow"
+    title: "Log Keras runs into the same experiment"
+    chapter: "Experiment tracking"
+    color: tf
+    file: code/track_keras.py
+    output_file: outputs/track_keras.txt
+    run: "python track_keras.py"
+    steps:
+      - {lines: "1-9", say: "Now TensorFlow. Same experiment, same Gold data, but this time a Keras model, tagged with framework tensorflow."}
+      - {lines: "10-22", say: "We train it, measure the validation AUC, and log the Keras model with MLflow's keras flavor. The tracking code barely changes between frameworks."}
+      - {output: true, say: "Two Keras runs. The one with a hundred and twenty eight hidden units reaches zero point six eight one one."}
+
+  - type: code
+    kicker: "Step 3 · Compare"
+    title: "One leaderboard across both frameworks"
+    chapter: "Experiment tracking"
+    color: yellow
+    file: code/leaderboard.py
+    output_file: outputs/leaderboard.txt
+    layout: stack
+    steps:
+      - {lines: "1-12", say: "Because every run lives in one place, comparing them is a single query: search the experiment, sorted by validation AUC."}
+      - {output: true, say: "Here is the leaderboard. Five runs, two frameworks, all within two thousandths of each other, which tells us the features matter more than the framework. The best overall is the thirty two unit PyTorch network."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Learning curves, logged per epoch"
+    chapter: "Experiment tracking"
+    color: cyan
+    image: charts/mlflow_runs.png
+    say: "And because we logged a metric after every epoch, we can plot every learning curve from MLflow. No screenshots, no spreadsheets."
+    notes:
+      - {text: "Every run is reproducible: code, params, data tag", color: cyan, say: "Every run is reproducible."}
+      - {text: "PyTorch and Keras land within 0.002 AUC", color: yellow, say: "And PyTorch and Keras land almost on top of each other."}
+
+  - type: section
+    number: "03"
+    title: "Register the Champion"
+    sub: "Model registry, versions and aliases"
+    color: violet
+    chapter: "Model registry"
+    say: "Step two: a run is an experiment. A registered model is a product. Let's register our champions."
+
+  - type: code
+    kicker: "Step 4 · Model registry"
+    title: "Version the best models, mark @champion"
+    chapter: "Model registry"
+    color: violet
+    file: code/registry.py
+    output_file: outputs/registry.txt
+    run: "python registry.py"
+    steps:
+      - {lines: "9-12", say: "For each framework, we search for the best run by validation AUC."}
+      - {lines: "13-15", say: "register model creates a new numbered version in the registry. Then we point an alias called champion at it. An alias is a movable label, like a bookmark. We also tag which Gold snapshot it was trained on."}
+      - {lines: "18-21", say: "And here is the payoff. Any app can now load models slash churn m l p torch at champion, without knowing run ids or file paths. When we promote a new version, the app picks it up without a code change."}
+      - {output: true, say: "Version one of each model is now the champion, and it scores three test customers: thirty two, forty three and thirty two percent churn risk. Remember those numbers."}
+
+  - type: section
+    number: "04"
+    title: "Package and Serve"
+    sub: "ONNX, FastAPI, Docker, TorchServe, TF Serving"
+    color: pink
+    chapter: "Packaging with ONNX"
+    say: "Step three: get the champion out of Python notebooks, and into something any system can call."
+
+  - type: code
+    kicker: "Step 5 · Export"
+    title: "Export to ONNX, TorchServe and TF Serving"
+    chapter: "Packaging with ONNX"
+    color: orange
+    file: code/export_models.py
+    output_file: outputs/export_models.txt
+    layout: stack
+    steps:
+      - {lines: "12-14", say: "We load the PyTorch champion from the registry, and save its weights. TorchServe will use this file."}
+      - {lines: "15-19", say: "Then we export it to ONNX, the Open Neural Network Exchange format. torch dot export captures the network as a graph, with a flexible batch size, and torch dot onnx writes one portable file that runs in C plus plus, Java, browsers, or phones, with no PyTorch installed."}
+      - {lines: "21-24", say: "For TensorFlow, we save the Keras champion, and export a versioned SavedModel folder. The number one in the path is the version that TensorFlow Serving will load."}
+      - {lines: "26-36", say: "And never trust an export blindly. We score every test customer with both PyTorch and ONNX, and compare."}
+      - {output: true, say: "Fifty three thousand customers, and the biggest difference is about two in ten million. Identical for any business purpose. And ONNX Runtime was about six times faster."}
+
+  - type: code
+    kicker: "Step 6 · FastAPI"
+    title: "A churn prediction API in 35 lines"
+    chapter: "FastAPI service"
+    color: pink
+    file: code/serve_api.py
+    steps:
+      - {lines: "7-16", say: "FastAPI is a modern Python web framework. First we define the request contract with Pydantic: every field the model needs, with valid ranges. A return rate must be between zero and one."}
+      - {lines: "19-21", say: "The ONNX model is loaded once, when the server starts, not on every request."}
+      - {lines: "24-26", say: "A health endpoint lets Docker and Kubernetes check that the service is alive."}
+      - {lines: "29-35", say: "And the predict endpoint scores a whole list of customers in one call, and turns each probability into a business action: above fifty percent, send a retention offer."}
+
+  - type: code
+    kicker: "Step 7 · Docker"
+    title: "Ship it as a container"
+    chapter: "Docker"
+    color: cyan
+    file: code/Dockerfile
+    output_file: outputs/docker_size.txt
+    run: "docker build -t retailpulse/churn-api:1.0 . && docker run -d -p 8000:8000 retailpulse/churn-api:1.0"
+    steps:
+      - {lines: "1-3", say: "Docker packages the app with everything it needs. We start from a slim Python image, and install only four libraries. No PyTorch, and no TensorFlow."}
+      - {lines: "4-6", say: "We copy in the API code and the single ONNX file, and open port eight thousand."}
+      - {lines: "7-8", say: "A health check calls our health endpoint, and the last line starts the web server."}
+      - {output: true, say: "The whole image is four hundred and twenty five megabytes, and it runs the same on a laptop, a server, or the cloud."}
+
+  - type: code
+    kicker: "Step 8 · Call it"
+    title: "Score brand-new customers over HTTP"
+    chapter: "Docker"
+    color: green
+    file: code/call_api.py
+    output_file: outputs/call_api.txt
+    run: "python call_api.py"
+    layout: stack
+    steps:
+      - {lines: "5-7", say: "Now we act like another team. We take customers from the newest quarter, data the model has never seen, and turn them into JSON."}
+      - {lines: "9-14", say: "Check health, then post them to the predict endpoint, and time the call."}
+      - {lines: "16-17", say: "And we send one bad record on purpose, a return rate of seven hundred and fifty percent."}
+      - {output: true, say: "The container answers in a fraction of a second. Churn risk thirty one, forty three and forty six percent, all below the offer line, so no action yet. And the bad record is rejected with a four twenty two error, instead of producing a silent, wrong prediction."}
+
+  - type: code_compare
+    kicker: "Framework-native serving"
+    title: "TorchServe and TensorFlow Serving"
+    chapter: "TorchServe & TF Serving"
+    color: violet
+    left: {file: code/torchserve_handler.py, label: "TorchServe handler", color: torch}
+    right: {file: code/tf_serving_client.py, label: "TF Serving client", color: tf}
+    say: "Each framework also has its own model server. Let's run both."
+    steps:
+      - {side: left, lines: "8-14", say: "On the left, TorchServe, PyTorch's model server. Our handler rebuilds the episode seven network and loads the champion's weights."}
+      - {side: left, lines: "17-30", say: "Then one handle function does the work: it turns each batch of HTTP requests into a tensor, and returns churn probabilities. The torch model archiver tool bundles this into a dot mar file."}
+      - {side: right, lines: "1-9", say: "On the right, TensorFlow Serving needs no Python code on the server at all. We mount the SavedModel folder into the official Docker image, check the model status, and post a list of instances to its REST API."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "Same customers, every serving path"
+    chapter: "TorchServe & TF Serving"
+    color: yellow
+    say: "All of these ran for real, in Docker, on the same three test customers."
+    items:
+      - {value: "0.316", label: "MLflow registry", sub: "Customer 1 · PyTorch @champion, in Python", icon: inventory_2, color: violet, say: "The registry, in Python, gives our first customer a churn probability of zero point three one six."}
+      - {value: "0.316", label: "TorchServe", sub: "Customer 1 · same weights, behind HTTP", icon: dns, color: orange, say: "TorchServe returns exactly the same number, and the same for the other two customers, so nothing was lost on the way to production."}
+      - {value: "0.328", label: "TensorFlow Serving", sub: "Customer 1 · Keras @champion, no Python", icon: cloud, color: yellow, say: "TensorFlow Serving gives the Keras champion's view, zero point three two eight. Close, but not identical, because it is a different model."}
+      - {value: "< 1e-6", label: "Max ONNX difference", sub: "PyTorch vs ONNX, 53,610 rows", icon: verified, color: green, say: "And the ONNX file behind our FastAPI service differs from PyTorch by less than one in a million."}
+
+  - type: section
+    number: "05"
+    title: "Automate with CI/CD"
+    sub: "A quality gate before every release"
+    color: green
+    chapter: "CI/CD quality gate"
+    say: "Step four: no more manual releases. A pipeline tests every change, and only good models ship."
+
+  - type: code
+    kicker: "Step 9 · Tests as a gate"
+    title: "pytest: a model that fails never ships"
+    chapter: "CI/CD quality gate"
+    color: green
+    file: code/test_model_gate.py
+    output_file: outputs/test_model_gate.txt
+    run: "pytest -q test_model_gate.py"
+    steps:
+      - {lines: "1-9", say: "A quality gate is just a set of automated tests. pytest is Python's standard test runner. We load the test split and the exported ONNX model."}
+      - {lines: "12-14", say: "Test one: the model must reach an AUC of at least zero point six five on held out customers, or the release is blocked."}
+      - {lines: "17-19", say: "Test two: every output must be a valid probability, between zero and one, with no missing values."}
+      - {lines: "22-29", say: "And test three checks the API contract: a valid customer gets a prediction, and an invalid one gets a four twenty two."}
+      - {output: true, say: "Three tests, three passes, in under ten seconds."}
+
+  - type: code
+    kicker: "Step 10 · CI/CD pipeline"
+    title: "GitHub Actions: test, then build and ship"
+    chapter: "CI/CD quality gate"
+    color: cyan
+    file: code/.github/workflows/churn-mlops.yml
+    lang: yaml
+    steps:
+      - {lines: "1-5", say: "CI/CD means continuous integration and continuous delivery. This GitHub Actions workflow runs on every pull request, and again on every merge to main."}
+      - {lines: "6-15", say: "The test job installs the requirements, pulls the champion from the registry, exports it, and runs our quality gate."}
+      - {lines: "16-23", say: "Only if the tests pass, and only on main, the ship job builds the Docker image, tagged with the exact commit id, and pushes it. Every running container can be traced back to one commit and one model version."}
+
+  - type: section
+    number: "06"
+    title: "Monitor Drift, Retrain"
+    sub: "Keep the model honest in production"
+    color: red
+    chapter: "Drift monitoring"
+    say: "Step five. The model is live. Now the real work starts: watching it."
+
+  - type: cards
+    kicker: "Key idea"
+    title: "Why models decay in production"
+    chapter: "Drift monitoring"
+    color: red
+    say: "A model learns the world as it was in its training data. When the world changes, its predictions quietly get worse. That's called drift."
+    items:
+      - {title: "Data drift", text: "The inputs change: customers visit less, spend less", icon: trending_down, color: red, say: "Data drift means the inputs change. Customers visit less often, or spend less."}
+      - {title: "Concept drift", text: "The link between inputs and churn changes", icon: swap_horiz, color: orange, say: "Concept drift means the relationship itself changes. The same behaviour now means something different."}
+      - {title: "Our scenario", text: "A rival launched same-day delivery; half our customers now shop less often", icon: local_shipping, color: yellow, say: "In our scenario, a rival launches same day delivery, and about half of RetailPulse customers start shopping less often. Will our monitor notice?"}
+
+  - type: code
+    kicker: "Step 11 · Drift monitor"
+    title: "PSI and KS tests on every feature"
+    chapter: "Drift monitoring"
+    color: red
+    file: code/drift_monitor.py
+    output_file: outputs/drift_monitor.txt
+    layout: stack
+    steps:
+      - {lines: "9-15", say: "The population stability index, or PSI, compares two distributions. We cut the reference data into ten buckets, and measure how much the new data moved between them. Zero means identical, and above zero point two means a significant shift."}
+      - {lines: "18-28", say: "We compare the data the champion was validated on with this quarter's data, feature by feature, and also run a Kolmogorov Smirnov test."}
+      - {lines: "30-35", say: "Then we check the business metric too: the champion's AUC on this quarter's labelled customers. Everything goes into a drift report."}
+      - {output: true, say: "Recency has drifted, with a PSI of zero point two seven. Frequency and spend are on watch, and the four stable features are hidden to keep it short. The KS test flags even tenure, which barely moved, because with fifty thousand rows even tiny changes look significant. That is why teams alert on PSI, an effect size. And the champion's AUC slipped from zero point six eight six to zero point six seven."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Reference vs this quarter"
+    chapter: "Drift monitoring"
+    color: red
+    image: charts/drift.png
+    say: "Here is what the monitor saw. The new quarter's customers bought longer ago, less often, and spent less."
+    notes:
+      - {text: "recency_days PSI 0.27: above the 0.2 alert line", color: red, say: "Recency crossed the alert line."}
+      - {text: "The monitor caught it before the business did", color: green, say: "And the monitor caught it before anyone in the business noticed."}
+
+  - type: code
+    kicker: "Step 12 · Retraining trigger"
+    title: "Retrain automatically, promote only if better"
+    chapter: "Retraining trigger"
+    color: green
+    file: code/retrain_trigger.py
+    output_file: outputs/retrain_trigger.txt
+    layout: stack
+    steps:
+      - {lines: "8-13", say: "The retraining trigger reads the drift report, and checks two rules: any feature with a PSI above zero point two, or an AUC drop of more than three points. If neither fires, the champion simply keeps working."}
+      - {lines: "15-21", say: "If a rule fires, we take the newest labelled quarter, and split it: seventy percent to train a challenger, thirty percent to judge it."}
+      - {lines: "23-26", say: "The challenger is trained and logged to MLflow like any other run, tagged with trigger drift, so we can always see why it exists."}
+      - {lines: "27-31", say: "Then champion and challenger are scored on the same held out customers."}
+      - {lines: "33-41", say: "And the promotion gate. The challenger must beat the champion by more than half a point. Only then does it become the champion, and the old version is kept as previous, for a one step rollback."}
+      - {output: true, say: "Here is what really happened. The PSI rule fired. The challenger scored zero point six seven four eight, the champion zero point six seven two two. That is better, but only by a quarter of a point, which is within noise, so the gate keeps the champion. And that's the point of a gate: retraining is automatic, but promotion must be earned. Here the real signal is for the business: half our customers are shopping elsewhere."}
+
+  - type: diagram
+    kicker: "Where we are"
+    title: "The loop, now running"
+    chapter: "Recap"
+    color: violet
+    say: "Let's put the whole loop together, exactly as we built it today."
+    nodes:
+      - {label: "Gold data", sub: "Episode 5 contract", icon: workspace_premium, color: gold}
+      - {label: "MLflow runs", sub: "5 runs, 2 frameworks", icon: science, color: cyan}
+      - {label: "Registry", sub: "Versions + @champion", icon: inventory_2, color: violet}
+      - {label: "ONNX + Docker", sub: "Tested by CI", icon: inventory, color: orange}
+      - {label: "Churn API", sub: "FastAPI, TorchServe, TF Serving", icon: rocket_launch, color: pink}
+      - {label: "Drift monitor", sub: "PSI triggers retraining", icon: monitor_heart, color: green}
+    caption: "Every arrow is automated, logged and reversible"
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "MLflow tracked 5 runs across PyTorch and Keras", say: "MLflow tracked five runs across PyTorch and Keras, with parameters, metrics and models."}
+      - {text: "The registry holds versioned models with a @champion alias", say: "The registry versioned the best models, and the champion alias tells every app which one to use."}
+      - {text: "ONNX + FastAPI + Docker: one portable churn API", say: "ONNX, FastAPI and Docker turned the champion into one portable churn API."}
+      - {text: "TorchServe and TF Serving gave the same answers in production", say: "TorchServe and TensorFlow Serving served both frameworks, with the same answers we saw in Python."}
+      - {text: "CI gates every release; drift triggers retraining", say: "A CI pipeline gates every release, and a drift monitor triggers retraining when the world changes."}
+    handoff: "A deployed churn API with a @champion model, monitoring and automatic retraining"
+    handoff_say: "We now have a deployed churn API, backed by a champion model that is monitored and retrained automatically. In episode nineteen, we build the RetailPulse prediction app on top of it, and use it to predict on a brand new batch of customers, reviews and images."
+
+thumbnail:
+  lines: ["SHIP YOUR *MODEL*", "TO *PRODUCTION*"]
+  chips: [["EP 18 · MLOPS", [52, 211, 153]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Your model works in a notebook. Now what?"
+    - "In episode eighteen, we track every experiment with MLflow, and register a champion model."
+    - "We serve it with ONNX, FastAPI and Docker, plus TorchServe and TensorFlow Serving."
+    - "Then a drift monitor spots changing customers, and retrains the model automatically."
+    - "Episode eighteen is live. Subscribe for the full series!"
+  points:
+    - "Track every run with MLflow"
+    - "Register a @champion model"
+    - "Serve with ONNX, FastAPI and Docker"
+    - "Detect drift, retrain automatically"
+
+youtube:
+  title: "MLOps From Scratch: MLflow, ONNX, FastAPI, Docker, TorchServe & Drift Monitoring | PyTorch & TensorFlow Ep 18"
+  hook: "Take a churn model from a notebook to a monitored production API. In episode 18 we track PyTorch and TensorFlow runs with MLflow, register a champion model, export to ONNX, serve it with FastAPI in Docker, TorchServe and TensorFlow Serving, gate releases with CI/CD, and retrain automatically when data drift is detected."
+  tags: ["mlops tutorial", "mlflow tutorial", "model registry", "onnx pytorch", "fastapi machine learning", "docker machine learning", "torchserve", "tensorflow serving", "data drift", "model monitoring", "ci cd for machine learning", "pytorch tutorial", "tensorflow tutorial"]
+  hashtags: ["#MLOps", "#MachineLearning", "#PyTorch", "#TensorFlow", "#MLflow", "#Python"]
+  pinned_comment: "Episode 18 of 20: MLOps! Which part do you want a deeper dive on: MLflow, serving, or drift monitoring? Tell me below. Code is linked in the description."

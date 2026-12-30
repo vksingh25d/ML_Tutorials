@@ -1,0 +1,1047 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:11,343
+This is episode four: the Silver Layer, data cleansing and data quality at scale.
+
+4
+00:00:13,166 --> 00:00:16,900
+Here is the overview of this episode. In episode three,
+
+5
+00:00:16,900 --> 00:00:22,331
+we landed RetailPulse data in Bronze, exactly as it arrived. Today, we clean it.
+
+6
+00:00:22,781 --> 00:00:25,856
+First, we profile the Bronze tables with PySpark,
+
+7
+00:00:25,856 --> 00:00:29,057
+and measure every problem before we touch anything.
+
+8
+00:00:29,507 --> 00:00:32,150
+Second, we remove duplicates, fix data types,
+
+9
+00:00:32,150 --> 00:00:36,144
+and handle missing values and negative quantities, without guessing.
+
+10
+00:00:36,594 --> 00:00:41,826
+Third, we convert every price to US dollars and every timestamp to UTC,
+
+11
+00:00:41,826 --> 00:00:46,174
+flag outliers with IQR and z-score, and mask personal data.
+
+12
+00:00:46,624 --> 00:00:50,325
+And finally, we build a data quality gate with a quarantine,
+
+13
+00:00:50,325 --> 00:00:55,261
+publish the Silver tables, and prove why PyTorch and TensorFlow need clean data.
+
+14
+00:00:56,766 --> 00:01:01,575
+And here is the purpose. Why spend a whole episode on cleaning, before any model?
+
+15
+00:01:02,025 --> 00:01:04,163
+Because of garbage in, garbage out.
+
+16
+00:01:04,163 --> 00:01:09,233
+You will see one missing price turn a whole PyTorch and TensorFlow batch into not a
+
+17
+00:01:09,233 --> 00:01:09,661
+number.
+
+18
+00:01:10,111 --> 00:01:14,608
+Because every later episode, the features, the models and the prediction app,
+
+19
+00:01:14,608 --> 00:01:17,178
+all read the Silver tables we publish today.
+
+20
+00:01:17,628 --> 00:01:22,634
+And because, in real projects, preparing data is most of the work. Doing it well,
+
+21
+00:01:22,634 --> 00:01:25,477
+at scale, is a skill every employer looks for.
+
+22
+00:01:27,000 --> 00:01:28,724
+Let's start with where we are in the journey.
+
+23
+00:01:30,233 --> 00:01:35,478
+Remember our pipeline. Raw data lands in Bronze. Today, we turn Bronze into Silver.
+
+24
+00:01:35,928 --> 00:01:38,329
+Raw files and events arrive from every source.
+
+25
+00:01:38,779 --> 00:01:43,218
+In episode three, we ingested them into Bronze, exactly as they arrived,
+
+26
+00:01:43,218 --> 00:01:44,081
+mess included.
+
+27
+00:01:44,531 --> 00:01:48,862
+Today, the Silver layer: clean, correctly typed, de-duplicated, and checked.
+
+28
+00:01:49,312 --> 00:01:52,451
+In episode five, we turn Silver into Gold features.
+
+29
+00:01:52,901 --> 00:01:55,106
+Then models, in PyTorch and TensorFlow,
+
+30
+00:01:55,556 --> 00:01:57,071
+and finally, the prediction app.
+
+31
+00:01:57,521 --> 00:02:00,302
+Everything today is PySpark and Delta Lake.
+
+32
+00:02:00,302 --> 00:02:03,277
+On a laptop we use the two million row sample,
+
+33
+00:02:03,277 --> 00:02:08,193
+and on the real two petabyte estate you run the very same code on a cluster.
+
+34
+00:02:09,700 --> 00:02:14,608
+Here is our contract for today. Every problem we found in Bronze gets a clear,
+
+35
+00:02:14,608 --> 00:02:15,552
+repeatable fix.
+
+36
+00:02:16,002 --> 00:02:19,076
+Duplicate customers are reduced to one row per customer.
+
+37
+00:02:19,526 --> 00:02:22,902
+Columns with the wrong type, like a store id stored as text,
+
+38
+00:02:22,902 --> 00:02:24,421
+are cast to the right type.
+
+39
+00:02:24,871 --> 00:02:29,480
+Missing prices and negative quantities are flagged, fixed or quarantined.
+
+40
+00:02:29,480 --> 00:02:30,931
+Never silently guessed.
+
+41
+00:02:31,381 --> 00:02:36,776
+Prices in four currencies become US dollars, and local store times become UTC.
+
+42
+00:02:37,226 --> 00:02:40,249
+Unusual values are flagged with IQR and z-score.
+
+43
+00:02:40,699 --> 00:02:44,993
+Personal data, like emails, phone numbers and card numbers, is masked.
+
+44
+00:02:45,443 --> 00:02:49,071
+And every row must pass a quality gate, or it goes to quarantine.
+
+45
+00:02:50,600 --> 00:02:51,984
+Why does the business care?
+
+46
+00:02:51,984 --> 00:02:55,264
+Because each problem breaks one of our eight business questions.
+
+47
+00:02:55,714 --> 00:03:00,256
+Duplicate customers make churn features wrong, because one person looks like two.
+
+48
+00:03:00,706 --> 00:03:04,424
+Mixed currencies and time zones break demand forecasting.
+
+49
+00:03:04,424 --> 00:03:06,511
+You can't add rupees to dollars.
+
+50
+00:03:06,961 --> 00:03:12,198
+Personal data inside chats is a privacy risk for our language models and our AI
+
+51
+00:03:12,198 --> 00:03:12,860
+assistant.
+
+52
+00:03:13,310 --> 00:03:16,913
+And outliers matter for anomaly detection, so we flag them,
+
+53
+00:03:16,913 --> 00:03:18,501
+we never just delete them.
+
+54
+00:03:20,033 --> 00:03:23,383
+Rule number one of data cleaning: measure before you fix.
+
+55
+00:03:24,900 --> 00:03:29,053
+First, a small shared module. We import PySpark and Delta Lake,
+
+56
+00:03:29,053 --> 00:03:34,459
+and the RetailPulse data generator, with the same seed forty two as every episode.
+
+57
+00:03:34,909 --> 00:03:39,116
+These are our folders: Bronze in, a staging area, the Silver tables,
+
+58
+00:03:39,116 --> 00:03:40,972
+and a quarantine for bad rows.
+
+59
+00:03:41,422 --> 00:03:46,937
+get spark builds a Spark session. Local star uses every CPU core of your laptop;
+
+60
+00:03:46,937 --> 00:03:49,970
+at petabyte scale this is a cluster address.
+
+61
+00:03:49,970 --> 00:03:55,140
+Notice the session time zone is set to UTC, adaptive query execution is on,
+
+62
+00:03:55,140 --> 00:03:57,897
+and the Delta Lake extension is enabled.
+
+63
+00:03:58,347 --> 00:04:03,122
+Two tiny helpers read and write Delta tables. Delta adds transactions,
+
+64
+00:04:03,122 --> 00:04:06,601
+versioning and time travel on top of Parquet files.
+
+65
+00:04:07,051 --> 00:04:12,292
+And load bronze returns the six Bronze tables, exactly as episode three left them.
+
+66
+00:04:12,292 --> 00:04:15,488
+If they are missing, the generator recreates them.
+
+67
+00:04:17,000 --> 00:04:20,556
+We start Spark, load Bronze, and count the rows in every table.
+
+68
+00:04:21,006 --> 00:04:22,995
+This is a key big data trick.
+
+69
+00:04:22,995 --> 00:04:27,658
+We count the nulls in every column in one single pass over the data.
+
+70
+00:04:27,658 --> 00:04:31,292
+At petabyte scale, every extra pass costs real money.
+
+71
+00:04:31,742 --> 00:04:34,712
+Then we count negative quantities, list the currencies,
+
+72
+00:04:34,712 --> 00:04:36,980
+and check the type of the event timestamp.
+
+73
+00:04:37,430 --> 00:04:40,642
+For customers we count duplicate rows and missing ages,
+
+74
+00:04:40,642 --> 00:04:42,861
+and we check the type of the store id.
+
+75
+00:04:43,311 --> 00:04:47,987
+Here is the real output. Two million order lines. Five thousand missing prices,
+
+76
+00:04:47,987 --> 00:04:51,597
+five thousand negative quantities, four different currencies,
+
+77
+00:04:51,597 --> 00:04:55,918
+and a timestamp with no time zone at all. A thousand duplicate customers,
+
+78
+00:04:55,918 --> 00:04:59,647
+about two thousand missing ages, and a store id stored as text.
+
+79
+00:05:01,166 --> 00:05:03,330
+So this is the dirt report we must fix.
+
+80
+00:05:03,780 --> 00:05:05,489
+A thousand duplicate customers.
+
+81
+00:05:05,939 --> 00:05:07,534
+Five thousand missing prices.
+
+82
+00:05:07,984 --> 00:05:09,838
+Five thousand negative quantities.
+
+83
+00:05:10,288 --> 00:05:13,340
+And four currencies, with timestamps in local store time.
+
+84
+00:05:14,866 --> 00:05:15,839
+Now, let's clean.
+
+85
+00:05:17,366 --> 00:05:20,909
+Before code, the strategy. Cleaning is a set of decisions,
+
+86
+00:05:20,909 --> 00:05:23,108
+and every decision must be explicit.
+
+87
+00:05:23,558 --> 00:05:28,792
+For duplicates, we keep exactly one row per business key, using a window function,
+
+88
+00:05:28,792 --> 00:05:30,451
+so the latest record wins.
+
+89
+00:05:30,901 --> 00:05:34,075
+For types, we cast each column once, here in Silver,
+
+90
+00:05:34,075 --> 00:05:36,149
+so nobody downstream has to guess.
+
+91
+00:05:36,599 --> 00:05:40,312
+For missing ages, we add a flag, and leave the value empty.
+
+92
+00:05:40,312 --> 00:05:44,969
+We fill it later in Gold, using only training data, to avoid data leakage.
+
+93
+00:05:45,419 --> 00:05:50,278
+And a negative quantity is really a product return. So we mark it as a return,
+
+94
+00:05:50,278 --> 00:05:52,209
+and keep the quantity positive.
+
+95
+00:05:53,733 --> 00:05:58,973
+To de-duplicate customers, we number the rows inside each customer id, newest first,
+
+96
+00:05:58,973 --> 00:06:04,213
+and keep row number one. This works the same on a hundred rows or a hundred billion.
+
+97
+00:06:04,663 --> 00:06:09,087
+For order lines, drop duplicates removes rows that are exact copies,
+
+98
+00:06:09,087 --> 00:06:11,820
+for example when a file is ingested twice.
+
+99
+00:06:12,270 --> 00:06:16,419
+Then the types. Age becomes an integer, store id becomes an integer,
+
+100
+00:06:16,419 --> 00:06:20,202
+the click timestamp in epoch seconds becomes a real timestamp,
+
+101
+00:06:20,202 --> 00:06:22,581
+and the rating becomes a small integer.
+
+102
+00:06:23,031 --> 00:06:27,918
+Missing ages get an explicit flag column, and negative quantities become returns,
+
+103
+00:06:27,918 --> 00:06:29,426
+with a positive quantity.
+
+104
+00:06:29,876 --> 00:06:33,744
+Finally we write each table to our staging area, in Delta format,
+
+105
+00:06:33,744 --> 00:06:36,243
+and print the row counts before and after.
+
+106
+00:06:36,693 --> 00:06:37,622
+And the result.
+
+107
+00:06:37,622 --> 00:06:42,697
+Customers go from a hundred and one thousand rows to exactly one hundred thousand.
+
+108
+00:06:42,697 --> 00:06:46,164
+No duplicate order lines, five thousand returns flagged,
+
+109
+00:06:46,164 --> 00:06:49,816
+two thousand missing ages flagged, and the types are fixed.
+
+110
+00:06:51,333 --> 00:06:52,530
+Next: money and time.
+
+111
+00:06:54,033 --> 00:06:57,992
+We need two small lookup tables. Exchange rates to US dollars,
+
+112
+00:06:57,992 --> 00:07:01,632
+and the time zone of each store's country. In production,
+
+113
+00:07:01,632 --> 00:07:05,846
+the rates come from a daily rates table, joined on the order date.
+
+114
+00:07:06,296 --> 00:07:10,275
+We turn them into Spark data frames, and attach each store's time zone.
+
+115
+00:07:10,725 --> 00:07:13,891
+Then we join them onto the two million order lines.
+
+116
+00:07:13,891 --> 00:07:18,859
+Broadcast tells Spark the lookup table is tiny, so it copies it to every worker,
+
+117
+00:07:18,859 --> 00:07:21,964
+instead of shuffling petabytes across the network.
+
+118
+00:07:22,414 --> 00:07:25,541
+We keep the original price and currency for auditing,
+
+119
+00:07:25,541 --> 00:07:27,665
+and compute the price in US dollars.
+
+120
+00:07:28,115 --> 00:07:32,653
+And to UTC timestamp converts each local store time into UTC,
+
+121
+00:07:32,653 --> 00:07:37,116
+using that store's own time zone, including daylight saving.
+
+122
+00:07:37,566 --> 00:07:39,839
+The output. One currency left, US dollars,
+
+123
+00:07:39,839 --> 00:07:43,681
+and no line without a rate or a time zone. Look at this one order line:
+
+124
+00:07:43,681 --> 00:07:47,523
+fifty four pounds becomes sixty eight dollars sixty four. And the time:
+
+125
+00:07:47,523 --> 00:07:51,798
+two fifty five in the morning, on January the first twenty twenty one in Tokyo,
+
+126
+00:07:51,798 --> 00:07:54,882
+is still December the thirty first, twenty twenty in UTC.
+
+127
+00:07:54,882 --> 00:07:56,722
+It even moves to a different year!
+
+128
+00:07:58,233 --> 00:07:59,683
+Why does this matter so much?
+
+129
+00:08:00,133 --> 00:08:03,115
+Because forecasting groups sales by day and week.
+
+130
+00:08:03,115 --> 00:08:07,375
+A wrong time zone puts sales in the wrong day, or even the wrong year.
+
+131
+00:08:07,825 --> 00:08:11,055
+Because churn features, like days since the last order,
+
+132
+00:08:11,055 --> 00:08:13,052
+need one clock for every customer.
+
+133
+00:08:13,502 --> 00:08:17,570
+And because spend features only make sense when every amount is in the same
+
+134
+00:08:17,570 --> 00:08:18,058
+currency.
+
+135
+00:08:19,566 --> 00:08:20,563
+Now, outliers.
+
+136
+00:08:22,066 --> 00:08:24,960
+There are two classic ways to find unusual values.
+
+137
+00:08:25,410 --> 00:08:29,511
+The IQR method sorts the values and takes the middle fifty percent,
+
+138
+00:08:29,511 --> 00:08:31,775
+between the first and third quartile.
+
+139
+00:08:31,775 --> 00:08:36,426
+Anything more than one and a half times that range outside it is an outlier.
+
+140
+00:08:36,426 --> 00:08:39,915
+Extreme values don't move the quartiles, so it is robust.
+
+141
+00:08:40,365 --> 00:08:45,171
+The z-score measures how many standard deviations a value is from the mean.
+
+142
+00:08:45,171 --> 00:08:47,798
+More than three is unusual. It is simple,
+
+143
+00:08:47,798 --> 00:08:51,642
+but extreme values pull the mean and the standard deviation.
+
+144
+00:08:52,092 --> 00:08:56,048
+Money is very skewed. Most orders are small and a few are huge,
+
+145
+00:08:56,048 --> 00:08:58,308
+so we work on the log of the amount.
+
+146
+00:08:58,758 --> 00:09:02,435
+And we compute fences per market, then we only add a flag.
+
+147
+00:09:02,435 --> 00:09:05,732
+A huge order might be a fraud, or our best customer.
+
+148
+00:09:07,233 --> 00:09:10,314
+We compute each line's amount, and take the log base ten.
+
+149
+00:09:10,764 --> 00:09:15,394
+For each market, percentile approx finds the quartiles. It's approximate,
+
+150
+00:09:15,394 --> 00:09:18,248
+so it scales to billions of rows in one pass.
+
+151
+00:09:18,248 --> 00:09:21,038
+From them we get the IQR and the two fences.
+
+152
+00:09:21,038 --> 00:09:25,097
+We also compute the mean and standard deviation for the z-score.
+
+153
+00:09:25,547 --> 00:09:30,706
+We broadcast these few numbers back onto every order line, and set two flags:
+
+154
+00:09:30,706 --> 00:09:34,057
+outside the IQR fences, and a z-score above three.
+
+155
+00:09:34,507 --> 00:09:36,277
+Then we count both flags per market.
+
+156
+00:09:36,727 --> 00:09:41,340
+We keep only the IQR flag, called is outlier, and save a sample for a chart.
+
+157
+00:09:41,790 --> 00:09:46,810
+The result. The IQR method flags about twelve thousand seven hundred lines,
+
+158
+00:09:46,810 --> 00:09:50,359
+zero point six four percent. The z-score flags fewer,
+
+159
+00:09:50,359 --> 00:09:55,179
+because the extremes inflate its standard deviation. Nothing is deleted.
+
+160
+00:09:56,700 --> 00:10:00,878
+Here is the real distribution for US dollar orders, on a log scale.
+
+161
+00:10:01,328 --> 00:10:06,176
+The fences sit at four dollars nineteen and seven hundred and seventy five dollars.
+
+162
+00:10:06,626 --> 00:10:08,645
+The red bars, at both ends, are flagged.
+
+163
+00:10:09,095 --> 00:10:13,290
+They stay in Silver. Gold features and models decide what to do with them.
+
+164
+00:10:14,800 --> 00:10:15,906
+Next, privacy.
+
+165
+00:10:17,433 --> 00:10:21,302
+Customers write personal data into support chats and reviews.
+
+166
+00:10:21,302 --> 00:10:24,980
+We describe each kind with a regular expression: an email,
+
+167
+00:10:24,980 --> 00:10:29,039
+a card number of thirteen to sixteen digits, and a phone number.
+
+168
+00:10:29,489 --> 00:10:34,173
+mask p i i replaces each match with a tag. Cards go before phones,
+
+169
+00:10:34,173 --> 00:10:38,290
+because a card number also looks like a long phone number.
+
+170
+00:10:38,740 --> 00:10:41,297
+Our Bronze sample has no chat table yet,
+
+171
+00:10:41,297 --> 00:10:45,324
+so we create fifty thousand support chats from a few templates,
+
+172
+00:10:45,324 --> 00:10:46,986
+again with seed forty two.
+
+173
+00:10:47,436 --> 00:10:51,495
+We mask them, count how many changed, and print one example for each tag.
+
+174
+00:10:51,945 --> 00:10:56,018
+Then we mask the review text, and the chats, before they are written.
+
+175
+00:10:56,018 --> 00:10:58,321
+Raw personal data never reaches Silver.
+
+176
+00:10:58,771 --> 00:11:03,339
+Over thirty seven thousand chats contained personal data, and every email,
+
+177
+00:11:03,339 --> 00:11:07,722
+phone and card is now a tag. Notice the order numbers were not touched.
+
+178
+00:11:07,722 --> 00:11:12,167
+Regular expressions are a fast first line of defence. In episode twelve,
+
+179
+00:11:12,167 --> 00:11:15,563
+we will add named entity recognition with transformers,
+
+180
+00:11:15,563 --> 00:11:17,600
+to catch names and addresses too.
+
+181
+00:11:19,133 --> 00:11:22,210
+Now the most important idea of today: the quality gate.
+
+182
+00:11:23,733 --> 00:11:24,830
+Here is how it works.
+
+183
+00:11:25,280 --> 00:11:26,658
+Every cleaned row is checked,
+
+184
+00:11:27,108 --> 00:11:30,574
+against a list of rules, written as simple SQL conditions.
+
+185
+00:11:31,024 --> 00:11:33,500
+Rows that pass are published to the Silver tables.
+
+186
+00:11:33,950 --> 00:11:37,573
+Rows that fail go to a quarantine table, with the reason,
+
+187
+00:11:37,573 --> 00:11:39,671
+so nothing is ever silently lost.
+
+188
+00:11:40,121 --> 00:11:42,717
+The data owner fixes them, and they are replayed.
+
+189
+00:11:43,167 --> 00:11:46,245
+And if too many rows fail, the whole pipeline stops,
+
+190
+00:11:46,245 --> 00:11:48,968
+instead of publishing bad data to every model.
+
+191
+00:11:50,500 --> 00:11:54,055
+We load the cleaned order lines, and join the product catalogue,
+
+192
+00:11:54,055 --> 00:11:55,666
+to know which products exist.
+
+193
+00:11:56,116 --> 00:12:01,225
+Here are the rules. Each one is a name, and a SQL condition that marks a bad row:
+
+194
+00:12:01,225 --> 00:12:06,145
+missing price, unknown currency, unknown store, unknown product, bad quantity,
+
+195
+00:12:06,145 --> 00:12:07,784
+or an event in the future.
+
+196
+00:12:08,234 --> 00:12:11,921
+For every row, we collect the names of the rules it breaks,
+
+197
+00:12:11,921 --> 00:12:13,920
+into an array called d q errors.
+
+198
+00:12:14,370 --> 00:12:18,234
+Rows with no errors are good. Rows with errors get a timestamp,
+
+199
+00:12:18,234 --> 00:12:21,913
+and are written to quarantine first, so they are never lost.
+
+200
+00:12:22,363 --> 00:12:23,816
+Then we print the report,
+
+201
+00:12:23,816 --> 00:12:27,708
+and assert that the pass rate is above ninety nine percent. If not,
+
+202
+00:12:27,708 --> 00:12:29,335
+the script stops right here.
+
+203
+00:12:29,785 --> 00:12:32,358
+Only then do we publish all six Silver tables.
+
+204
+00:12:32,808 --> 00:12:36,805
+The real report. Five thousand rows failed the missing price rule,
+
+205
+00:12:36,805 --> 00:12:38,501
+and every other rule passed.
+
+206
+00:12:38,501 --> 00:12:42,377
+One million nine hundred ninety five thousand rows reach Silver,
+
+207
+00:12:42,377 --> 00:12:47,404
+five thousand wait in quarantine, a ninety nine point seven five percent pass rate.
+
+208
+00:12:47,404 --> 00:12:49,887
+The gate passed, and Silver is published.
+
+209
+00:12:51,400 --> 00:12:52,221
+In numbers.
+
+210
+00:12:52,671 --> 00:12:56,705
+One million nine hundred ninety five thousand trusted order lines,
+
+211
+00:12:57,155 --> 00:12:59,692
+five thousand in quarantine, each with its reason,
+
+212
+00:13:00,142 --> 00:13:03,006
+a pass rate of ninety nine point seven five percent,
+
+213
+00:13:03,456 --> 00:13:05,087
+and zero rows silently lost.
+
+214
+00:13:06,600 --> 00:13:08,061
+Finally, let's prove it worked.
+
+215
+00:13:09,566 --> 00:13:12,117
+We run the same profile on Bronze and on Silver.
+
+216
+00:13:12,567 --> 00:13:17,555
+Order lines go from two million to one million nine hundred ninety five thousand,
+
+217
+00:13:17,555 --> 00:13:19,218
+the rest are in quarantine.
+
+218
+00:13:19,668 --> 00:13:22,572
+Null prices and negative quantities drop to zero.
+
+219
+00:13:23,022 --> 00:13:25,457
+One currency, and no duplicate customers.
+
+220
+00:13:25,907 --> 00:13:29,925
+And every column now has the right type, with timestamps in UTC.
+
+221
+00:13:31,433 --> 00:13:34,360
+Now the proof that matters for machine learning.
+
+222
+00:13:34,360 --> 00:13:38,812
+We feed a hundred thousand order lines from Bronze, and then from Silver,
+
+223
+00:13:38,812 --> 00:13:42,592
+into the same tiny linear model, in PyTorch and in TensorFlow.
+
+224
+00:13:43,042 --> 00:13:47,729
+Both read Bronze from Parquet, and Silver straight from the Delta table,
+
+225
+00:13:47,729 --> 00:13:51,179
+using the delta lake Python package. No Spark needed.
+
+226
+00:13:51,629 --> 00:13:56,015
+Two weights, the quantity and price as features, and the line amount as the target.
+
+227
+00:13:56,465 --> 00:14:00,341
+In PyTorch, we compute the mean squared error and call backward,
+
+228
+00:14:00,341 --> 00:14:03,369
+to get the gradients, exactly like in episode two.
+
+229
+00:14:03,819 --> 00:14:07,307
+In TensorFlow, gradient tape records the same computation,
+
+230
+00:14:07,307 --> 00:14:09,231
+and gives us the same gradients.
+
+231
+00:14:10,733 --> 00:14:13,006
+And here are the real outputs of both scripts.
+
+232
+00:14:13,456 --> 00:14:16,857
+On Bronze, the loss is not a number, in both frameworks.
+
+233
+00:14:16,857 --> 00:14:20,562
+A few hundred missing prices, out of a hundred thousand rows,
+
+234
+00:14:20,562 --> 00:14:24,752
+are enough to poison every gradient. The model cannot learn anything.
+
+235
+00:14:25,202 --> 00:14:28,554
+On Silver, both frameworks give the same finite loss,
+
+236
+00:14:28,554 --> 00:14:33,487
+seventeen thousand five hundred thirty six point four, and the same gradients.
+
+237
+00:14:33,487 --> 00:14:35,005
+Now the model can learn.
+
+238
+00:14:36,533 --> 00:14:40,982
+What changes when you run this on the full two petabytes? Surprisingly little.
+
+239
+00:14:41,432 --> 00:14:46,477
+You process only new data each day, with Delta merge, instead of rewriting history.
+
+240
+00:14:46,927 --> 00:14:50,220
+The same rules become declarative expectations,
+
+241
+00:14:50,220 --> 00:14:55,895
+in tools like Lakeflow declarative pipelines, Great Expectations, or d b t tests.
+
+242
+00:14:56,345 --> 00:15:01,298
+Data contracts and observability tools alert the owner when a source changes or
+
+243
+00:15:01,298 --> 00:15:02,113
+volumes drop.
+
+244
+00:15:02,563 --> 00:15:06,134
+And governance tools add column masking policies and lineage,
+
+245
+00:15:06,134 --> 00:15:08,534
+so you know where every number came from.
+
+246
+00:15:10,066 --> 00:15:11,678
+Let's recap what we built today.
+
+247
+00:15:12,128 --> 00:15:15,323
+We profiled Bronze in a single pass, and measured the dirt.
+
+248
+00:15:15,773 --> 00:15:20,497
+We removed duplicates, fixed types, and made missing values and returns explicit.
+
+249
+00:15:20,947 --> 00:15:25,179
+We converted every price to dollars, and every timestamp to UTC.
+
+250
+00:15:25,629 --> 00:15:30,128
+We flagged outliers with IQR and z-score, and masked personal data.
+
+251
+00:15:30,578 --> 00:15:34,746
+We built a quality gate with a quarantine, and published the Silver tables.
+
+252
+00:15:35,196 --> 00:15:39,852
+And we proved, in PyTorch and TensorFlow, why models need Silver data.
+
+253
+00:15:40,302 --> 00:15:45,344
+You now have six trusted Silver tables. In episode five, we turn them into Gold:
+
+254
+00:15:45,344 --> 00:15:48,307
+model-ready features for churn and forecasting,
+
+255
+00:15:48,307 --> 00:15:50,828
+with leakage-safe train and test splits.
+
+256
+00:15:52,333 --> 00:15:55,833
+Thanks for watching! If this episode helped you, hit the like button.
+
+257
+00:15:56,283 --> 00:15:58,658
+Subscribe to the channel and tap the bell,
+
+258
+00:15:58,658 --> 00:16:02,164
+so you never miss an episode of Machine Learning From Scratch.
+
+259
+00:16:02,614 --> 00:16:04,973
+Tell me in the comments what you want to build,
+
+260
+00:16:04,973 --> 00:16:08,637
+and share this video with a friend who is starting with machine learning.
+
+261
+00:16:09,087 --> 00:16:12,866
+All the code from today is linked in the description. Keep learning,
+
+262
+00:16:12,866 --> 00:16:14,811
+and I will see you in the next one.

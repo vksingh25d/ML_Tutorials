@@ -1,0 +1,391 @@
+episode: 10
+title: "Tuning, Regularisation & Explainable AI"
+short_title: "Tune It. Explain It. Trust It."
+subtitle: "Fix overfitting, auto-tune, and explain every prediction"
+slug: tuning-regularisation-explainable-ai
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode ten: Tuning, Regularisation, and Explainable A I."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Spot overfitting, and fix it", sub: "Dropout, weight decay, batch norm, LR schedules, early stopping", icon: tune, color: pink, say: "First, you will see a churn model overfit, and fix it with dropout, weight decay, batch norm, learning rate schedules and early stopping."}
+    - {text: "Tune hyperparameters automatically", sub: "Optuna for PyTorch, KerasTuner for Keras", icon: auto_graph, color: violet, say: "Second, we will let Optuna and KerasTuner search for the best settings, instead of guessing."}
+    - {text: "Explain every prediction", sub: "SHAP and Integrated Gradients, in both frameworks", icon: psychology, color: green, say: "Third, we will explain the model's decisions with SHAP and Integrated Gradients."}
+    - {text: "Check that the model is fair", sub: "Audit by age band and loyalty tier", icon: balance, color: orange, say: "And finally, we will check that the model treats customer groups fairly."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why not just ship the churn models from episodes seven and eight?"
+  points:
+    - {text: "A model that memorises fails on new customers", sub: "Validation scores, not training scores, pay the bills", icon: warning, color: pink, say: "Because a model that memorises its training data fails on new customers, and new customers are the only ones that matter."}
+    - {text: "The business must trust why a customer is flagged", sub: "Retention teams act on reasons, not on a number", icon: verified, color: cyan, say: "Because the retention team needs to know why a customer is flagged, before they spend money to keep them."}
+    - {text: "Tuned, explained models feed the rest of the series", sub: "Serving, the Predict app and monitoring build on them", icon: rocket_launch, color: green, say: "And because these tuned, explained models are what we serve and monitor later in the series."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Where We Left Off"
+    sub: "The Gold churn table and our first neural networks"
+    color: cyan
+    chapter: "Where we left off"
+    say: "Let's start where episodes seven and eight finished."
+
+  - type: code
+    kicker: "Step 1 · Load Gold"
+    title: "One loader for every experiment"
+    chapter: "Where we left off"
+    color: cyan
+    file: code/churn_data.py
+    output_file: outputs/churn_data.txt
+    steps:
+      - {lines: "4-8", say: "I rebuilt the Gold table from episode five on this machine, with seed forty two. These are its eight customer features, like recency, ninety day frequency and spend, sessions and review sentiment."}
+      - {lines: "11-13", say: "We read the Gold parquet file, and take the log of the skewed count and money columns, so a few big spenders don't dominate."}
+      - {lines: "14-17", say: "Here is a small option we will use soon: a tiny training slice. And notice that the mean and standard deviation come from the training split only. That keeps validation and test data truly unseen."}
+      - {lines: "19-24", say: "Every split becomes a standardised feature matrix X, and a label vector y: did the customer churn in the next ninety days?"}
+      - {output: true, say: "About forty nine thousand active customers per time-based split, and about forty percent of them churn in the next ninety days."}
+
+  - type: stats
+    kicker: "Starting point"
+    title: "The baseline from episodes 7 and 8"
+    chapter: "Where we left off"
+    color: cyan
+    say: "I re-trained the simple baseline networks from episodes seven and eight on this data. Two hidden layers, Adam, no regularisation."
+    items:
+      - {value: "0.682", label: "PyTorch test AUC", sub: "validation 0.686", icon: local_fire_department, color: torch, say: "The PyTorch model scores an AUC of zero point six eight two on the test set,"}
+      - {value: "0.681", label: "Keras test AUC", sub: "validation 0.684", icon: memory, color: tf, say: "and Keras scores zero point six eight one. Almost identical, as we would hope."}
+      - {value: "49", unit: "K", label: "Training customers", sub: "snapshot 2023-10-01", icon: groups, color: violet, say: "They learned from forty nine thousand customers."}
+      - {value: "40.8", unit: "%", label: "Churn rate", sub: "churned_next_90d = 1", icon: person_off, color: pink, say: "Can tuning do better? And can we explain what they learned? Let's find out."}
+
+  - type: section
+    number: "02"
+    title: "Overfitting & Regularisation"
+    sub: "When a model memorises instead of learning"
+    color: pink
+    chapter: "Overfitting"
+    say: "Part two. Overfitting, and how to stop it."
+
+  - type: cards
+    kicker: "Concept"
+    title: "What is overfitting?"
+    chapter: "Overfitting"
+    color: pink
+    say: "Imagine a student who memorises last year's exam answers. Perfect score on the practice paper, and a fail on the real exam. That is overfitting."
+    items:
+      - {text: "The model memorises the training rows", sub: "Including their noise and accidents", icon: school, color: pink, say: "An overfit model memorises the training rows, including their random noise."}
+      - {text: "Training score keeps rising, validation score falls", sub: "The gap between them is the warning sign", icon: trending_down, color: orange, say: "Its training score keeps going up, while its validation score goes down. That gap is the warning sign."}
+      - {text: "Big models + small data overfit fastest", sub: "Our test: a 3 x 256 network on just 4,000 customers", icon: warning, color: yellow, say: "Big models trained on small data overfit fastest. So let's provoke it: a three layer network, two hundred and fifty six units wide, trained on just four thousand customers."}
+
+  - type: cards
+    kicker: "The toolkit"
+    title: "Five ways to regularise a neural network"
+    chapter: "Regularisation toolkit"
+    color: violet
+    columns: 2
+    say: "And here is the toolkit we will use to fight it."
+    items:
+      - {text: "Dropout", sub: "Randomly switch off neurons while training", icon: grain, color: pink, say: "Dropout randomly switches off some neurons during training, so the network cannot rely on any single one."}
+      - {text: "Weight decay (AdamW)", sub: "Gently shrink every weight towards zero", icon: fitness_center, color: violet, say: "Weight decay gently pulls every weight towards zero, which keeps the model simple. AdamW is the modern way to do it."}
+      - {text: "Batch normalisation", sub: "Re-centre each layer's inputs every batch", icon: equalizer, color: cyan, say: "Batch normalisation re-centres the inputs of each layer, batch by batch, which makes training smoother."}
+      - {text: "Learning-rate schedule", sub: "Cosine decay: big steps first, small steps later", icon: schedule, color: yellow, say: "A learning rate schedule takes big steps early, and smaller steps later. Cosine decay is today's favourite."}
+      - {text: "Early stopping", sub: "Stop when validation stops improving, keep the best", icon: front_hand, color: green, say: "And early stopping watches the validation loss, stops when it stops improving, and keeps the best weights."}
+
+  - type: code
+    kicker: "Step 2 · PyTorch"
+    title: "Provoke overfitting, then fix it"
+    chapter: "Regularisation in PyTorch"
+    color: torch
+    file: code/regularise.py
+    output_file: outputs/regularise.txt
+    steps:
+      - {lines: "1-8", say: "In PyTorch, we load the small four thousand customer training slice, and the full validation set, as tensors."}
+      - {lines: "11-19", say: "make model builds three hidden layers. Each one is a linear layer, optional batch norm, a ReLU, and dropout. With dropout at zero and no batch norm, it is a plain network."}
+      - {lines: "22-31", say: "The train function takes a switch for every regulariser. AdamW applies weight decay. CosineAnnealingLR is the cosine learning rate schedule."}
+      - {lines: "32-40", say: "This is the usual training loop: shuffled mini batches of two hundred and fifty six, forward pass, loss, backward pass, and an optimizer step. Then the scheduler lowers the learning rate."}
+      - {lines: "41-46", say: "After every epoch, we switch to eval mode, which turns dropout off and freezes batch norm, and we record the training and validation loss."}
+      - {lines: "47-54", say: "Early stopping: whenever validation loss improves, we save a copy of the weights. If it doesn't improve for patience epochs, we stop, and restore the best copy."}
+      - {lines: "61-76", say: "Then we run five experiments: no regularisation, each regulariser on its own, and everything together with early stopping."}
+      - {output: true, say: "Look at the real results. With no regularisation, the training AUC hits zero point nine nine, but validation is only zero point six one. A huge gap. Dropout alone halves the gap. Weight decay and batch norm alone barely help here. But all of them together, with early stopping, give a validation AUC of zero point six eight one, with a gap of just zero point zero one, after only twenty five epochs."}
+
+  - type: image
+    kicker: "Actual training curves"
+    title: "Memorising vs learning"
+    chapter: "Regularisation in PyTorch"
+    color: pink
+    image: charts/overfit_curves.png
+    say: "Here is the same story as a picture, from the real training logs."
+    notes:
+      - {text: "No regularisation: validation loss explodes after epoch 4", color: pink, say: "On the left, without regularisation, validation loss is best at epoch four, and then explodes, while training loss keeps falling. The model is memorising."}
+      - {text: "Regularised: train and validation stay together", color: green, say: "On the right, with the full toolkit, both curves stay together."}
+      - {text: "Early stopping kept epoch 5 and stopped at 25", color: yellow, say: "And early stopping kept the best epoch, epoch five, and stopped at twenty five. No wasted compute."}
+
+  - type: code_compare
+    kicker: "Step 3 · Same recipe, both frameworks"
+    title: "Regularisation: PyTorch vs Keras"
+    chapter: "Regularisation in Keras"
+    say: "Now the same recipe in Keras, side by side with PyTorch."
+    left: {file: code/regularise.py, label: "PyTorch"}
+    right: {file: code/regularise_keras.py, label: "TensorFlow / Keras"}
+    steps:
+      - {side: left, lines: "11-19", say: "The PyTorch model stacks Linear, BatchNorm1d, ReLU and Dropout."}
+      - {side: right, lines: "10-19", say: "Keras uses the same blocks: Dense, BatchNormalization, ReLU and Dropout, wired with the functional API."}
+      - {side: left, lines: "26-29", say: "PyTorch uses torch dot optim dot AdamW with weight decay, and a separate cosine scheduler."}
+      - {side: right, lines: "26-33", say: "In Keras, the cosine schedule is passed straight into the AdamW optimizer, as the learning rate."}
+      - {side: left, lines: "47-54", say: "In PyTorch, we wrote early stopping by hand."}
+      - {side: right, lines: "34-39", say: "In Keras, it is one built-in callback, EarlyStopping, with restore best weights set to true."}
+
+  - type: table
+    kicker: "Actual results"
+    title: "Regularisation closes the gap in both frameworks"
+    chapter: "Regularisation in Keras"
+    color: green
+    columns: ["Experiment", "Train AUC", "Validation AUC", "Gap"]
+    column_colors: [muted, cyan, green, pink]
+    say: "And here are both frameworks' real results."
+    rows:
+      - {cells: ["PyTorch: no regularisation", "0.993", "0.610", "0.384"], say: "PyTorch without regularisation: a gap of zero point three eight."}
+      - {cells: ["Keras: no regularisation", "0.950", "0.614", "0.336"], say: "Keras without regularisation: a gap of zero point three four."}
+      - {cells: ["PyTorch: all + early stop", "0.694", "0.681", "0.013"], say: "With the full toolkit, PyTorch's gap drops to zero point zero one,"}
+      - {cells: ["Keras: all + early stop", "0.707", "0.677", "0.030"], say: "and Keras drops to zero point zero three. Lower training scores, but higher validation scores. That is exactly what we want."}
+
+  - type: section
+    number: "03"
+    title: "Hyperparameter Tuning"
+    sub: "Let the computer search for the best settings"
+    color: violet
+    chapter: "Hyperparameter tuning"
+    say: "Part three. Hyperparameter tuning."
+
+  - type: cards
+    kicker: "Concept"
+    title: "Parameters vs hyperparameters"
+    chapter: "Hyperparameter tuning"
+    color: violet
+    say: "First, two words that sound alike."
+    items:
+      - {text: "Parameters are learned by training", sub: "The weights and biases inside the network", icon: memory, color: cyan, say: "Parameters are the weights the network learns by itself, during training."}
+      - {text: "Hyperparameters are chosen by you", sub: "Layers, width, dropout, learning rate, weight decay", icon: tune, color: violet, say: "Hyperparameters are the settings you choose before training: layers, width, dropout, learning rate and weight decay."}
+      - {text: "Smart search beats grid search", sub: "Bayesian (TPE) sampling learns where to look next", icon: manage_search, color: pink, say: "Instead of trying every combination on a grid, modern tuners use Bayesian search. They learn from each trial where to look next."}
+      - {text: "Pruning stops hopeless trials early", sub: "Optuna MedianPruner, KerasTuner Hyperband", icon: content_cut, color: green, say: "And they prune: trials that look hopeless after a few epochs are stopped early, to save compute."}
+
+  - type: code
+    kicker: "Step 4 · Optuna + PyTorch"
+    title: "Search 30 configurations with Optuna"
+    chapter: "Optuna for PyTorch"
+    color: torch
+    file: code/tune_optuna.py
+    output_file: outputs/tune_optuna.txt
+    steps:
+      - {lines: "1-8", say: "Optuna is the most popular tuning library for PyTorch. We now train on the full Gold training split."}
+      - {lines: "11-22", say: "The objective function receives a trial. The trial suggests a value for every hyperparameter: width, depth, dropout, batch norm, and, on a log scale, the learning rate and weight decay. We train with those values, and return the validation AUC."}
+      - {lines: "25-30", say: "We create a study that maximises AUC, with the TPE Bayesian sampler, seeded with forty two, and a median pruner. Then we run thirty trials."}
+      - {lines: "32-37", say: "We print how many trials ran, how many were pruned, and the best settings."}
+      - {lines: "39-42", say: "Finally we retrain with the best settings, and save the model under our shared name, churn underscore mlp underscore torch dot p t."}
+      - {output: true, say: "Thirty trials, and sixteen of them were pruned early, which saved a lot of compute. The winner: two layers of one hundred and twenty eight units, batch norm, dropout of zero point two, and weight decay. Best validation AUC: zero point six eight six. Test AUC: zero point six eight two."}
+
+  - type: image
+    kicker: "Actual search history"
+    title: "How Optuna searched"
+    chapter: "Optuna for PyTorch"
+    color: violet
+    image: charts/optuna_history.png
+    say: "Here is the real search history."
+    notes:
+      - {text: "Each dot is one completed trial", color: cyan, say: "Each blue dot is a trial that finished."}
+      - {text: "Crosses: trials pruned early by the median rule", color: muted, say: "The grey crosses are trials that the pruner stopped early, because they were worse than the median."}
+      - {text: "Yellow: the best score found so far", color: yellow, say: "The yellow line is the best score so far. It climbs quickly, then flattens. That flat line is the data telling us something."}
+
+  - type: code
+    kicker: "Step 5 · KerasTuner + Keras"
+    title: "Hyperband search with KerasTuner"
+    chapter: "KerasTuner for Keras"
+    color: tf
+    file: code/tune_keras.py
+    output_file: outputs/tune_keras.txt
+    steps:
+      - {lines: "9-25", say: "In Keras, we write a build model function that receives h p, a hyperparameter object. h p dot Int, Choice, Boolean and Float define the same search space as before."}
+      - {lines: "28-33", say: "We use the Hyperband tuner. It starts many models for one epoch, keeps the best third, trains them longer, and repeats. Then tuner dot search works just like fit."}
+      - {lines: "35-40", say: "We read the best hyperparameters,"}
+      - {lines: "42-50", say: "rebuild the model, retrain it with early stopping, and save it as churn underscore mlp underscore keras dot keras."}
+      - {output: true, say: "Twenty three trials. KerasTuner picked two layers of sixty four units, a little dropout, and a higher learning rate. Test AUC: zero point six eight two."}
+
+  - type: table
+    kicker: "Actual results"
+    title: "Baseline vs tuned on unseen test customers"
+    chapter: "Tuning results"
+    color: violet
+    columns: ["Model", "Baseline test AUC", "Tuned test AUC", "Best settings found"]
+    column_colors: [muted, cyan, green, violet]
+    say: "So, how much did tuning help? Here is the honest answer."
+    rows:
+      - {cells: ["PyTorch + Optuna", "0.6819", "0.6818", "2 x 128, batch norm, dropout 0.21, wd 0.085"], say: "PyTorch: zero point six eight one nine before, and zero point six eight one eight after. No change."}
+      - {cells: ["Keras + KerasTuner", "0.6808", "0.6821", "2 x 64, dropout 0.14, lr 0.006"], say: "Keras: a tiny gain of about one thousandth. Both tuners agree that around zero point six eight two is the ceiling with these eight features. Lesson: tuning cannot create signal that is not in the data. Better features can. And the tuned models are now regularised and stable, which is what we want in production."}
+
+  - type: section
+    number: "04"
+    title: "Explainable AI"
+    sub: "Why did the model flag this customer?"
+    color: green
+    chapter: "Explainable AI"
+    say: "Part four. Explainable A I."
+
+  - type: cards
+    kicker: "Concept"
+    title: "Two ways to explain a neural network"
+    chapter: "Explainable AI"
+    color: green
+    say: "A churn score on its own is not enough. The retention team asks: why? Two popular methods answer that."
+    items:
+      - {text: "SHAP: a fair share of the credit", sub: "From game theory: each feature's average contribution", icon: pie_chart, color: green, say: "SHAP comes from game theory. It treats features like players in a team, and gives each one its fair share of the prediction."}
+      - {text: "Integrated Gradients: follow the gradient", sub: "From an average customer to this customer", icon: timeline, color: cyan, say: "Integrated Gradients walks in small steps from an average customer to this customer, and adds up the gradients along the way."}
+      - {text: "Global and local answers", sub: "What matters overall, and for one customer", icon: travel_explore, color: violet, say: "Together they answer two questions: what matters overall, and why this one customer was flagged."}
+      - {text: "Both add up exactly to the prediction", sub: "Built-in check: contributions sum to the score", icon: calculate, color: yellow, say: "And both have a built-in check. The contributions add up exactly to the model's score. We will verify that."}
+
+  - type: code
+    kicker: "Step 6 · SHAP"
+    title: "SHAP for both models, with one explainer"
+    chapter: "SHAP"
+    color: green
+    file: code/explain_shap.py
+    output_file: outputs/explain_shap.txt
+    steps:
+      - {lines: "6-13", say: "We load both tuned models, and wrap each one as a plain function that returns churn probabilities. SHAP does not care which framework is inside."}
+      - {lines: "14-15", say: "A background sample of one hundred training customers defines the average customer. We explain three hundred unseen test customers."}
+      - {lines: "17-26", say: "shap dot Explainer picks the right algorithm for us. Then we check additivity: the base value plus all SHAP values must equal the prediction."}
+      - {lines: "28-32", say: "And we rank the features by their mean absolute SHAP value."}
+      - {output: true, say: "With only eight features, SHAP computed exact Shapley values, and the additivity error is tiny, six times ten to the minus eight. Both models agree: recency matters most, by far. Then ninety day frequency, sessions, and review sentiment."}
+
+  - type: image
+    kicker: "Actual SHAP values"
+    title: "What drives churn, customer by customer"
+    chapter: "SHAP"
+    color: green
+    image: charts/shap_beeswarm.png
+    say: "This is a SHAP beeswarm plot. Every dot is one customer."
+    notes:
+      - {text: "Right = pushes the churn risk up", color: pink, say: "Dots on the right push the churn risk up. Dots on the left push it down."}
+      - {text: "Pink = high feature value, blue = low", color: violet, say: "Pink means a high feature value, and blue means low."}
+      - {text: "High recency (long since last order) = high risk", color: green, say: "So for recency: pink dots on the right. The longer since the last order, the higher the risk. Exactly what a retail expert would expect, and that builds trust."}
+
+  - type: code_compare
+    kicker: "Step 7 · Integrated Gradients"
+    title: "Integrated Gradients: PyTorch vs TensorFlow"
+    chapter: "Integrated Gradients"
+    say: "Now Integrated Gradients, written from scratch in both frameworks. It is only a few lines."
+    left: {file: code/ig_torch.py, label: "PyTorch"}
+    right: {file: code/ig_tf.py, label: "TensorFlow"}
+    steps:
+      - {side: left, lines: "10-15", say: "In PyTorch: we build sixty four points on a straight path from the baseline to the customer. autograd dot grad gives the gradient at every point. The average gradient, times the distance travelled, is the attribution."}
+      - {side: right, lines: "10-18", say: "In TensorFlow, the same idea uses a GradientTape, which watches the path and records the gradients."}
+      - {side: left, lines: "18-20", say: "We explain test customer nine eight eight six, a high risk customer who really did churn. The baseline is all zeros, which after scaling means the average customer."}
+      - {side: right, lines: "21-23", say: "TensorFlow explains the same customer, from the same baseline."}
+      - {side: left, lines: "22-28", say: "Both print the churn risk, and the attributions sorted by size,"}
+      - {side: right, lines: "25-31", say: "and finally the completeness check: the attributions must add up to the change in the score."}
+
+  - type: image
+    kicker: "Actual attributions"
+    title: "Why is customer 9886 at risk?"
+    chapter: "Integrated Gradients"
+    color: cyan
+    image: charts/ig_customer.png
+    say: "And here are the real results, from both frameworks."
+    notes:
+      - {text: "Churn risk: 97.4% (PyTorch), 97.2% (TensorFlow)", color: pink, say: "Both models give this customer a churn risk of about ninety seven percent."}
+      - {text: "Recency adds about +0.5: no order for a long time", color: green, say: "The biggest reason: recency adds about zero point five. This customer has not ordered for a long time."}
+      - {text: "Bad reviews add about +0.11", color: violet, say: "Second, their unhappy reviews add about zero point one one."}
+      - {text: "Check: attributions sum to the gap (0.666 and 0.615)", color: yellow, say: "And the check passes: the attributions add up exactly to the gap between this customer and the average customer. Now the retention team can call this customer about their bad experience, not just send a generic coupon."}
+
+  - type: section
+    number: "05"
+    title: "Fairness Checks"
+    sub: "Does the model treat customer groups equally?"
+    color: orange
+    chapter: "Fairness checks"
+    say: "Part five. Fairness checks."
+
+  - type: cards
+    kicker: "Concept"
+    title: "Two simple fairness metrics"
+    chapter: "Fairness checks"
+    color: orange
+    say: "Our model never sees age or loyalty tier. But it could still treat those groups differently, through other features. So we audit it."
+    items:
+      - {text: "Flag rate (selection rate)", sub: "What share of each group gets flagged as churners?", icon: flag, color: cyan, say: "First, the flag rate: what share of each group does the model flag?"}
+      - {text: "Impact ratio: lowest / highest flag rate", sub: "The four-fifths rule: at least 0.80", icon: balance, color: orange, say: "Divide the lowest group's flag rate by the highest. The four fifths rule says this ratio should be at least zero point eight."}
+      - {text: "Recall gap (equal opportunity)", sub: "Do real churners in every group get caught equally?", icon: person_search, color: green, say: "Second, recall. Of the customers who really churn, do we catch the same share in every group? We want the gap to be under five points."}
+
+  - type: code
+    kicker: "Step 8 · Fairness audit"
+    title: "Audit the tuned model by group"
+    chapter: "Fairness checks"
+    color: orange
+    file: code/fairness.py
+    output_file: outputs/fairness.txt
+    steps:
+      - {lines: "6-14", say: "We join the test customers to their age and loyalty tier from the Silver customers table, and cut age into bands. Missing ages become unknown."}
+      - {lines: "16-18", say: "The tuned PyTorch model flags a customer when the churn risk is at least fifty percent."}
+      - {lines: "21-26", say: "For every group, we compute the size, the flag rate, and the recall."}
+      - {lines: "27-34", say: "Then the impact ratio and the recall gap, and a verdict: pass, or review."}
+      - {output: true, say: "Loyalty tier passes easily: an impact ratio of zero point nine six, and a recall gap of half a point. Age gets a review: the impact ratio of zero point eight four passes, but the recall gap is seven point eight points."}
+
+  - type: stats
+    kicker: "Actual audit results"
+    title: "What the fairness audit found"
+    chapter: "Fairness checks"
+    color: orange
+    say: "Let's read that review carefully."
+    items:
+      - {value: "0.96", label: "Loyalty tier impact ratio", sub: "recall gap 0.005: PASS", icon: verified, color: green, say: "Loyalty tier is fine."}
+      - {value: "0.84", label: "Age band impact ratio", sub: "above the 0.80 line", icon: balance, color: cyan, say: "For age, the flag rates are close enough."}
+      - {value: "0.078", label: "Age recall gap", sub: "driven by the 'unknown' age group", icon: warning, color: orange, say: "The recall gap comes from one small group: customers with an unknown age."}
+      - {value: "960", label: "Customers with unknown age", sub: "small group = noisy estimate", icon: help, color: yellow, say: "There are only nine hundred and sixty of them, so their numbers are noisy. The right action is not to panic, but to log it, add a confidence interval, and keep monitoring. We will automate exactly that in the MLOps episodes."}
+
+  - type: cards
+    kicker: "Trends"
+    title: "What modern ML teams do today"
+    chapter: "Modern practice"
+    color: violet
+    columns: 2
+    say: "Before we wrap up, here is how today's techniques show up in real teams."
+    items:
+      - {text: "AdamW + cosine schedules by default", sub: "The same recipe trains today's large language models", icon: auto_awesome, color: violet, say: "AdamW with a cosine learning rate schedule is the default recipe, even for today's large language models."}
+      - {text: "Bayesian search + pruning, not grid search", sub: "Optuna, KerasTuner, Ray Tune", icon: auto_graph, color: cyan, say: "Bayesian search with pruning has replaced grid search."}
+      - {text: "Explanations shipped with every model", sub: "SHAP and IG in model cards and dashboards", icon: description, color: green, say: "Explanations ship with the model, in model cards and dashboards."}
+      - {text: "Fairness audits in every release", sub: "Responsible AI checks, as rules like the EU AI Act grow", icon: gavel, color: orange, say: "And fairness audits run on every release, as responsible A I rules, like the E U A I Act, grow."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Overfitting: train 0.99 vs validation 0.61 AUC", say: "We provoked overfitting: a training AUC of zero point nine nine, but only zero point six one on validation."}
+      - {text: "Dropout, AdamW, batch norm, cosine LR, early stopping", say: "We closed the gap with dropout, weight decay, batch norm, a cosine schedule and early stopping, in both frameworks."}
+      - {text: "Optuna and KerasTuner: about 0.682 test AUC", say: "Optuna and KerasTuner both found about zero point six eight two, which showed us the ceiling of our features."}
+      - {text: "SHAP and Integrated Gradients: recency drives churn", say: "SHAP and Integrated Gradients showed that recency and unhappy reviews drive churn."}
+      - {text: "Fairness audit: loyalty pass, age to monitor", say: "And our fairness audit passed loyalty tier, and flagged a small age group to monitor."}
+    handoff: "Tuned churn_mlp_torch.pt + churn_mlp_keras.keras, with SHAP and IG explanations"
+    handoff_say: "You now have tuned, explained churn models. In episode eleven, we move from customers to stores, and forecast demand over time with LSTMs, Temporal CNNs and a small Transformer."
+
+thumbnail:
+  lines: ["TUNE IT.", "*EXPLAIN* IT."]
+  chips: [["EP 10 · OPTUNA + SHAP", [167, 139, 250]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Your model scores ninety nine percent in training, and fails on new customers?"
+    - "That is overfitting. Dropout, weight decay and early stopping fix it."
+    - "Optuna and KerasTuner then search for the best settings automatically."
+    - "And SHAP tells you exactly why each customer was flagged."
+    - "Episode ten is live. Subscribe for the full twenty episode series!"
+  points:
+    - "Train 0.99 vs validation 0.61: overfitting"
+    - "Dropout + AdamW + early stopping fix it"
+    - "Optuna and KerasTuner tune it"
+    - "SHAP + Integrated Gradients explain it"
+
+youtube:
+  title: "Hyperparameter Tuning, Regularisation & Explainable AI (Optuna, KerasTuner, SHAP) | PyTorch & TensorFlow Ep 10"
+  hook: "Why does a model with 0.99 training AUC fail on new customers? In episode 10 we provoke overfitting on the RetailPulse churn model, fix it with dropout, AdamW weight decay, batch norm, cosine learning-rate schedules and early stopping, tune it with Optuna (PyTorch) and KerasTuner (Keras), explain every prediction with SHAP and Integrated Gradients, and audit it for fairness, all with real, runnable Python code."
+  tags: ["hyperparameter tuning", "optuna tutorial", "kerastuner", "shap explainable ai", "integrated gradients", "overfitting", "dropout", "weight decay", "batch normalization", "early stopping", "learning rate schedule", "ai fairness", "pytorch tutorial", "tensorflow tutorial", "machine learning course", "churn prediction"]
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#ExplainableAI", "#Optuna", "#Python"]
+  pinned_comment: "Episode 10 of 20 is live! Which surprised you more: that tuning could not beat 0.682, or that one unhappy review adds 11 points of churn risk? Tell me below. Code is linked in the description."

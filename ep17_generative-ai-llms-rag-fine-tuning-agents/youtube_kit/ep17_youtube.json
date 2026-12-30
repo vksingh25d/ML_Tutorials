@@ -1,0 +1,90 @@
+{
+  "title": "Generative AI From Scratch: LLMs, RAG, LoRA Fine-Tuning & AI Agents | PyTorch & TensorFlow Ep 17",
+  "description": "Build a real GenAI shopping assistant step by step. In episode 17 we embed 5,008 RetailPulse catalog and policy documents, search them in PyTorch and TensorFlow, build a RAG assistant with citations on Qwen 2.5, fine-tune with LoRA and QLoRA, add a tool-calling agent, search product photos with CLIP, and evaluate and guard it all.\n\nEpisode 17 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- How an LLM really works\n- Embeddings and vector search\n- A RAG shopping assistant\n- Fine-tuning with LoRA and QLoRA\n- Agents, CLIP, evaluation, guardrails\n\nWHY IT MATTERS\n- B8: ask the catalog and policies in plain English\n- LLMs alone guess; RAG answers from our data\n- Fine-tuning and agents make it act like RetailPulse\n- Measured and safe before it meets customers\n\nCHAPTERS\n0:00 Intro\n0:24 Overview & Purpose\n1:31 From NLP to GenAI\n2:38 How an LLM works\n3:36 Embeddings and vector search\n7:11 RAG assistant\n8:40 LoRA fine-tuning\n12:02 QLoRA\n12:45 Agents and tool calling\n14:44 Multimodal CLIP\n16:22 Evaluation\n17:24 Guardrails\n18:07 Recap\n19:16 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep17_generative-ai-llms-rag-fine-tuning-agents/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#GenerativeAI #RAG #LLM #PyTorch #TensorFlow #AIAgents",
+  "tags": [
+    "generative ai tutorial",
+    "rag tutorial",
+    "retrieval augmented generation",
+    "lora fine tuning",
+    "qlora",
+    "ai agents",
+    "tool calling",
+    "llm from scratch",
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "keras hub",
+    "hugging face peft",
+    "vector search",
+    "faiss",
+    "clip multimodal",
+    "machine learning course",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:24",
+      "Overview & Purpose"
+    ],
+    [
+      "1:31",
+      "From NLP to GenAI"
+    ],
+    [
+      "2:38",
+      "How an LLM works"
+    ],
+    [
+      "3:36",
+      "Embeddings and vector search"
+    ],
+    [
+      "7:11",
+      "RAG assistant"
+    ],
+    [
+      "8:40",
+      "LoRA fine-tuning"
+    ],
+    [
+      "12:02",
+      "QLoRA"
+    ],
+    [
+      "12:45",
+      "Agents and tool calling"
+    ],
+    [
+      "14:44",
+      "Multimodal CLIP"
+    ],
+    [
+      "16:22",
+      "Evaluation"
+    ],
+    [
+      "17:24",
+      "Guardrails"
+    ],
+    [
+      "18:07",
+      "Recap"
+    ],
+    [
+      "19:16",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 1181.67
+}

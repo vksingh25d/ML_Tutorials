@@ -1,0 +1,13 @@
+k=2  inertia=  677,109  silhouette=0.187
+k=3  inertia=  599,920  silhouette=0.183
+k=4  inertia=  534,542  silhouette=0.184
+k=5  inertia=  461,866  silhouette=0.200
+k=6  inertia=  424,057  silhouette=0.176
+k=7  inertia=  397,435  silhouette=0.181
+         recency  orders   spend  sessions  sentiment  churn  share
+segment                                                            
+0         182.32    0.00    0.00      0.00       0.00   0.34   0.27
+1          24.08    2.94  383.25      0.03      -0.01   0.27   0.13
+2          38.13    1.48   82.58      0.00       0.00   0.30   0.47
+3          73.14    1.23   78.19      0.09      -0.00   0.28   0.04
+4          77.21    1.15   80.22      1.06       0.00   0.31   0.10

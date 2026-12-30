@@ -1,0 +1,364 @@
+episode: 9
+title: "Training at Scale: GPUs, Mixed Precision & Distributed"
+short_title: "Training at Scale"
+subtitle: "Mixed precision, compilers, DDP, FSDP, tf.distribute"
+slug: training-at-scale-gpus-mixed-precision-distributed
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "In episodes seven and eight, we trained the RetailPulse churn model in PyTorch and in Keras, on one laptop. But RetailPulse has a hundred and eighty million customers."
+  - "So this is episode nine: Training at Scale. GPUs, mixed precision, and distributed training."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Pick the right device and number format", sub: "CPU, GPU or Apple silicon · float32, float16, bfloat16", icon: memory, color: cyan, say: "First, how to pick the right device, and the right number format: float thirty two, float sixteen, or bfloat sixteen."}
+    - {text: "Speed up the math", sub: "Mixed precision, torch.compile and XLA", icon: speed, color: violet, say: "Second, how to speed up the math, with mixed precision, torch dot compile, and XLA."}
+    - {text: "Train on many devices", sub: "DDP, FSDP and tf.distribute", icon: hub, color: pink, say: "Third, how to train on many devices at once, with DDP, FSDP, and tf dot distribute."}
+    - {text: "Feed the model and never lose a run", sub: "Spark shards, streaming loaders, checkpoints", icon: stream, color: green, say: "And finally, how to stream sharded data from Spark into the model, and checkpoint, so a crash never costs you a run."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why do we need training at scale at all?"
+  points:
+    - {text: "Real data does not fit on one laptop", sub: "180M customers · 2.1 PB of raw data", icon: storage, color: pink, say: "Because real data does not fit on one laptop. RetailPulse has a hundred and eighty million customers, and two point one petabytes of raw data."}
+    - {text: "Training time is money", sub: "Faster runs mean cheaper, more frequent experiments", icon: savings, color: yellow, say: "Because training time is money. Faster runs mean cheaper experiments, and more of them."}
+    - {text: "You leave with one scalable training recipe", sub: "Reused by every model from episode 10 onwards", icon: rocket_launch, color: green, say: "And because you will leave with one scalable training recipe, that every model in the rest of this series will reuse."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Why Scale?"
+    sub: "From one laptop to a cluster"
+    color: cyan
+    chapter: "Why scale"
+    say: "Let's begin with the problem we need to solve."
+
+  - type: stats
+    kicker: "The scale problem"
+    title: "Our laptop sample vs the real RetailPulse"
+    chapter: "Why scale"
+    color: cyan
+    say: "Our churn model trains on gold dot customer features: one row per customer."
+    items:
+      - {value: "45,407", label: "Customers in our sample", sub: "From shared contracts", icon: groups, color: cyan, say: "On the laptop, that is forty five thousand active customers, rebuilt from scratch with seed forty two."}
+      - {value: "180", unit: "M", label: "Customers in production", sub: "About 4,000x more rows", icon: public, color: violet, say: "In production, it is a hundred and eighty million. About four thousand times more."}
+      - {value: "1.2", unit: "PB", label: "Clickstream behind the features", sub: "+ 520 TB images, 3 TB text", icon: storage, color: yellow, say: "And behind those features sit one point two petabytes of clickstream, plus images and text for later episodes."}
+      - {value: "8", label: "CPU cores, no GPU", sub: "This recording machine", icon: computer, color: pink, say: "This machine has eight CPU cores, and no GPU. So everything today runs on a CPU, and the exact same code runs on GPUs and clusters."}
+
+  - type: diagram
+    kicker: "The plan"
+    title: "Five ways to train faster and safer"
+    chapter: "Why scale"
+    color: green
+    say: "There are five levers to scale training, and we will pull every one of them today."
+    nodes:
+      - {label: "Right device", sub: "CPU, GPU, MPS", icon: developer_board, color: cyan, say: "Put the work on the right device."}
+      - {label: "Faster math", sub: "AMP, compile, XLA", icon: bolt, color: violet, say: "Make the math faster, with lower precision and compilers."}
+      - {label: "More devices", sub: "DDP, FSDP, tf.distribute", icon: hub, color: pink, say: "Use more devices at once."}
+      - {label: "Faster data", sub: "Shards + streaming", icon: stream, color: yellow, say: "Feed them data fast enough, by streaming shards."}
+      - {label: "Never lose work", sub: "Checkpoints", icon: save, color: green, say: "And never lose work, with checkpoints."}
+
+  - type: section
+    number: "02"
+    title: "Devices & Precision"
+    sub: "Where the math runs, and how many bits it uses"
+    color: violet
+    chapter: "Devices"
+    say: "Lever one and two: devices, and precision."
+
+  - type: code
+    kicker: "Step 1 · Devices"
+    title: "Pick the best device, automatically"
+    chapter: "Devices"
+    color: torch
+    file: code/devices.py
+    output_file: outputs/devices.txt
+    steps:
+      - {lines: "5-10", say: "This small function picks the best device. An NVIDIA GPU if there is one, then Apple silicon, and the CPU as a fallback."}
+      - {lines: "13-15", say: "We print the device PyTorch chose, and the devices TensorFlow can see. TensorFlow places work on a GPU automatically when one exists."}
+      - {lines: "17-19", say: "The golden rule: the model and the batch must live on the same device, so we move both with dot to."}
+      - {output: true, say: "On this machine, both frameworks see only the CPU, with eight threads. On a GPU server, the same script prints cuda, with no code change."}
+
+  - type: code
+    kicker: "Step 2 · Number formats"
+    title: "float32 vs float16 vs bfloat16"
+    chapter: "Precision"
+    color: violet
+    file: code/precision.py
+    output_file: outputs/precision.txt
+    steps:
+      - {lines: "3-5", say: "Models normally use thirty two bit floats. Mixed precision uses sixteen bits, which halves memory and runs much faster on GPU tensor cores. But which sixteen bits?"}
+      - {lines: "7-9", say: "Let's store one big order, seventy thousand dollars, in float sixteen, and in bfloat sixteen."}
+      - {lines: "11-13", say: "And a tiny gradient, ten to the minus eight. Then the same gradient, multiplied by sixty five thousand five hundred and thirty six."}
+      - {output: true, say: "Float sixteen tops out at sixty five thousand, so our order becomes infinity, and the tiny gradient becomes zero. Scaling the gradient up saves it. That is exactly what a gradient scaler does. Bfloat sixteen keeps the full float thirty two range, so it needs no scaler. That is why modern GPUs and TPUs prefer it."}
+
+  - type: code_compare
+    kicker: "Step 3 · Faster math"
+    title: "Mixed precision + compilers, in both frameworks"
+    chapter: "AMP, compile and XLA"
+    say: "Now let's add mixed precision and a compiler to our churn training loop, side by side."
+    left: {file: code/train_torch.py, label: PyTorch}
+    right: {file: code/train_keras.py, label: "TensorFlow / Keras"}
+    steps:
+      - {side: left, lines: "5-11", say: "In PyTorch, the mode comes from the command line. Same churn network as episode seven, made wider, five hundred and twelve units, so there is real work to do."}
+      - {side: left, lines: "12-13", say: "torch dot compile turns the model into fused, optimized kernels. And for mixed precision we choose bfloat sixteen."}
+      - {side: left, lines: "15-24", say: "Inside the loop, torch dot autocast runs the forward pass in low precision, while the weights stay in float thirty two. On a GPU with float sixteen, you would also wrap the backward pass in a GradScaler. The first epoch is a warm-up, so compile time is not counted."}
+      - {side: right, lines: "5-8", say: "In Keras, mixed precision is one line: set the global policy to mixed bfloat sixteen, or mixed float sixteen on a GPU, where Keras adds loss scaling for you."}
+      - {side: right, lines: "10-13", say: "And XLA, TensorFlow's compiler, is just jit compile equals true in model dot compile."}
+      - {side: right, lines: "15-21", say: "We warm up, time three epochs, and check validation AUC, so we know speed did not cost accuracy."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Measured on this CPU: measure, don't assume"
+    chapter: "AMP, compile and XLA"
+    color: yellow
+    image: charts/speed_modes.png
+    say: "Here are the real timings from this machine."
+    notes:
+      - {text: "torch.compile: 0.91 to 0.35 s/epoch, about 2.6x faster than eager PyTorch", icon: timer, color: cyan, say: "torch dot compile was the clear winner here: from point nine one to point three five seconds per epoch. About two and a half times faster than plain PyTorch."}
+      - {text: "bf16 autocast ran ~9x slower: this CPU has no bf16 hardware. Keras mixed and XLA were slower too, for a model this small", icon: warning, color: orange, say: "But bfloat sixteen autocast was almost nine times slower, because this CPU has no bfloat sixteen hardware, so the low precision math is not accelerated. Keras mixed precision and XLA were also a little slower, for a model this small."}
+      - {text: "AUC is unchanged: lower precision did not hurt accuracy", icon: check_circle, color: green, say: "And notice the AUC: it is the same in every mode. Lower precision did not hurt the model."}
+      - {text: "On GPUs with tensor cores, AMP and compilers are where the big wins are", icon: bolt, color: violet, say: "On GPUs with tensor cores, sixteen bit math runs on dedicated hardware, and compilers fuse many small kernels. That is where these tricks pay off. The lesson: always benchmark on your own hardware."}
+
+  - type: section
+    number: "03"
+    title: "Distributed Training"
+    sub: "DDP, FSDP and tf.distribute"
+    color: pink
+    chapter: "DDP"
+    say: "Lever three: use many devices at once."
+
+  - type: diagram
+    kicker: "Data parallelism"
+    title: "How DistributedDataParallel works"
+    chapter: "DDP"
+    color: pink
+    say: "The most common approach is data parallelism. In PyTorch it's called DDP."
+    nodes:
+      - {label: "Split the data", sub: "Each worker gets its own slice", icon: call_split, color: cyan, say: "Each worker gets a different slice of the data."}
+      - {label: "Copy the model", sub: "Same weights on every worker", icon: content_copy, color: violet, say: "Every worker holds an identical copy of the model."}
+      - {label: "Forward + backward", sub: "Locally, in parallel", icon: model_training, color: pink, say: "Each one runs forward and backward on its own batch, in parallel."}
+      - {label: "All-reduce", sub: "Average the gradients", icon: sync_alt, color: yellow, say: "Then an all-reduce averages the gradients across all workers."}
+      - {label: "Same update", sub: "Weights stay in sync", icon: check_circle, color: green, say: "So every worker applies the same update, and the copies stay in sync."}
+    caption: "NCCL between GPUs · gloo between CPU processes (today)"
+    caption_say: "Between GPUs, the communication runs on NCCL. Today, between CPU processes, we use gloo. The code is the same."
+
+  - type: code
+    kicker: "Step 4 · PyTorch DDP"
+    title: "Train the churn model on 4 workers"
+    chapter: "DDP"
+    color: torch
+    file: code/ddp_train.py
+    output_file: outputs/ddp_train.txt
+    run: "python ddp_train.py 4"
+    steps:
+      - {lines: "9-13", say: "Each worker is a separate process with a rank. It joins the process group, gloo here, NCCL on GPUs, and gets two CPU threads, playing the role of one device."}
+      - {lines: "14-17", say: "The DistributedSampler hands each rank a different quarter of the training rows."}
+      - {lines: "18-19", say: "We wrap the model in DDP. Because the global batch is four times bigger, we raise the learning rate a little."}
+      - {lines: "22-28", say: "The training loop is unchanged! sampler dot set epoch reshuffles every epoch, and during backward, DDP all-reduces the gradients for us."}
+      - {lines: "31-37", say: "Rank zero evaluates and saves churn MLP torch dot pt, the same artifact name as episode seven."}
+      - {output: true, say: "Each of the four ranks trained on its own nine thousand and eighty two rows per epoch. Together they processed about eighty five thousand rows per second, with a validation AUC of point six eight, the same as our single process model."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Throughput as we add workers"
+    chapter: "DDP"
+    color: cyan
+    image: charts/ddp_scaling.png
+    say: "We ran the same script with one, two, and four workers."
+    notes:
+      - {text: "4 workers: 94,223 rows/s vs 54,080 with 1 worker, 1.7x faster", icon: trending_up, color: cyan, say: "With four workers, throughput went from about fifty four thousand, to ninety four thousand rows per second. That's one point seven times faster."}
+      - {text: "Not 4x: the workers share 8 CPU cores, and every step pays for an all-reduce", icon: sync_alt, color: yellow, say: "Why not four times? All four workers share the same eight CPU cores, and every step pays for an all-reduce. With bigger models and fast GPU links, scaling is usually much closer to the ideal line."}
+      - {text: "Same script scales to many GPUs with torchrun", icon: rocket_launch, color: green, say: "And on a cluster, you launch the very same script with torchrun, across many GPUs and many machines."}
+
+  - type: code
+    kicker: "Step 5 · PyTorch FSDP"
+    title: "When the model is too big for one device"
+    chapter: "FSDP"
+    color: pink
+    file: code/fsdp_train.py
+    output_file: outputs/fsdp_train.txt
+    steps:
+      - {say: "DDP copies the whole model to every device. But what if the model itself does not fit? That's where FSDP, fully sharded data parallel, comes in."}
+      - {lines: "13-15", say: "We build a device mesh of four workers, and a much wider network, over two million parameters."}
+      - {lines: "16-19", say: "fully shard splits every layer's weights, gradients and optimizer state across the workers. Each one keeps only its own slice, and gathers the rest just in time."}
+      - {lines: "20-26", say: "We count the parameters each rank really holds, and run one training step."}
+      - {output: true, say: "Each rank holds about a quarter of the parameters. With FSDP, memory per device drops as you add devices. This is how large language models are trained."}
+
+  - type: code
+    kicker: "Step 6 · tf.distribute"
+    title: "The same idea in TensorFlow"
+    chapter: "tf.distribute"
+    color: tf
+    file: code/tf_distribute.py
+    output_file: outputs/tf_distribute.txt
+    steps:
+      - {lines: "5-7", say: "In TensorFlow, we split this one CPU into four logical devices, so we can demonstrate on a laptop. On a real machine, these are your GPUs."}
+      - {lines: "9-11", say: "MirroredStrategy is TensorFlow's version of DDP: one model replica per device, with gradients all-reduced."}
+      - {lines: "13-18", say: "The only change to our Keras code: build and compile the model inside strategy dot scope."}
+      - {lines: "20-23", say: "We scale the global batch by the number of replicas, and stream it with tf dot data, with prefetch. Then fit, exactly as before."}
+      - {lines: "24-27", say: "And we save churn MLP keras dot keras, the episode eight artifact."}
+      - {output: true, say: "Four replicas in sync. The loss drops every epoch, validation AUC is point six eight, and the Keras model is saved."}
+
+  - type: table
+    kicker: "Cheat sheet"
+    title: "Which distribution strategy, when?"
+    chapter: "tf.distribute"
+    color: violet
+    columns: ["Strategy", "Framework", "Use it when"]
+    column_colors: [cyan, muted, green]
+    say: "Here is a cheat sheet."
+    rows:
+      - {cells: ["DistributedDataParallel", "PyTorch", "Model fits on one GPU: the default"], say: "DDP, when the model fits on one GPU. That is the default choice."}
+      - {cells: ["FSDP / fully_shard", "PyTorch", "Model or optimizer state is too big"], say: "FSDP, when the model or its optimizer state does not fit."}
+      - {cells: ["MirroredStrategy", "TensorFlow", "Many GPUs, one machine"], say: "MirroredStrategy, for many GPUs on one machine."}
+      - {cells: ["MultiWorkerMirroredStrategy", "TensorFlow", "Many machines"], say: "MultiWorkerMirroredStrategy, for many machines."}
+      - {cells: ["TPUStrategy", "TensorFlow", "Google Cloud TPUs"], say: "And TPUStrategy, for Google's TPUs."}
+
+  - type: section
+    number: "04"
+    title: "Feeding the Beast"
+    sub: "Spark handoff and streaming loaders"
+    color: yellow
+    chapter: "Spark handoff"
+    say: "Lever four. Fast devices are useless if they wait for data. So how does Gold data get from Spark into PyTorch and TensorFlow?"
+
+  - type: code
+    kicker: "Step 7 · Spark handoff"
+    title: "Write Gold as training shards"
+    chapter: "Spark handoff"
+    color: orange
+    file: code/spark_handoff.py
+    output_file: outputs/spark_handoff.txt
+    steps:
+      - {lines: "4-7", say: "We start Spark. Local mode with four cores here; on the cluster, the same code runs on hundreds of executors."}
+      - {lines: "9-10", say: "Read gold dot customer features, the Gold table from episode five."}
+      - {lines: "12-15", say: "Then the handoff: select the features and label, repartition into eight equal shards, and write them as Parquet. One shard per data loader worker, or per GPU."}
+      - {output: true, say: "Spark read all forty five thousand four hundred and seven customers, and wrote eight equal shards, about a hundred and forty kilobytes each. At full scale, the same code writes thousands of shards, typically a few hundred megabytes each."}
+
+  - type: code
+    kicker: "Step 8 · PyTorch streaming"
+    title: "Stream Parquet shards into PyTorch"
+    chapter: "Streaming loaders"
+    color: torch
+    file: code/stream_torch.py
+    output_file: outputs/stream_torch.txt
+    steps:
+      - {lines: "7-10", say: "An IterableDataset streams data instead of loading it all into memory. That's how you read terabytes."}
+      - {lines: "12-15", say: "Each data loader worker takes its own subset of shards, so no row is read twice."}
+      - {lines: "16-19", say: "pyarrow reads each shard batch by batch, and we yield ready-made tensors."}
+      - {lines: "22-28", say: "The DataLoader runs four workers in parallel, and we count what streams through."}
+      - {output: true, say: "All forty five thousand four hundred and seven rows streamed through, in sixteen batches from eight shards, and no row was read twice."}
+
+  - type: code
+    kicker: "Step 9 · TensorFlow streaming"
+    title: "TFRecord + tf.data pipeline"
+    chapter: "Streaming loaders"
+    color: tf
+    file: code/stream_tf.py
+    output_file: outputs/stream_tf.txt
+    steps:
+      - {lines: "5-14", say: "TensorFlow's native format is TFRecord. We convert each Parquet shard into a TFRecord file of serialized examples."}
+      - {lines: "16-17", say: "A feature spec describes each record: eight features and one label."}
+      - {lines: "18-22", say: "Then the classic tf dot data pipeline: list the files, interleave them in parallel, batch, parse, and prefetch, so the next batch is ready while the model trains."}
+      - {output: true, say: "Eight TFRecord shards, and all forty five thousand four hundred and seven rows streamed, in batches of four thousand and ninety six."}
+
+  - type: code
+    kicker: "Step 10 · Unstructured data"
+    title: "WebDataset: shards for text and images"
+    chapter: "Streaming loaders"
+    color: violet
+    file: code/webdataset_reviews.py
+    output_file: outputs/webdataset_reviews.txt
+    steps:
+      - {lines: "5-11", say: "For unstructured data like reviews and images, millions of small files are slow. WebDataset packs them into tar shards, ten thousand samples each."}
+      - {lines: "13-15", say: "Reading is a streaming pipeline: open the shards, decode, pick the text and label, and shuffle in a buffer."}
+      - {output: true, say: "All one hundred thousand reviews now live in ten shards, and the first shuffled sample is a positive review. In episodes twelve and thirteen, we'll stream text and product images exactly like this."}
+
+  - type: section
+    number: "05"
+    title: "Never Lose a Run"
+    sub: "Checkpoint and resume"
+    color: green
+    chapter: "Checkpointing"
+    say: "Lever five. Long jobs on cheap spot machines get interrupted. Without checkpoints, you start again from zero."
+
+  - type: code
+    kicker: "Step 11 · PyTorch checkpoints"
+    title: "Save every epoch, resume after a crash"
+    chapter: "Checkpointing"
+    color: torch
+    file: code/checkpoint_torch.py
+    output_file: outputs/checkpoint_torch.txt
+    steps:
+      - {lines: "14-19", say: "At start-up, if a checkpoint exists, we load the model, the optimizer, and the epoch, and continue from the next one."}
+      - {lines: "20-22", say: "To demonstrate, we simulate losing the machine at epoch three."}
+      - {lines: "26-28", say: "After every epoch, we save the model and optimizer state together. Saving the optimizer matters: Adam's moving averages are part of training."}
+      - {lines: "31-36", say: "Run once, crash, then simply run again."}
+      - {output: true, say: "Epochs zero, one and two are saved. Then the crash at epoch three. Run it again, and training resumes at epoch three, with the loss continuing smoothly from where it stopped."}
+
+  - type: code
+    kicker: "Step 12 · Keras checkpoints"
+    title: "BackupAndRestore does it for you"
+    chapter: "Checkpointing"
+    color: tf
+    file: code/checkpoint_keras.py
+    output_file: outputs/checkpoint_keras.txt
+    steps:
+      - {lines: "13-16", say: "In Keras, we simulate the same crash with a callback."}
+      - {lines: "24-27", say: "The BackupAndRestore callback saves the full training state every epoch."}
+      - {lines: "30-32", say: "After the crash, we call the exact same fit again, and Keras restores itself."}
+      - {output: true, say: "Three epochs, then the crash. Calling fit again resumes at epoch three, not zero, and the loss keeps falling."}
+
+  - type: diagram
+    kicker: "The handoff"
+    title: "The scalable training recipe"
+    chapter: "The recipe"
+    color: green
+    say: "Now, let's put all five levers together, into one recipe."
+    nodes:
+      - {label: "Gold in Spark", sub: "Write Parquet shards", icon: workspace_premium, color: gold, say: "Spark writes Gold as shards."}
+      - {label: "Stream", sub: "IterableDataset · tf.data · WebDataset", icon: stream, color: yellow, say: "A streaming loader feeds them, with no full load into memory."}
+      - {label: "Distribute", sub: "DDP / FSDP · tf.distribute", icon: hub, color: pink, say: "DDP, FSDP, or tf dot distribute spreads training across devices."}
+      - {label: "Fast math", sub: "AMP bf16 · compile · XLA", icon: bolt, color: violet, say: "Mixed precision and compilers make each step faster, after you benchmark them."}
+      - {label: "Checkpoint", sub: "Every epoch, resume on crash", icon: save, color: green, say: "And checkpoints make every run safe to interrupt."}
+    caption: "Same code: laptop CPU today · GPU cluster in production"
+    caption_say: "The same code runs on a laptop today, and on a GPU cluster in production."
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Pick devices automatically; keep model and data together", say: "We picked the best device automatically, and kept the model and data together."}
+      - {text: "bfloat16 vs float16, AMP, torch.compile and XLA, measured honestly", say: "We compared number formats, and measured mixed precision, torch compile and XLA honestly."}
+      - {text: "DDP and FSDP in PyTorch, MirroredStrategy in TensorFlow", say: "We trained on four workers with DDP, sharded a model with FSDP, and mirrored it with tf dot distribute."}
+      - {text: "Spark writes Parquet shards; PyTorch, TFRecord and WebDataset stream them", say: "We handed Gold from Spark to PyTorch and TensorFlow as streaming shards."}
+      - {text: "Checkpoint and resume after a crash, in both frameworks", say: "And we survived a crash with checkpoints, in both frameworks."}
+    handoff: "A scalable training recipe: shards, stream, distribute, fast math, checkpoints"
+    handoff_say: "You now have a scalable training recipe. In episode ten, we'll use it to tune the churn model, and explain its predictions with explainable AI."
+
+thumbnail:
+  lines: ["TRAIN AT", "*SCALE*"]
+  chips: [["GPU · AMP · DDP", [34, 211, 238]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Your model trains fine on a laptop. What happens with a hundred and eighty million customers?"
+    - "Pick the right device, and use bfloat sixteen to halve memory."
+    - "Train on many devices with DDP, FSDP, or tf dot distribute."
+    - "Stream sharded data from Spark, and checkpoint so a crash never costs you a run."
+    - "Episode nine is live. Subscribe for the full series!"
+  points:
+    - "GPUs, bfloat16 and mixed precision"
+    - "DDP, FSDP and tf.distribute"
+    - "Spark shards, streaming, checkpoints"
+
+youtube:
+  title: "Training at Scale: GPUs, Mixed Precision, DDP, FSDP & tf.distribute | PyTorch & TensorFlow Ep 9"
+  hook: "Your model trains on a laptop, but your business has 180 million customers. In episode 9 we take the RetailPulse churn model from Episodes 7 and 8 and scale it: device selection, float16 vs bfloat16, mixed precision (torch.autocast and Keras mixed_bfloat16), torch.compile and XLA, PyTorch DDP and FSDP, TensorFlow MirroredStrategy, a Spark to Parquet/TFRecord/WebDataset streaming handoff, and checkpoint/resume after a crash. All code is real and runs on a CPU, and the same code scales to GPU clusters."
+  tags: ["pytorch distributed training", "pytorch ddp tutorial", "fsdp pytorch", "tf.distribute", "mirroredstrategy", "mixed precision training", "bfloat16", "torch.compile", "xla tensorflow", "gpu training", "webdataset", "tfrecord", "spark to pytorch", "checkpointing pytorch", "machine learning course", "pytorch tutorial", "tensorflow tutorial", "ml for beginners"]
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#DistributedTraining", "#GPU", "#MLOps"]
+  pinned_comment: "Episode 9 of 20 is live! What hardware do you train on: laptop CPU, a single GPU, or a cluster? Tell me below, and share your own benchmark numbers. All code is linked in the description."
+  linkedin: "Episode 9 of Machine Learning From Scratch is live: Training at Scale. We take one churn model from a laptop to a distributed recipe with mixed precision (bf16), torch.compile, XLA, PyTorch DDP and FSDP, TensorFlow MirroredStrategy, Spark-to-PyTorch/TF streaming shards and crash-safe checkpoints, all with real runnable code and honest benchmarks. #MachineLearning #PyTorch #TensorFlow"
+  x: "Ep 9 of ML From Scratch is live 🚀 Training at Scale: bf16 vs fp16, AMP, torch.compile, XLA, DDP, FSDP, tf.distribute, Spark→WebDataset shards, checkpoints. Real code, honest benchmarks. #PyTorch #TensorFlow #MachineLearning"
+  community: "Episode 9 is live: Training at Scale! We measured mixed precision, torch.compile and XLA on a plain CPU, and the results surprised us. Did you expect them? Vote and comment below."

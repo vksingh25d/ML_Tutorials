@@ -1,0 +1,9 @@
+support chats with PII: 37,558 of 50,000
+<EMAIL>  12,565 chats, e.g.
+   Hi, reach me at <EMAIL> about order 36225
+<PHONE>  12,522 chats, e.g.
+   Call me on <PHONE> please
+<CARD>   12,471 chats, e.g.
+   Card <CARD> was charged twice
+reviews masked: 100,000
+raw PII never reaches Silver

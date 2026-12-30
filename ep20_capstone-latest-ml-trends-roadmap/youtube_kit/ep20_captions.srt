@@ -1,0 +1,975 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:11,091
+This is episode twenty, the capstone: Latest ML Trends, and Your Roadmap.
+
+4
+00:00:12,900 --> 00:00:16,820
+Here is the overview of this final episode. In episode nineteen,
+
+5
+00:00:16,820 --> 00:00:21,415
+the RetailPulse Predict app scored brand new customers, reviews and images.
+
+6
+00:00:21,415 --> 00:00:24,477
+Today we step back, and look at the whole journey,
+
+7
+00:00:24,477 --> 00:00:26,805
+and where machine learning is heading.
+
+8
+00:00:27,255 --> 00:00:32,957
+First, we replay the entire RetailPulse pipeline in one run: Bronze, Silver, Gold,
+
+9
+00:00:32,957 --> 00:00:36,156
+and the same churn model in PyTorch and Keras.
+
+10
+00:00:36,606 --> 00:00:40,729
+Second, we try the latest trends with real code: torch compile,
+
+11
+00:00:40,729 --> 00:00:45,114
+Keras three on any backend, JAX, and quantization for edge devices.
+
+12
+00:00:45,564 --> 00:00:48,786
+Third, we run a small language model on a laptop,
+
+13
+00:00:48,786 --> 00:00:52,468
+and build an AI agent that uses our own models as tools.
+
+14
+00:00:52,918 --> 00:00:56,457
+And finally, we check our model for fairness, write a model card,
+
+15
+00:00:56,457 --> 00:00:59,016
+and finish with your personal learning roadmap.
+
+16
+00:01:00,533 --> 00:01:04,403
+And here is the purpose. Why end the series with trends and a roadmap?
+
+17
+00:01:04,853 --> 00:01:09,805
+Because seeing all nineteen episodes connect in one run is how the pieces finally
+
+18
+00:01:09,805 --> 00:01:10,172
+click.
+
+19
+00:01:10,622 --> 00:01:14,311
+Because machine learning moves fast. Knowing which trends are real,
+
+20
+00:01:14,311 --> 00:01:16,900
+and how to use them, keeps your skills current.
+
+21
+00:01:17,350 --> 00:01:21,558
+And because you should leave this series knowing exactly what to learn next,
+
+22
+00:01:21,558 --> 00:01:22,277
+step by step.
+
+23
+00:01:23,799 --> 00:01:25,875
+Let's start with a recap of the whole journey.
+
+24
+00:01:27,399 --> 00:01:31,716
+Over nineteen episodes, we built one connected system for RetailPulse,
+
+25
+00:01:31,716 --> 00:01:35,230
+our global retailer with two point one petabytes of data.
+
+26
+00:01:35,680 --> 00:01:39,504
+We started with raw sources, and learned tensors and gradient descent.
+
+27
+00:01:39,954 --> 00:01:44,605
+In episode three, we ingested everything into Bronze, exactly as it arrived.
+
+28
+00:01:45,055 --> 00:01:49,794
+In episode four, Silver cleaned it: duplicates removed, prices fixed,
+
+29
+00:01:49,794 --> 00:01:52,267
+currencies in dollars, times in UTC.
+
+30
+00:01:52,717 --> 00:01:56,888
+In episode five, Gold turned it into features, one row per customer,
+
+31
+00:01:56,888 --> 00:01:58,421
+with leakage safe splits.
+
+32
+00:01:58,871 --> 00:02:03,964
+From episode six to seventeen, we trained models in PyTorch and TensorFlow,
+
+33
+00:02:03,964 --> 00:02:09,261
+from simple baselines to transformers, vision, recommenders and generative AI.
+
+34
+00:02:09,711 --> 00:02:14,248
+And in episodes eighteen and nineteen, we tracked, served and monitored them,
+
+35
+00:02:14,248 --> 00:02:17,960
+and predicted on brand new data in the RetailPulse Predict app.
+
+36
+00:02:18,410 --> 00:02:22,979
+At petabyte scale this runs on PySpark and Delta Lake. On a laptop,
+
+37
+00:02:22,979 --> 00:02:26,526
+we use the same tables and the same seed, forty two,
+
+38
+00:02:26,526 --> 00:02:28,709
+so every result is reproducible.
+
+39
+00:02:30,233 --> 00:02:33,420
+Remember the eight business questions from episode one?
+
+40
+00:02:33,420 --> 00:02:35,911
+Every one of them now has a working answer.
+
+41
+00:02:36,361 --> 00:02:38,818
+Churn, with neural networks in both frameworks.
+
+42
+00:02:39,269 --> 00:02:41,485
+Store demand, with time series forecasting.
+
+43
+00:02:41,935 --> 00:02:43,867
+Reviews and chats, with transformers.
+
+44
+00:02:44,317 --> 00:02:46,341
+Damaged products, with computer vision.
+
+45
+00:02:46,791 --> 00:02:51,266
+Recommendations and customer segments, with two tower models and clustering.
+
+46
+00:02:51,716 --> 00:02:55,544
+And pricing and the staff assistant, with reinforcement learning,
+
+47
+00:02:55,544 --> 00:02:58,136
+large language models, retrieval and agents.
+
+48
+00:02:59,666 --> 00:03:04,939
+Here is the whole series in one short script. A small helper module, rp_pipeline,
+
+49
+00:03:04,939 --> 00:03:07,998
+holds the functions we wrote across the series.
+
+50
+00:03:08,448 --> 00:03:12,433
+Step one, Bronze: generate or load the raw RetailPulse sample,
+
+51
+00:03:12,433 --> 00:03:13,847
+exactly as it arrived.
+
+52
+00:03:14,297 --> 00:03:19,463
+Step two, Silver: remove duplicates, fill missing prices from the catalogue,
+
+53
+00:03:19,463 --> 00:03:24,696
+flag returns, convert every amount to US dollars, and every timestamp to UTC.
+
+54
+00:03:25,146 --> 00:03:29,368
+Step three, Gold: one row per customer, with features like recency,
+
+55
+00:03:29,368 --> 00:03:31,637
+frequency and spend, plus the label:
+
+56
+00:03:31,637 --> 00:03:35,040
+did this customer stop buying in the next ninety days?
+
+57
+00:03:35,490 --> 00:03:39,689
+And step four: train the same churn network in PyTorch and in Keras,
+
+58
+00:03:39,689 --> 00:03:42,468
+and score both on the same held out test set.
+
+59
+00:03:42,918 --> 00:03:45,798
+And here is the real output. Two million transactions.
+
+60
+00:03:45,798 --> 00:03:50,116
+A hundred and one thousand customer records in Bronze become one hundred thousand
+
+61
+00:03:50,116 --> 00:03:52,675
+in Silver, after removing a thousand duplicates.
+
+62
+00:03:52,675 --> 00:03:56,408
+Gold has ninety nine thousand nine hundred and eighty eight customers,
+
+63
+00:03:56,408 --> 00:03:58,913
+with a churn rate of thirty point four percent.
+
+64
+00:03:58,913 --> 00:04:02,112
+Both frameworks score about zero point five four on the AUC.
+
+65
+00:04:03,633 --> 00:04:05,340
+Let's read those numbers honestly.
+
+66
+00:04:05,790 --> 00:04:10,541
+Two million order lines flowed from Bronze to Silver without losing a single row.
+
+67
+00:04:10,991 --> 00:04:15,566
+A thousand duplicate customers were removed, so nobody is counted twice.
+
+68
+00:04:16,016 --> 00:04:19,399
+Almost a hundred thousand Gold rows, ready for any model.
+
+69
+00:04:19,849 --> 00:04:23,461
+And an AUC of zero point five three nine. That is modest,
+
+70
+00:04:23,461 --> 00:04:25,426
+and that's an important lesson.
+
+71
+00:04:25,426 --> 00:04:29,355
+Our laptop sample was generated with only a weak churn signal,
+
+72
+00:04:29,355 --> 00:04:32,904
+and no model can learn a signal that is not in the data.
+
+73
+00:04:32,904 --> 00:04:35,819
+Better data beats a fancier model, every time.
+
+74
+00:04:37,333 --> 00:04:41,011
+Now, the exciting part. The latest trends in machine learning,
+
+75
+00:04:41,011 --> 00:04:44,334
+and how to use them today, on the same RetailPulse data.
+
+76
+00:04:45,866 --> 00:04:49,149
+Here are eight trends every machine learning engineer should know.
+
+77
+00:04:49,599 --> 00:04:54,365
+Foundation models: huge models pre trained once, then adapted to many tasks.
+
+78
+00:04:54,815 --> 00:04:59,207
+Small language models: compact enough to run on a laptop, or even a phone.
+
+79
+00:04:59,657 --> 00:05:03,478
+PyTorch two, where one line, torch compile, makes models faster.
+
+80
+00:05:03,928 --> 00:05:08,181
+Keras three, where one model runs on TensorFlow, PyTorch, or JAX.
+
+81
+00:05:08,631 --> 00:05:12,233
+JAX, which is NumPy with automatic gradients and a compiler.
+
+82
+00:05:12,683 --> 00:05:16,283
+Quantization and edge AI, to shrink models for devices.
+
+83
+00:05:16,733 --> 00:05:20,068
+Agentic AI, where language models plan and use tools.
+
+84
+00:05:20,518 --> 00:05:24,423
+And responsible AI and governance. Let's try them, one by one.
+
+85
+00:05:25,933 --> 00:05:28,456
+We load the churn network we just trained,
+
+86
+00:05:28,456 --> 00:05:32,360
+and take eighty thousand real Gold customers as a batch to score.
+
+87
+00:05:32,810 --> 00:05:36,300
+A small benchmark function runs the model fifty times,
+
+88
+00:05:36,300 --> 00:05:39,209
+and returns the average time in milliseconds.
+
+89
+00:05:39,659 --> 00:05:44,772
+And here is the trend. torch dot compile, one line. PyTorch traces the model,
+
+90
+00:05:44,772 --> 00:05:49,088
+fuses operations, and generates optimised code for your hardware.
+
+91
+00:05:49,538 --> 00:05:52,016
+The first call pays a one time compile cost.
+
+92
+00:05:52,466 --> 00:05:55,934
+Then we time the normal eager model against the compiled one,
+
+93
+00:05:55,934 --> 00:05:58,493
+and check that the predictions are identical.
+
+94
+00:05:58,943 --> 00:06:02,683
+The real result: two point nine eight milliseconds in eager mode,
+
+95
+00:06:02,683 --> 00:06:06,654
+two point two two compiled. That's one point three five times faster,
+
+96
+00:06:06,654 --> 00:06:10,797
+with exactly the same predictions. The compile took under a second here,
+
+97
+00:06:10,797 --> 00:06:15,343
+because the kernels were cached from an earlier run. On bigger models and GPUs,
+
+98
+00:06:15,343 --> 00:06:17,241
+the speed ups are usually larger.
+
+99
+00:06:18,766 --> 00:06:21,585
+Keras three is no longer tied to TensorFlow.
+
+100
+00:06:21,585 --> 00:06:26,712
+We choose the backend with one environment variable, set before importing keras.
+
+101
+00:06:27,162 --> 00:06:32,284
+Then we build the exact same churn model from episode eight, with no changes at all.
+
+102
+00:06:32,734 --> 00:06:37,257
+We train it for five epochs, and print the backend, the AUC, and the training time.
+
+103
+00:06:37,707 --> 00:06:41,089
+We run the same file three times. TensorFlow, PyTorch,
+
+104
+00:06:41,089 --> 00:06:45,223
+and JAX all reach the same AUC, about zero point five three three.
+
+105
+00:06:45,223 --> 00:06:49,044
+Only the speed changes: four point two seconds on TensorFlow,
+
+106
+00:06:49,044 --> 00:06:53,115
+two point two on PyTorch, and one point seven on JAX. Write once,
+
+107
+00:06:53,115 --> 00:06:55,620
+run on the backend that suits your team.
+
+108
+00:06:57,133 --> 00:07:00,800
+JAX, from Google, powers many of the largest models today.
+
+109
+00:07:00,800 --> 00:07:05,795
+Our parameters are just a dictionary of arrays, with a random key of forty two.
+
+110
+00:07:06,245 --> 00:07:11,107
+The model and the loss are pure functions. No hidden state, just inputs in,
+
+111
+00:07:11,107 --> 00:07:15,125
+numbers out. This is logistic regression on our Gold features.
+
+112
+00:07:15,575 --> 00:07:20,904
+Here are JAX's superpowers. jax dot grad computes the gradients automatically,
+
+113
+00:07:20,904 --> 00:07:25,618
+and jax dot jit compiles the whole update step with the XLA compiler.
+
+114
+00:07:26,068 --> 00:07:29,573
+We run a hundred update steps, printing the loss as it falls.
+
+115
+00:07:30,023 --> 00:07:33,136
+And vmap takes a function written for one customer,
+
+116
+00:07:33,136 --> 00:07:35,700
+and vectorises it over the whole test set.
+
+117
+00:07:36,150 --> 00:07:40,312
+The loss drops from zero point six seven to zero point six one,
+
+118
+00:07:40,312 --> 00:07:43,484
+and the test AUC is zero point five three three.
+
+119
+00:07:43,484 --> 00:07:48,836
+The same answer as PyTorch and Keras, because the signal in the data is the same.
+
+120
+00:07:50,366 --> 00:07:55,396
+Quantization stores a model's weights as eight bit integers instead of thirty two
+
+121
+00:07:55,396 --> 00:07:59,556
+bit floats. This small helper measures a model's size in kilobytes.
+
+122
+00:08:00,006 --> 00:08:04,728
+In PyTorch, quantize dynamic converts every linear layer to int8,
+
+123
+00:08:04,728 --> 00:08:08,288
+with no retraining. Then we compare size and AUC.
+
+124
+00:08:08,738 --> 00:08:12,438
+In TensorFlow, we convert the Keras model to TensorFlow Lite,
+
+125
+00:08:12,438 --> 00:08:15,774
+the format for phones and edge devices, first in float,
+
+126
+00:08:15,774 --> 00:08:19,656
+and then with default optimisation, which quantizes the weights.
+
+127
+00:08:20,106 --> 00:08:23,875
+PyTorch goes from thirteen point one to seven point four kilobytes,
+
+128
+00:08:23,875 --> 00:08:25,338
+with exactly the same AUC.
+
+129
+00:08:25,338 --> 00:08:28,882
+TensorFlow Lite goes from twelve point five to seven kilobytes,
+
+130
+00:08:28,882 --> 00:08:33,046
+one point eight times smaller. Our model is tiny, but on a language model,
+
+131
+00:08:33,046 --> 00:08:36,140
+the same trick turns sixteen gigabytes into about four,
+
+132
+00:08:36,140 --> 00:08:39,290
+small enough for a store's handheld scanner, or a phone.
+
+133
+00:08:40,800 --> 00:08:44,543
+Here is the scorecard, built directly from those real outputs.
+
+134
+00:08:44,543 --> 00:08:49,435
+torch compile made inference faster. Keras three ran one model on three backends.
+
+135
+00:08:49,435 --> 00:08:52,877
+Quantization roughly halved model size. And on the right,
+
+136
+00:08:52,877 --> 00:08:55,775
+a fairness check we'll come back to in a moment.
+
+137
+00:08:57,300 --> 00:09:00,118
+Next, foundation models, and their smaller cousins.
+
+138
+00:09:00,568 --> 00:09:05,384
+A foundation model is trained once, on a huge amount of text, images or code.
+
+139
+00:09:05,384 --> 00:09:08,949
+Then you adapt it with a prompt, or a little fine tuning,
+
+140
+00:09:08,949 --> 00:09:11,013
+instead of training from scratch.
+
+141
+00:09:11,463 --> 00:09:16,025
+Small language models, from half a billion to around ten billion parameters,
+
+142
+00:09:16,025 --> 00:09:19,566
+are cheap, fast, and can run privately on your own machine.
+
+143
+00:09:20,016 --> 00:09:24,679
+Modern models are multimodal. One model can read text, look at images,
+
+144
+00:09:24,679 --> 00:09:26,011
+and listen to audio.
+
+145
+00:09:26,461 --> 00:09:30,485
+And open weight families, like Llama, Qwen, Gemma, Mistral and Phi,
+
+146
+00:09:30,485 --> 00:09:32,828
+let you download and run them yourself.
+
+147
+00:09:34,333 --> 00:09:38,187
+We load Qwen two point five, half a billion parameters,
+
+148
+00:09:38,187 --> 00:09:43,862
+with Hugging Face transformers on top of PyTorch. It runs on a normal laptop CPU.
+
+149
+00:09:44,312 --> 00:09:45,922
+Zero shot classification.
+
+150
+00:09:45,922 --> 00:09:50,107
+We simply ask the model whether a review is positive or negative,
+
+151
+00:09:50,107 --> 00:09:54,807
+and compare its scores for the two words. No RetailPulse training at all.
+
+152
+00:09:55,257 --> 00:10:00,582
+We test it on three hundred RetailPulse reviews, using the star rating as the truth.
+
+153
+00:10:01,032 --> 00:10:05,900
+And then on three brand new reviews it has never seen, including a tricky mixed one.
+
+154
+00:10:06,350 --> 00:10:10,952
+One hundred percent on our three hundred reviews. Our synthetic reviews are simple,
+
+155
+00:10:10,952 --> 00:10:15,277
+so expect lower scores on real ones. The new reviews are judged correctly too,
+
+156
+00:10:15,277 --> 00:10:19,435
+and the mixed one, a crushed box fixed fast by support, comes out positive.
+
+157
+00:10:19,435 --> 00:10:22,651
+In episode twelve we needed labelled data and fine tuning.
+
+158
+00:10:22,651 --> 00:10:25,645
+A foundation model gives you a strong start with none.
+
+159
+00:10:27,166 --> 00:10:32,659
+Next, agentic AI. An agent is a language model that does not just answer, it acts.
+
+160
+00:10:33,109 --> 00:10:34,793
+It starts with a goal, from a user.
+
+161
+00:10:35,243 --> 00:10:37,256
+The language model plans the next step.
+
+162
+00:10:37,706 --> 00:10:42,584
+It acts by calling a tool, like one of our models, a database query, or an API.
+
+163
+00:10:43,034 --> 00:10:45,805
+It observes the result, and loops back to plan again.
+
+164
+00:10:46,255 --> 00:10:50,542
+Guardrails keep it safe: only allowed tools, a step limit, and input checks.
+
+165
+00:10:50,992 --> 00:10:54,821
+And a human approves anything that costs money or affects a customer.
+
+166
+00:10:55,271 --> 00:10:59,522
+Plan, act, observe, repeated. And the tools are your own trusted code.
+
+167
+00:11:01,033 --> 00:11:05,821
+Part one, the tools. They are ordinary Python functions over our Gold table,
+
+168
+00:11:05,821 --> 00:11:09,602
+the reviews, and the PyTorch churn model from episode seven.
+
+169
+00:11:10,052 --> 00:11:14,520
+churn risk scores a customer, order history summarises recent orders,
+
+170
+00:11:14,520 --> 00:11:19,959
+and review mood averages their star ratings. The tools dictionary is the allow list.
+
+171
+00:11:19,959 --> 00:11:22,032
+The agent can call nothing else.
+
+172
+00:11:22,482 --> 00:11:23,698
+Part two, the brain.
+
+173
+00:11:23,698 --> 00:11:28,138
+The same small language model reads the question and the findings so far,
+
+174
+00:11:28,138 --> 00:11:33,247
+and we score each allowed option, so it can only pick a valid tool, or final answer.
+
+175
+00:11:33,697 --> 00:11:38,340
+Part three, the loop. Check the customer exists, then plan, act, and observe,
+
+176
+00:11:38,340 --> 00:11:39,727
+for at most four steps.
+
+177
+00:11:40,177 --> 00:11:44,610
+Finally, a simple business rule turns the findings into a recommendation,
+
+178
+00:11:44,610 --> 00:11:47,222
+and it always waits for a human to approve.
+
+179
+00:11:47,672 --> 00:11:51,486
+The agent checks churn risk, thirty one percent. Then order history:
+
+180
+00:11:51,486 --> 00:11:56,029
+no orders in ninety days, and the last one was a hundred and thirty six days ago.
+
+181
+00:11:56,029 --> 00:11:59,226
+Then reviews: three and a half stars. Its recommendation,
+
+182
+00:11:59,226 --> 00:12:03,713
+a ten percent retention coupon, is queued for human approval. That's agentic AI:
+
+183
+00:12:03,713 --> 00:12:06,798
+a language model orchestrating your own trusted models.
+
+184
+00:12:08,300 --> 00:12:13,140
+Responsible AI starts with measurement. We join Gold to customer details,
+
+185
+00:12:13,140 --> 00:12:15,925
+score the test set with our PyTorch model,
+
+186
+00:12:15,925 --> 00:12:19,439
+and offer a coupon to the top thirty percent by risk.
+
+187
+00:12:19,889 --> 00:12:25,053
+Then, for each loyalty tier and age band, we measure the AUC and the offer rate,
+
+188
+00:12:25,053 --> 00:12:27,570
+and compute the disparate impact ratio:
+
+189
+00:12:27,570 --> 00:12:30,475
+the lowest offer rate divided by the highest.
+
+190
+00:12:30,475 --> 00:12:33,702
+Below zero point eight fails the four fifths rule.
+
+191
+00:12:34,152 --> 00:12:38,521
+And we write a model card: what the model is for, its data, its features,
+
+192
+00:12:38,521 --> 00:12:42,949
+the features we excluded on purpose, like age and country, and its scores.
+
+193
+00:12:43,399 --> 00:12:48,321
+Every group gets offers between twenty nine and thirty one percent of the time.
+
+194
+00:12:48,321 --> 00:12:50,938
+The ratio is zero point nine four, a pass.
+
+195
+00:12:50,938 --> 00:12:55,300
+And the model card is saved next to the model, so anyone can audit it.
+
+196
+00:12:56,833 --> 00:12:59,633
+Governance is how a company trusts its models.
+
+197
+00:12:59,633 --> 00:13:02,372
+Here is a checklist for every model you ship.
+
+198
+00:13:02,822 --> 00:13:04,501
+Document it, with a model card.
+
+199
+00:13:04,951 --> 00:13:09,044
+Trace it. Lineage from Bronze, to Silver, to Gold, to the model version.
+
+200
+00:13:09,494 --> 00:13:12,947
+Monitor it for drift, fairness and accuracy over time,
+
+201
+00:13:12,947 --> 00:13:14,865
+as we did in episode eighteen.
+
+202
+00:13:15,315 --> 00:13:18,153
+Protect people's privacy, and mask personal data.
+
+203
+00:13:18,603 --> 00:13:24,145
+Know the rules, like the European Union AI Act, which sorts systems into risk tiers.
+
+204
+00:13:24,595 --> 00:13:27,749
+And keep a human in the loop for decisions that really matter.
+
+205
+00:13:29,266 --> 00:13:31,643
+Finally, your roadmap. What should you learn next?
+
+206
+00:13:33,166 --> 00:13:35,708
+Here is a practical path, in twelve steps.
+
+207
+00:13:35,708 --> 00:13:39,884
+Each step maps to episodes in this series, so you can always go back.
+
+208
+00:13:40,334 --> 00:13:44,722
+Start with foundations: Python and pandas, the core maths of vectors,
+
+209
+00:13:44,722 --> 00:13:48,092
+gradients and probability, and tensors with autograd.
+
+210
+00:13:48,542 --> 00:13:52,455
+Then core machine learning: strong baselines and honest metrics,
+
+211
+00:13:52,455 --> 00:13:56,981
+neural networks in both PyTorch and Keras, and tuning with explainability.
+
+212
+00:13:57,431 --> 00:14:00,734
+Then data at scale: SQL, PySpark and Delta Lake,
+
+213
+00:14:00,734 --> 00:14:04,726
+feature engineering without leakage, and training on GPUs.
+
+214
+00:14:05,176 --> 00:14:08,321
+And then production and generative AI: MLOps,
+
+215
+00:14:08,321 --> 00:14:12,653
+language models with retrieval and agents, and responsible AI.
+
+216
+00:14:13,103 --> 00:14:17,399
+Don't try to learn everything at once. Pick one step, build something real,
+
+217
+00:14:17,399 --> 00:14:18,601
+and move to the next.
+
+218
+00:14:20,133 --> 00:14:24,344
+The fastest way to learn is to build. Here are four portfolio projects.
+
+219
+00:14:24,794 --> 00:14:28,720
+Rebuild the RetailPulse pipeline on a public dataset, end to end.
+
+220
+00:14:29,170 --> 00:14:31,708
+Ship one model as a real app, with monitoring.
+
+221
+00:14:32,158 --> 00:14:35,410
+Build a small retrieval assistant over your own documents.
+
+222
+00:14:35,860 --> 00:14:39,863
+And share everything on GitHub, with a model card for each project.
+
+223
+00:14:39,863 --> 00:14:41,895
+Teaching is the best way to learn.
+
+224
+00:14:43,399 --> 00:14:45,223
+Let's recap this final episode.
+
+225
+00:14:45,673 --> 00:14:48,236
+We replayed the whole pipeline in one run,
+
+226
+00:14:48,236 --> 00:14:50,921
+and saw why data quality limits every model.
+
+227
+00:14:51,371 --> 00:14:54,895
+torch compile made inference one point three five times faster.
+
+228
+00:14:55,345 --> 00:15:00,272
+Keras three ran one model on three backends, and JAX trained with grad and jit.
+
+229
+00:15:00,722 --> 00:15:03,948
+Quantization halved model size, with the same accuracy.
+
+230
+00:15:04,398 --> 00:15:07,448
+A small language model read reviews zero shot,
+
+231
+00:15:07,448 --> 00:15:09,968
+and an agent used our models as tools.
+
+232
+00:15:10,418 --> 00:15:13,790
+And we checked fairness, wrote a model card, and mapped your roadmap.
+
+233
+00:15:14,240 --> 00:15:16,833
+That completes Machine Learning From Scratch.
+
+234
+00:15:16,833 --> 00:15:20,520
+You went from two petabytes of raw data, to clean Gold features,
+
+235
+00:15:20,520 --> 00:15:24,553
+to models in PyTorch and TensorFlow, to predictions on brand new data,
+
+236
+00:15:24,553 --> 00:15:27,722
+and the latest trends. Pick one step from your roadmap,
+
+237
+00:15:27,722 --> 00:15:29,393
+and start building this week.
+
+238
+00:15:30,899 --> 00:15:34,400
+Thanks for watching! If this episode helped you, hit the like button.
+
+239
+00:15:34,850 --> 00:15:37,225
+Subscribe to the channel and tap the bell,
+
+240
+00:15:37,225 --> 00:15:40,733
+so you never miss an episode of Machine Learning From Scratch.
+
+241
+00:15:41,183 --> 00:15:43,542
+Tell me in the comments what you want to build,
+
+242
+00:15:43,542 --> 00:15:47,206
+and share this video with a friend who is starting with machine learning.
+
+243
+00:15:47,656 --> 00:15:51,433
+All the code from today is linked in the description. Keep learning,
+
+244
+00:15:51,433 --> 00:15:53,377
+and I will see you in the next one.

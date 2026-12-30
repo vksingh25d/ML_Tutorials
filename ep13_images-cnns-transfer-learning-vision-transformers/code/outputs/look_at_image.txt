@@ -1,0 +1,8 @@
+PIL image: (128, 128) RGB
+NumPy: (128, 128, 3) uint8
+Pixel range: 40 to 213
+Top-left pixel (R, G, B): [208, 208, 208]
+PyTorch    C,H,W: (3, 128, 128) torch.float32
+TensorFlow H,W,C: (128, 128, 3) float32
+Numbers in one photo: 49,152
+60M photos = 2.9 trillion numbers

@@ -1,0 +1,6 @@
+Landing drop: data/landing/2025-01-07
+transactions.parquet   25,250 rows
+customers.parquet       1,500 new customers
+clickstream.json       60,000 events
+reviews.json            1,250 new reviews
+images/                   240 product photos

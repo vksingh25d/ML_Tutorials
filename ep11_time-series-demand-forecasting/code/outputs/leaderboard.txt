@@ -1,0 +1,11 @@
+              model  WAPE %  MAPE %
+          torch tcn    32.8    41.5
+  torch transformer    33.1    40.3
+          torch gru    33.1    40.5
+          keras tcn    33.3    41.1
+         torch lstm    33.4    39.5
+         keras lstm    33.6    39.4
+          keras gru    33.7    39.7
+  keras transformer    36.6    38.7
+baseline 4-week avg    38.7    50.0
+ baseline last year    48.4    60.0

@@ -1,0 +1,6 @@
+epoch  0  loss   62262.9
+epoch 20  loss   17043.1
+epoch 40  loss   17037.1
+epoch 60  loss   17037.1
+w 114.03  b 179.50
+$ per extra item: 34.02

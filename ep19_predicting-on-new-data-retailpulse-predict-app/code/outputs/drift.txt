@@ -1,0 +1,9 @@
+recency_days        0.525  DRIFT -> retrain
+frequency_90d       0.084  ok
+monetary_90d        0.048  ok
+avg_basket          0.004  ok
+return_rate         0.000  ok
+sessions_30d        2.532  DRIFT -> retrain
+tenure_days         0.146  watch
+review_sentiment    0.002  ok
+Mean churn risk now 31.5% | churn rate at training 39.5%

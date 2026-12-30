@@ -1,0 +1,84 @@
+{
+  "title": "PyTorch vs TensorFlow Keras: The Same Neural Network, Side by Side | ML From Scratch Ep 8",
+  "description": "Build the exact same churn-prediction neural network in TensorFlow and Keras that we built in PyTorch, then compare them line by line. In episode 8 you learn tf.data pipelines, the Keras Sequential and Functional APIs, compile() and fit(), callbacks (EarlyStopping, ModelCheckpoint, TensorBoard), saving a .keras model, and real PyTorch vs Keras results on RetailPulse customers.\n\nEpisode 8 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Feed data with tf.data\n- Build the model two ways\n- Train with compile, fit and callbacks\n- Compare PyTorch and Keras side by side\n\nWHY IT MATTERS\n- B1: find customers about to stop buying\n- Real teams use both frameworks\n- A saved Keras model, ready to scale\n\nCHAPTERS\n0:00 Intro\n0:27 Overview & Purpose\n1:31 Where we left off\n2:12 TensorFlow and Keras\n3:26 tf.data pipeline\n4:48 Sequential vs Functional\n6:13 compile, fit, callbacks\n8:13 PyTorch vs Keras\n9:21 Results compared\n11:21 Predict new customers\n12:11 Which to choose\n12:41 Recap\n13:21 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep08_same-network-tensorflow-keras/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#TensorFlow #Keras #PyTorch #MachineLearning #DeepLearning #Python",
+  "tags": [
+    "tensorflow tutorial",
+    "keras tutorial",
+    "pytorch vs tensorflow",
+    "pytorch vs keras",
+    "tf.data",
+    "keras functional api",
+    "keras sequential model",
+    "keras callbacks",
+    "tensorboard tutorial",
+    "churn prediction",
+    "neural network from scratch",
+    "machine learning course",
+    "ml for beginners",
+    "deep learning python",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:27",
+      "Overview & Purpose"
+    ],
+    [
+      "1:31",
+      "Where we left off"
+    ],
+    [
+      "2:12",
+      "TensorFlow and Keras"
+    ],
+    [
+      "3:26",
+      "tf.data pipeline"
+    ],
+    [
+      "4:48",
+      "Sequential vs Functional"
+    ],
+    [
+      "6:13",
+      "compile, fit, callbacks"
+    ],
+    [
+      "8:13",
+      "PyTorch vs Keras"
+    ],
+    [
+      "9:21",
+      "Results compared"
+    ],
+    [
+      "11:21",
+      "Predict new customers"
+    ],
+    [
+      "12:11",
+      "Which to choose"
+    ],
+    [
+      "12:41",
+      "Recap"
+    ],
+    [
+      "13:21",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 826.3
+}

@@ -1,0 +1,2 @@
+Logistic regression  ROC-AUC 0.6788  PR-AUC 0.6375  F1 0.552
+XGBoost              ROC-AUC 0.6800  PR-AUC 0.6419  F1 0.536

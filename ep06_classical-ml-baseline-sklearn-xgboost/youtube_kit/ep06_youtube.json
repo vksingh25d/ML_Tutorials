@@ -1,0 +1,106 @@
+{
+  "title": "Classical ML Baseline: scikit-learn & XGBoost for Churn | Machine Learning From Scratch Ep 6",
+  "description": "Before deep learning, build a baseline you can trust. In episode 6 we predict which RetailPulse customers will stop buying in the next 90 days with scikit-learn pipelines, logistic regression, random forests and XGBoost, measure them with precision, recall, F1, ROC-AUC and PR-AUC, and pick the threshold that cuts the cost of churn by 11%. Logistic regression is also built as one neuron in PyTorch and Keras.\n\nEpisode 6 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Load the Gold churn features\n- Train four classic models\n- Measure them the right way\n- Turn scores into business decisions\n\nWHY IT MATTERS\n- B1: find customers before they leave\n- A baseline tells you if deep learning is worth it\n- You leave with the score to beat\n\nCHAPTERS\n0:00 Intro\n0:13 Overview & Purpose\n1:25 Where we left off\n2:08 Load the Gold data\n2:59 What is a baseline\n3:43 Logistic regression\n5:25 Logistic regression in PyTorch & Keras\n6:51 Random forest & XGBoost\n8:38 Classification metrics\n9:36 Model comparison\n10:25 Confusion matrix\n10:57 ROC and PR curves\n11:29 Feature importance\n12:00 Threshold and business cost\n13:52 Results\n14:25 The baseline to beat\n14:45 Recap\n15:29 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep06_classical-ml-baseline-sklearn-xgboost/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#MachineLearning #XGBoost #ScikitLearn #PyTorch #TensorFlow #DataScience",
+  "tags": [
+    "scikit-learn tutorial",
+    "xgboost tutorial",
+    "churn prediction",
+    "logistic regression",
+    "random forest",
+    "gradient boosting",
+    "classification metrics",
+    "confusion matrix",
+    "roc auc",
+    "precision recall",
+    "threshold tuning",
+    "machine learning baseline",
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "machine learning course",
+    "ml for beginners",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:13",
+      "Overview & Purpose"
+    ],
+    [
+      "1:25",
+      "Where we left off"
+    ],
+    [
+      "2:08",
+      "Load the Gold data"
+    ],
+    [
+      "2:59",
+      "What is a baseline"
+    ],
+    [
+      "3:43",
+      "Logistic regression"
+    ],
+    [
+      "5:25",
+      "Logistic regression in PyTorch & Keras"
+    ],
+    [
+      "6:51",
+      "Random forest & XGBoost"
+    ],
+    [
+      "8:38",
+      "Classification metrics"
+    ],
+    [
+      "9:36",
+      "Model comparison"
+    ],
+    [
+      "10:25",
+      "Confusion matrix"
+    ],
+    [
+      "10:57",
+      "ROC and PR curves"
+    ],
+    [
+      "11:29",
+      "Feature importance"
+    ],
+    [
+      "12:00",
+      "Threshold and business cost"
+    ],
+    [
+      "13:52",
+      "Results"
+    ],
+    [
+      "14:25",
+      "The baseline to beat"
+    ],
+    [
+      "14:45",
+      "Recap"
+    ],
+    [
+      "15:29",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 954.43
+}

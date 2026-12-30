@@ -1,0 +1,96 @@
+{
+  "title": "Training at Scale: GPUs, Mixed Precision, DDP, FSDP & tf.distribute | PyTorch & TensorFlow Ep 9",
+  "description": "Your model trains on a laptop, but your business has 180 million customers. In episode 9 we take the RetailPulse churn model from Episodes 7 and 8 and scale it: device selection, float16 vs bfloat16, mixed precision (torch.autocast and Keras mixed_bfloat16), torch.compile and XLA, PyTorch DDP and FSDP, TensorFlow MirroredStrategy, a Spark to Parquet/TFRecord/WebDataset streaming handoff, and checkpoint/resume after a crash. All code is real and runs on a CPU, and the same code scales to GPU clusters.\n\nEpisode 9 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Pick the right device and number format\n- Speed up the math\n- Train on many devices\n- Feed the model and never lose a run\n\nWHY IT MATTERS\n- Real data does not fit on one laptop\n- Training time is money\n- You leave with one scalable training recipe\n\nCHAPTERS\n0:00 Intro\n0:24 Overview & Purpose\n1:21 Why scale\n2:20 Devices\n3:00 Precision\n3:47 AMP, compile and XLA\n5:42 DDP\n7:50 FSDP\n8:34 tf.distribute\n9:43 Spark handoff\n10:30 Streaming loaders\n12:06 Checkpointing\n13:09 The recipe\n13:39 Recap\n14:18 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep09_training-at-scale-gpus-mixed-precision-distributed/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#MachineLearning #PyTorch #TensorFlow #DistributedTraining #GPU #MLOps",
+  "tags": [
+    "pytorch distributed training",
+    "pytorch ddp tutorial",
+    "fsdp pytorch",
+    "tf.distribute",
+    "mirroredstrategy",
+    "mixed precision training",
+    "bfloat16",
+    "torch.compile",
+    "xla tensorflow",
+    "gpu training",
+    "webdataset",
+    "tfrecord",
+    "spark to pytorch",
+    "checkpointing pytorch",
+    "machine learning course",
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "ml for beginners",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    {
+      "time": "0:00",
+      "title": "Intro"
+    },
+    {
+      "time": "0:24",
+      "title": "Overview & Purpose"
+    },
+    {
+      "time": "1:21",
+      "title": "Why scale"
+    },
+    {
+      "time": "2:20",
+      "title": "Devices"
+    },
+    {
+      "time": "3:00",
+      "title": "Precision"
+    },
+    {
+      "time": "3:47",
+      "title": "AMP, compile and XLA"
+    },
+    {
+      "time": "5:42",
+      "title": "DDP"
+    },
+    {
+      "time": "7:50",
+      "title": "FSDP"
+    },
+    {
+      "time": "8:34",
+      "title": "tf.distribute"
+    },
+    {
+      "time": "9:43",
+      "title": "Spark handoff"
+    },
+    {
+      "time": "10:30",
+      "title": "Streaming loaders"
+    },
+    {
+      "time": "12:06",
+      "title": "Checkpointing"
+    },
+    {
+      "time": "13:09",
+      "title": "The recipe"
+    },
+    {
+      "time": "13:39",
+      "title": "Recap"
+    },
+    {
+      "time": "14:18",
+      "title": "Like & Subscribe"
+    }
+  ],
+  "runtime_s": 883.2
+}

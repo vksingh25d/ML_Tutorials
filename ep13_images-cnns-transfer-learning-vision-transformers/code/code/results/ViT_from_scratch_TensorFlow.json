@@ -1,0 +1,10 @@
+{
+  "model": "ViT from scratch",
+  "framework": "TensorFlow",
+  "params": 634377,
+  "train_min": 13.9,
+  "category_acc": 0.9647847959754052,
+  "defect_auc": 0.5395025298806528,
+  "defect_recall": 0.0,
+  "defect_precision": 0.0
+}

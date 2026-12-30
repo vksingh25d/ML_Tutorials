@@ -1,0 +1,5 @@
+gold.customer_features: 45,407 customers, churn rate 39.1%
+ customer_id  recency_days  frequency_90d  monetary_90d  avg_basket  return_rate  sessions_30d  tenure_days  review_sentiment  churned_next_90d
+           1         155.0            0.0           0.0       99.05          0.0           0.0          631             -0.17                 1
+           2          93.0            0.0           0.0       93.15          0.0           0.0          337              0.00                 0
+           3         165.0            0.0           0.0      101.09          0.0           0.0          958              0.00                 1

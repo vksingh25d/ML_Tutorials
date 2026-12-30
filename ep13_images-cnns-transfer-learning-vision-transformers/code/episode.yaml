@@ -1,0 +1,483 @@
+episode: 13
+title: "Unstructured Images: CNNs, Transfer Learning & Vision Transformers"
+short_title: "Computer Vision: CNNs, Transfer Learning & ViTs"
+subtitle: "Teach RetailPulse to spot damaged products, in PyTorch + TensorFlow"
+slug: images-cnns-transfer-learning-vision-transformers
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode thirteen: Unstructured Images. CNNs, Transfer Learning, and Vision Transformers."
+
+pronounce:
+  "ViTs": "V I Ts"
+  "ViT": "V I T"
+  "Grad-CAM": "Grad Cam"
+  "ResNet": "Res Net"
+  "EfficientNet": "Efficient Net"
+  "ImageNet": "Image Net"
+  "AUC": "A U C"
+  "JPEG": "jay peg"
+  "CNNs": "C N Ns"
+  "CNN": "C N N"
+  "DINO": "Dino"
+  "ConvNeXt": "Conv Next"
+  "YOLO": "yolo"
+  "CLIP": "clip"
+  "SKUs": "skews"
+  "SKU": "skew"
+  "ReLU": "rel you"
+  "DataLoader": "Data Loader"
+  "torchvision": "torch vision"
+
+overview:
+  title: "What you will learn today"
+  say: "Last time, in episode twelve, our models learned to read customer reviews. Today, they learn to see. We go back to the Silver layer from episode four, and add a new kind of unstructured data: product photos. Here is the overview."
+  points:
+    - {text: "Turn photos into tensors", sub: "Pixels, colour channels, and the 150 TB photo estate", icon: grid_on, color: cyan, say: "First, how a computer sees a photo: as a grid of numbers, a tensor."}
+    - {text: "Build gold.product_images with Spark", sub: "Ingest, validate, de-duplicate, resize, split by SKU", icon: workspace_premium, color: gold, say: "Second, we turn messy raw photos into a clean Gold table, with Spark and Python."}
+    - {text: "Train a CNN, transfer learning and a ViT", sub: "Every model twice: PyTorch and TensorFlow / Keras", icon: model_training, color: pink, say: "Third, we train three kinds of vision models: a convolutional network from scratch, a pretrained network with transfer learning, and a vision transformer. Each one in PyTorch, and in TensorFlow."}
+    - {text: "Explain with Grad-CAM, then predict", sub: "See where the model looks, score brand-new uploads", icon: visibility, color: green, say: "And finally, we look inside the model with Grad-CAM heatmaps, and use it on brand new product photos."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why does a retailer care about pictures?"
+  points:
+    - {text: "B4: Is the photo right? Is the item damaged?", sub: "Wrong photos and damaged stock drive returns and 1-star reviews", icon: image_search, color: orange, say: "Because of business question B4. Every week, vendors upload thousands of new product photos. Some show the wrong product, and some show items that are cracked, scratched or stained. Each one leads to returns and angry reviews."}
+    - {text: "60 million photos are too many to check by hand", sub: "A model checks every upload in milliseconds", icon: speed, color: cyan, say: "Sixty million photos are far too many for people to check by hand. A vision model can check every single upload in milliseconds."}
+    - {text: "Three ideas power modern computer vision", sub: "CNNs, transfer learning and Vision Transformers", icon: auto_awesome, color: violet, say: "And convolutional networks, transfer learning, and vision transformers are the three ideas behind almost every vision system today, from phone cameras to self driving cars."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Images as Data"
+    sub: "How a computer sees a product photo"
+    color: cyan
+    chapter: "Images as data"
+    say: "Let's start with the data. What is an image, to a computer?"
+
+  - type: stats
+    kicker: "The photo estate"
+    title: "RetailPulse product photos"
+    chapter: "Images as data"
+    color: orange
+    say: "At RetailPulse, product photos come from vendors, photo studios and warehouse cameras."
+    items:
+      - {value: "60", unit: "M", label: "Product photos", sub: "Catalog, vendor and warehouse shots", icon: photo_library, color: orange, say: "There are about sixty million of them,"}
+      - {value: "150", unit: "TB", label: "of JPEG files", sub: "Part of the image estate from Ep 1", icon: storage, color: yellow, say: "taking up about a hundred and fifty terabytes of JPEG files."}
+      - {value: "12,360", label: "Photos in our sample", sub: "Same layout and problems, seed 42", icon: laptop_mac, color: cyan, say: "On our laptop, the RetailPulse generator creates a sample of twelve thousand three hundred and sixty photos, with the same layout, and the same problems."}
+      - {value: "8", label: "Product categories", sub: "Damage labelled by warehouse QA", icon: category, color: violet, say: "Each photo shows one product from eight categories, and warehouse inspectors have labelled which ones are damaged."}
+
+  - type: image
+    kicker: "The task"
+    title: "Which product is it? Is it damaged?"
+    chapter: "Images as data"
+    color: pink
+    image: assets/sample_photos.png
+    say: "Here is what our models will see. The top row shows healthy products, one from each category. The bottom row shows damaged ones: a cracked phone, a scratched shirt, a dented mug, a stained bottle, a chipped can. Some damage is obvious, and some is tiny. For every photo, our models must answer two questions: which product is this, and is it damaged?"
+
+  - type: code
+    kicker: "Step 1 · Pixels"
+    title: "A photo is just a tensor"
+    chapter: "Images as data"
+    color: cyan
+    file: code/look_at_image.py
+    output_file: outputs/look_at_image.txt
+    steps:
+      - {lines: "1-5", say: "Let's open one photo in Python. We import NumPy, pandas, PyTorch, TensorFlow, and Pillow, the standard Python library for images."}
+      - {lines: "7-9", say: "We read the Gold table, which we will build in a minute, and open the first photo."}
+      - {lines: "11-14", say: "NumPy turns it into an array: height, width, and three colour channels, red, green and blue. Each pixel is three numbers from zero to two hundred and fifty five."}
+      - {lines: "16-19", say: "Now an important difference. PyTorch wants channels first: colour, height, width. TensorFlow keeps channels last: height, width, colour. We also divide by two hundred and fifty five, so every number sits between zero and one."}
+      - {lines: "21-22", say: "Finally, let's count the numbers."}
+      - {output: true, say: "Here is the real output. A hundred and twenty eight by a hundred and twenty eight pixels, with three channels. That is forty nine thousand numbers for one small photo. For sixty million photos, it is almost three trillion numbers. That is why images need special models, and special pipelines."}
+
+  - type: section
+    number: "02"
+    title: "From Bronze Photos to a Gold Table"
+    sub: "Ingest, validate, de-duplicate, resize, split"
+    color: gold
+    chapter: "Bronze to Gold images"
+    say: "Next, let's turn these raw files into clean, model ready data."
+
+  - type: diagram
+    kicker: "The image pipeline"
+    title: "The medallion layers, for photos"
+    chapter: "Bronze to Gold images"
+    color: gold
+    say: "Photos follow the same medallion journey as our tables did in episodes three, four and five."
+    nodes:
+      - {label: "Raw uploads", sub: "Vendors, studios, warehouses", icon: cloud_upload, color: muted, say: "Raw uploads arrive from vendors, studios and warehouses."}
+      - {label: "Bronze", sub: "Binary files + metadata, Spark", icon: inventory_2, color: bronze, say: "Bronze keeps every file exactly as it arrived, using Spark."}
+      - {label: "Validate", sub: "Decode, drop corrupt and tiny", icon: rule, color: red, say: "Then we validate. Every file must decode, and be big enough to be useful."}
+      - {label: "De-duplicate", sub: "Same bytes = same MD5 hash", icon: content_copy, color: violet, say: "We remove exact duplicates, using a fingerprint of the bytes, called an M D 5 hash."}
+      - {label: "Standardise", sub: "RGB colour, 128 x 128 pixels", icon: aspect_ratio, color: silver, say: "We standardise every photo to colour, and to one size."}
+      - {label: "Gold", sub: "gold.product_images", icon: workspace_premium, color: gold, say: "And we write the Gold table: gold dot product images."}
+    caption: "Split by SKU: photos of one product never land in both train and test"
+    caption_say: "One more rule, from episode five. We split by product, not by photo. If the same product appeared in training and in testing, the test score would be a lie. That is data leakage."
+
+  - type: code
+    kicker: "Step 2 · Bronze with Spark"
+    title: "Ingest photos at petabyte scale"
+    chapter: "Bronze to Gold images"
+    color: bronze
+    file: code/spark_images.py
+    output_file: outputs/spark_images.txt
+    steps:
+      - {lines: "1-4", say: "With sixty million files, one laptop is not enough. So Bronze ingestion uses PySpark, from episode three."}
+      - {lines: "6-10", say: "Spark's binary file reader loads every JPEG as raw bytes, together with its path, size, and timestamp. On a cluster, you only change this path to cloud storage."}
+      - {lines: "12-14", say: "We extract the image ID from the path, and compute an M D 5 fingerprint of each file."}
+      - {lines: "15-19", say: "Then we count the files, the total size, and the unique fingerprints."}
+      - {lines: "21-23", say: "And we save everything as a Bronze table. In production, that is a Delta table."}
+      - {output: true, say: "Real output: twelve thousand three hundred and sixty files, thirty one megabytes, but only twelve thousand unique fingerprints. So three hundred and sixty files are exact copies. Spark also split the work into hundreds of partitions. That is exactly how the same code scales to a hundred and fifty terabytes."}
+
+  - type: code
+    kicker: "Step 3 · Silver and Gold"
+    title: "Clean the photos, build the Gold table"
+    chapter: "Bronze to Gold images"
+    color: silver
+    file: code/silver_gold_images.py
+    output_file: outputs/silver_gold_images.txt
+    steps:
+      - {lines: "9-12", say: "Now Silver and Gold, in plain Python, on our sample. We load the Bronze labels from warehouse inspection, and the clean product table from episode four."}
+      - {lines: "14-20", say: "This function opens every photo and fully decodes it. If decoding fails, the file is corrupt. It also returns the fingerprint, the colour mode, and the shortest side."}
+      - {lines: "22-33", say: "Then four simple rules. Drop corrupt files, tiny thumbnails, exact duplicates, and photos with no inspection label. Black and white photos are kept, but converted to colour."}
+      - {lines: "35-40", say: "Every surviving photo is resized to a hundred and twenty eight pixels square, and saved in the Gold folder."}
+      - {lines: "42-52", say: "We join the category from the product table, and split by SKU: seventy percent of products for training, fifteen for validation, and fifteen for testing."}
+      - {output: true, say: "Real output. A hundred and twenty five corrupt files, sixty six tiny thumbnails, three hundred and fifty five duplicates, the other five copies were of broken files, and a hundred and twenty three photos with no label. We end with eleven thousand seven hundred and four clean photos of four thousand five hundred and fourteen products. About eighteen percent of them are damaged."}
+
+  - type: section
+    number: "03"
+    title: "Feeding Photos to a Model"
+    sub: "Datasets, loaders and data augmentation"
+    color: violet
+    chapter: "Loaders & augmentation"
+    say: "Next, we need to feed these photos to a model, in batches."
+
+  - type: code_compare
+    kicker: "Step 4 · Data pipelines"
+    title: "PyTorch DataLoader vs tf.data"
+    chapter: "Loaders & augmentation"
+    color: violet
+    left: {file: code/data_torch.py, label: "PyTorch"}
+    right: {file: code/data_tf.py, label: "TensorFlow / Keras"}
+    say: "Both frameworks do the same three jobs: read a photo, transform it, and group photos into batches."
+    steps:
+      - {side: left, lines: "11-17", say: "In PyTorch, torchvision transforms describe what happens to each photo. During training only, we flip it, rotate it a little, and change its brightness and contrast. Then we convert it to a tensor, and normalise it."}
+      - {side: right, lines: "9-14", say: "In Keras, the same augmentations are layers: random flip, random rotation, random brightness, and random contrast."}
+      - {side: left, lines: "19-32", say: "A PyTorch Dataset knows how many photos there are, and how to load photo number i, with its two labels: the category, and the damage flag."}
+      - {side: right, lines: "16-26", say: "In TensorFlow, a tf.data pipeline starts from the list of file paths and labels, and decodes each JPEG."}
+      - {side: left, lines: "34-37", say: "A DataLoader shuffles the training data, and builds batches of sixty four photos, using background workers."}
+      - {side: right, lines: "27-34", say: "tf.data does the same with shuffle, map, batch, and prefetch, which prepares the next batch while the model is still busy."}
+
+  - type: image
+    kicker: "Data augmentation"
+    title: "One photo, many training examples"
+    chapter: "Loaders & augmentation"
+    color: violet
+    image: assets/augmentations.png
+    say: "This is data augmentation. Every time the model sees a photo, it sees a slightly different version. That teaches it that a scratch is still a scratch, even when the shirt is rotated or the light changes. It is free extra training data."
+    notes:
+      - {text: "Flip and rotate", icon: rotate_right, say: "We flip, and rotate a little,"}
+      - {text: "Brightness and contrast", icon: brightness_6, say: "and change brightness and contrast,"}
+      - {text: "Training data only", icon: school, say: "but only on training data. Validation and test photos stay untouched, so the scores stay honest."}
+      - {text: "One batch: 64x3x96x96 in PyTorch, 64x96x96x3 in TF", icon: view_module, say: "Running both pipelines gives one batch of sixty four photos, at ninety six by ninety six pixels: channels first in PyTorch, and channels last in TensorFlow."}
+
+  - type: section
+    number: "04"
+    title: "A CNN From Scratch"
+    sub: "Convolutional neural networks"
+    color: pink
+    chapter: "CNN from scratch"
+    say: "Now, our first vision model: a convolutional neural network, or CNN."
+
+  - type: cards
+    kicker: "How a CNN sees"
+    title: "Convolutions in plain English"
+    chapter: "CNN from scratch"
+    color: pink
+    columns: 2
+    say: "A plain neural network, like the one from episode seven, would treat all twenty seven thousand pixel values as unrelated inputs. A CNN is smarter. It looks at small neighbourhoods of pixels."
+    items:
+      - {text: "A filter slides over the photo", sub: "A 3x3 window of learned weights", icon: filter_center_focus, color: cyan, say: "A filter is a tiny three by three window of learned weights. It slides across the photo, and lights up wherever it finds its pattern."}
+      - {text: "Feature maps", sub: "Where each pattern appears", icon: layers, color: violet, say: "The result is a feature map: a picture of where that pattern appears. Many filters give many feature maps."}
+      - {text: "Pooling shrinks", sub: "Keeps the strongest signals", icon: compress, color: orange, say: "Pooling shrinks each map and keeps the strongest signals, so the next layer sees a wider area."}
+      - {text: "Layers build up meaning", sub: "Edges, then textures, then shapes", icon: stacked_bar_chart, color: green, say: "Stack a few of these blocks, and the network goes from edges, to textures, to whole shapes, like a crack across a phone screen."}
+
+  - type: code_compare
+    kicker: "Step 5 · The model"
+    title: "The same CNN, in PyTorch and Keras"
+    chapter: "CNN from scratch"
+    color: pink
+    left: {file: code/models_torch.py, label: "PyTorch"}
+    right: {file: code/models_keras.py, label: "TensorFlow / Keras"}
+    say: "Here is our CNN, in both frameworks."
+    steps:
+      - {side: left, lines: "6-9", say: "One block is a convolution with three by three filters, batch normalisation to keep the numbers stable, a ReLU activation, and max pooling, which halves the size."}
+      - {side: right, lines: "11-24", say: "In Keras, it is the same four layers: Conv 2 D, batch normalisation, ReLU, and max pooling. And we stack four blocks the same way."}
+      - {side: left, lines: "12-19", say: "Four blocks, with sixteen, thirty two, sixty four, and a hundred and twenty eight filters. Then global max pooling keeps the strongest signal anywhere in the photo, which is perfect for spotting a small scratch."}
+      - {side: left, lines: "21-23", say: "And here is a new idea: two heads. One shared body, and two outputs. One head predicts the category, the other predicts the chance of damage. This is called multi task learning."}
+      - {side: right, lines: "5-8", say: "Keras does the same with the functional API: one input, and a dictionary with two named outputs."}
+
+  - type: code
+    kicker: "Step 6 · Train in PyTorch"
+    layout: stack
+    title: "The training loop, written once"
+    chapter: "CNN from scratch"
+    color: torch
+    file: code/torch_loop.py
+    output_file: outputs/train_cnn_torch.txt
+    run: "python train_cnn_torch.py"
+    steps:
+      - {lines: "10-13", say: "To train in PyTorch, we write the loop ourselves, once, and reuse it for every PyTorch model today. Train mode switches on things like batch norm updates, only while we are learning."}
+      - {lines: "14-18", say: "For each batch, the model returns two outputs, and we add two losses: cross entropy for the category, and binary cross entropy for damage."}
+      - {lines: "19-22", say: "Then the three lines you know from episode seven: zero the gradients, backpropagate, and take an optimiser step."}
+      - {lines: "31-39", say: "The fit function runs the epochs. After each one, it checks the validation photos: category accuracy, and damage A U C. Remember, an A U C of one is a perfect ranking, and zero point five is a coin flip."}
+      - {output: true, say: "Here is the real output: eight epochs on a CPU. On test photos the model has never seen, category accuracy is ninety nine point nine percent. Telling a phone from a shoe is easy. Damage is harder: an A U C of zero point eight eight. At a fifty percent threshold it catches sixty one percent of damaged items, and when it says damaged, it is right ninety percent of the time."}
+
+  - type: code
+    kicker: "Step 7 · Train in Keras"
+    layout: stack
+    title: "compile() and fit(), with two outputs"
+    chapter: "CNN from scratch"
+    color: tf
+    file: code/train_cnn_keras.py
+    output_file: outputs/train_cnn_keras.txt
+    steps:
+      - {lines: "7-9", say: "In Keras, we build the same model, with the same seed."}
+      - {lines: "10-16", say: "Compile takes one loss per output, by name: sparse categorical cross entropy for the category, and binary cross entropy for damage. Plus a metric for each head."}
+      - {lines: "17-20", say: "Then fit runs the whole training loop for us, for eight epochs. A small callback prints one line per epoch, in the same format as PyTorch."}
+      - {output: true, say: "Keras reaches the same ninety nine point nine percent category accuracy, and a damage A U C of zero point eight three. Recall is lower, forty percent, because random start points and default settings differ. Two frameworks, one idea, about one hundred thousand parameters each. Now, can borrowed knowledge do better?"}
+
+  - type: section
+    number: "05"
+    title: "Transfer Learning"
+    sub: "Start from a model that has seen millions of photos"
+    color: green
+    chapter: "Transfer learning"
+    say: "Our CNN learned everything from zero, from about eight thousand photos. But what if we could start from a model that has already seen millions?"
+
+  - type: cards
+    kicker: "The idea"
+    title: "Reuse what a big model already knows"
+    chapter: "Transfer learning"
+    color: green
+    columns: 2
+    say: "That is transfer learning."
+    items:
+      - {text: "Pretrained on ImageNet", sub: "1.2M photos, 1,000 classes", icon: public, color: cyan, say: "Models like ResNet and EfficientNet were trained on ImageNet: one point two million photos, in a thousand classes. Their layers already know edges, textures and shapes."}
+      - {text: "Swap the head", sub: "Drop 1,000 classes, add our two heads", icon: swap_horiz, color: violet, say: "We remove their old thousand class head, and attach our own two heads."}
+      - {text: "Stage 1: freeze, train the heads", sub: "The backbone stays fixed", icon: ac_unit, color: blue, say: "Stage one: we freeze the pretrained backbone, so its weights cannot change, and train only the new heads."}
+      - {text: "Stage 2: fine-tune the top", sub: "Unfreeze the last layers, tiny learning rate", icon: tune, color: orange, say: "Stage two: we unfreeze the top layers, and fine tune them with a learning rate ten times smaller, so we adjust the knowledge without destroying it."}
+
+  - type: code_compare
+    kicker: "Step 8 · Transfer learning"
+    title: "ResNet-18 in PyTorch, EfficientNet-B0 in Keras"
+    chapter: "Transfer learning"
+    color: green
+    left: {file: code/train_transfer_torch.py, label: "PyTorch"}
+    right: {file: code/train_transfer_keras.py, label: "TensorFlow / Keras"}
+    say: "We use two famous pretrained families: ResNet eighteen from torchvision, and EfficientNet B zero from Keras applications."
+    steps:
+      - {side: left, lines: "7-9", say: "In PyTorch, our ProductResNet class loads ResNet eighteen with its ImageNet weights, and swaps the final layer for our two heads."}
+      - {side: right, lines: "8-12", say: "In Keras, EfficientNet B zero comes from keras dot applications, again without its top layer."}
+      - {side: left, lines: "11-16", say: "Stage one in PyTorch: set requires grad to false on every backbone weight, and give the optimiser only the head weights."}
+      - {side: right, lines: "14-17", say: "In Keras, it is one line: base dot trainable equals false. Then compile, and fit for one epoch."}
+      - {side: left, lines: "18-23", say: "Stage two: unfreeze the last residual block, layer four, and fine tune with a learning rate of one in ten thousand."}
+      - {side: right, lines: "19-24", say: "In Keras, we unfreeze the top thirty layers, but keep batch normalisation frozen. That is a common trick that keeps fine tuning stable."}
+
+  - type: code
+    kicker: "Step 9 · Fine-tune in PyTorch"
+    layout: stack
+    title: "ResNet-18 with two new heads: real output"
+    chapter: "Transfer learning"
+    color: torch
+    file: code/models_torch.py
+    output_file: outputs/train_transfer_torch.txt
+    run: "python train_transfer_torch.py"
+    steps:
+      - {lines: "26-33", say: "Here is the ProductResNet class. torchvision downloads the pretrained weights, and nn dot Identity removes the old head."}
+      - {lines: "35-37", say: "The forward pass follows the same pattern as our CNN: one body, two heads."}
+      - {output: true, say: "Here is the PyTorch result. Epoch one trains only the new heads, and damage A U C is zero point six five. Unfreezing the top layers lifts it to zero point eight eight on validation. On the test photos: one hundred percent category accuracy, and a damage A U C of zero point eight six, just below our scratch CNN. Transfer learning is not magic: ImageNet photos look very different from our product shots, and three epochs is short."}
+
+  - type: code
+    kicker: "Step 10 · Fine-tune in Keras"
+    layout: stack
+    title: "EfficientNet-B0 with two new heads: real output"
+    chapter: "Transfer learning"
+    color: tf
+    file: code/models_keras.py
+    output_file: outputs/train_transfer_keras.txt
+    run: "python train_transfer_keras.py"
+    steps:
+      - {lines: "27-36", say: "And the Keras version: EfficientNet B zero, global average pooling, dropout, and our two heads."}
+      - {output: true, say: "EfficientNet in Keras does better. After one frozen epoch and two fine tuning epochs, the test damage A U C reaches zero point nine one, the best so far, with one hundred percent category accuracy. A model that learned from a million photos, adapted to our shop in three epochs."}
+
+  - type: section
+    number: "06"
+    title: "Vision Transformers"
+    sub: "The transformer from episode 12, for images"
+    color: blue
+    chapter: "Vision Transformer"
+    say: "Now the newest of the three ideas: the vision transformer, or ViT."
+
+  - type: diagram
+    kicker: "How a ViT sees"
+    title: "A photo becomes a sentence of patches"
+    chapter: "Vision Transformer"
+    color: blue
+    say: "In episode twelve, a transformer read a review as a sequence of words. A vision transformer reads a photo the same way."
+    nodes:
+      - {label: "Photo", sub: "96 x 96 pixels", icon: image, color: cyan, say: "Take a photo,"}
+      - {label: "Patches", sub: "6 x 6 = 36 squares of 16 px", icon: grid_view, color: violet, say: "and cut it into thirty six squares, called patches. Each patch is like a word."}
+      - {label: "Embed + position", sub: "128 numbers per patch", icon: pin_drop, color: pink, say: "Each patch becomes a vector of a hundred and twenty eight numbers, plus a position vector, so the model knows where the patch came from."}
+      - {label: "Self-attention x 4", sub: "Every patch looks at every other", icon: hub, color: orange, say: "Then self attention, four times. Every patch looks at every other patch, and decides which ones matter. A crack on the left can relate to the screen on the right."}
+      - {label: "Pool", sub: "Average all patches", icon: merge_type, color: green, say: "We average all the patches into one summary,"}
+      - {label: "Two heads", sub: "Category + damage", icon: call_split, color: yellow, say: "and feed our familiar two heads."}
+    caption: "Same transformer idea as episode 12: patches are the words"
+
+  - type: code_compare
+    kicker: "Step 11 · ViT"
+    title: "A tiny Vision Transformer, in both frameworks"
+    chapter: "Vision Transformer"
+    color: blue
+    left: {file: code/models_torch.py, label: "PyTorch"}
+    right: {file: code/models_keras.py, label: "TensorFlow / Keras"}
+    say: "Here is a tiny ViT, small enough to train on a laptop."
+    steps:
+      - {side: left, lines: "40-45", say: "In PyTorch, a convolution with a sixteen by sixteen kernel and a stride of sixteen is a neat trick. It cuts the photo into patches, and embeds each one, in a single line. The position vectors are learnable parameters."}
+      - {side: left, lines: "46-52", say: "PyTorch has a ready made transformer encoder layer. We stack four of them."}
+      - {side: right, lines: "39-56", say: "Keras gives us multi head attention as a layer, so we write one encoder block ourselves: layer norm, self attention, and a small feed forward network, each with a skip connection."}
+      - {side: right, lines: "59-69", say: "Then the model: patches, positions, four blocks, pooling, and the same two heads."}
+      - {side: left, lines: "54-59", say: "Back in PyTorch, the forward pass reads just like the diagram: patches, positions, attention, pool."}
+
+  - type: code
+    kicker: "Step 12 · Train the ViT"
+    title: "A ViT from scratch: real output"
+    chapter: "Vision Transformer"
+    color: blue
+    file: code/train_vit_torch.py
+    output_file: outputs/train_vit_torch.txt
+    term_min_font: 13
+    steps:
+      - {lines: "7-12", say: "We train it with the same loop and the same data, for ten epochs."}
+      - {output: true, say: "Here is the honest result. The ViT learns the categories: ninety eight percent on test photos. But damage? An A U C of zero point six, barely better than a coin flip, and it almost never flags a damaged item. A transformer has no built-in idea that nearby pixels belong together. It must learn that from data, and eight thousand photos is not enough. That is why real Vision Transformers are pretrained on millions of images first, then fine tuned, just like our ResNet."}
+
+  - type: section
+    number: "07"
+    title: "Results, Explainability & Predictions"
+    sub: "Which model wins, and can we trust it?"
+    color: yellow
+    chapter: "Results"
+    say: "Six models trained. Time for the results."
+
+  - type: table
+    kicker: "Actual results"
+    title: "Six models, same unseen test products"
+    chapter: "Results"
+    color: yellow
+    columns: ["Model", "Framework", "Category acc.", "Damage AUC", "Damage recall"]
+    column_colors: [muted, cyan, green, yellow, orange]
+    say: "Here are all six models, scored on test products that none of them saw in training."
+    rows:
+      - {cells: ["EfficientNet-B0 transfer", "Keras", "100.0%", "0.914", "51.3%"], say: "The winner is EfficientNet B zero, fine tuned in Keras, with a damage A U C of zero point nine one."}
+      - {cells: ["CNN from scratch", "PyTorch", "99.9%", "0.883", "61.4%"], say: "Our tiny scratch CNN in PyTorch comes second, at zero point eight eight, with the best recall, and about one hundredth of the parameters."}
+      - {cells: ["ResNet-18 transfer", "PyTorch", "100.0%", "0.857", "52.9%"], say: "ResNet eighteen and the Keras CNN follow, at zero point eight six and zero point eight three. Every model nails the category. Damage is where they differ."}
+      - {cells: ["CNN from scratch", "Keras", "99.9%", "0.831", "39.6%"]}
+      - {cells: ["ViT from scratch", "PyTorch", "98.0%", "0.604", "0.3%"], say: "And the tiny ViTs come last: good at categories, nearly blind to damage. The lesson: on small data, use convolutions, and borrow pretrained knowledge."}
+      - {cells: ["ViT from scratch", "Keras", "96.5%", "0.540", "0.0%"]}
+
+  - type: code_compare
+    kicker: "Step 13 · Explainable AI"
+    title: "Grad-CAM: where is the model looking?"
+    chapter: "Grad-CAM"
+    color: red
+    left: {file: code/gradcam_torch.py, label: "PyTorch"}
+    right: {file: code/gradcam_keras.py, label: "TensorFlow / Keras"}
+    say: "A good score is not enough. We want to know why the model says damaged. Grad-CAM answers that with a heatmap."
+    steps:
+      - {side: left, lines: "12-15", say: "In PyTorch, a forward hook saves the last convolutional feature maps of our fine tuned ResNet."}
+      - {side: right, lines: "10-12", say: "In Keras, we build a second model that outputs those maps, and the damage score, together."}
+      - {side: left, lines: "22-27", say: "Then autograd gives the gradient of the damage score with respect to every map. Averaging it gives each map an importance weight, and the weighted sum is the heatmap."}
+      - {side: right, lines: "19-25", say: "TensorFlow does the same with gradient tape. Same math, same kind of heatmap."}
+
+  - type: image
+    kicker: "Grad-CAM heatmaps"
+    title: "Red = pixels that pushed the damage score up"
+    chapter: "Grad-CAM"
+    color: red
+    image: assets/gradcam.png
+    say: "Top row: six damaged test photos. Below them, the heatmaps from each framework. Red means those pixels pushed the damage score up. Both models look at the product, not the background, and on the ball, the toy blocks and the grocery can, the heat sits over the crack. The maps are blurry because the last layer is only a three by three grid. And on the beauty bottle, both models stare at the cap, not the scratch: a clue that we need more damaged bottle photos. That is why we explain a model before we trust it."
+
+  - type: code
+    kicker: "Step 14 · Predict"
+    title: "Score brand-new vendor uploads"
+    chapter: "Predict on new photos"
+    color: green
+    file: code/predict_new.py
+    output_file: outputs/predict_new.txt
+    layout: stack
+    steps:
+      - {lines: "13-20", say: "Finally, the real job. Eight brand new uploads, for products the models have never seen. One of them is listed as a book, but the photo shows a phone."}
+      - {lines: "22-27", say: "We load the fine tuned PyTorch model, and score the batch."}
+      - {lines: "29-31", say: "We load the Keras model too."}
+      - {lines: "33-38", say: "Then a simple business rule. If the average damage probability is above one half, hold the item. If the predicted category does not match the listing, fix the listing. Otherwise, publish."}
+      - {output: true, say: "And here are the real decisions. The stained shirt and the cracked grocery item are held. The book listing with a phone photo is flagged to fix. Five items are published. One mistake: the last book has a small chip, and both models scored it below ten percent, so it was published. Seven out of eight right. In production, we would lower the threshold to catch more damage, and send borderline items to a human reviewer."}
+
+  - type: cards
+    kicker: "At scale"
+    title: "From our laptop to 60 million photos"
+    chapter: "Scaling & trends"
+    color: cyan
+    columns: 2
+    say: "Everything we did today scales up, with tools from other episodes."
+    items:
+      - {text: "Store photos as shards", sub: "WebDataset / TFRecord files of ~1 GB", icon: folder_zip, color: cyan, say: "Store photos in large shard files, like WebDataset or TFRecord, so G P Us never wait for millions of tiny files."}
+      - {text: "Train on GPUs", sub: "Mixed precision + DDP, episode 9", icon: memory, color: violet, say: "Train on G P Us, with mixed precision and distributed data parallel, from episode nine."}
+      - {text: "Score in batch with Spark", sub: "A pandas UDF over the Bronze table", icon: bolt, color: yellow, say: "Score the whole catalogue in batch, with a Spark pandas function, every night."}
+      - {text: "Serve and monitor", sub: "ONNX, TorchServe, TF Serving, episode 18", icon: monitor_heart, color: green, say: "And serve new uploads in real time, with drift monitoring, in episode eighteen."}
+
+  - type: cards
+    kicker: "Latest trends"
+    title: "What's new in computer vision"
+    chapter: "Scaling & trends"
+    color: violet
+    columns: 2
+    say: "And here is where computer vision is heading right now."
+    items:
+      - {text: "Foundation backbones", sub: "DINOv2, ConvNeXt: even better transfer learning", icon: foundation, color: cyan, say: "Foundation backbones like DINO version two, and ConvNeXt, trained on hundreds of millions of images, make transfer learning even stronger."}
+      - {text: "Vision-language models", sub: "CLIP and multimodal LLMs: zero-shot labels", icon: forum, color: violet, say: "Vision language models like CLIP can label photos with no training at all. We will use them in episode seventeen."}
+      - {text: "Detection and segmentation", sub: "YOLO boxes the damage, SAM outlines it", icon: crop_free, color: orange, say: "Detection models like YOLO draw a box around the damage, and Segment Anything outlines it, pixel by pixel."}
+      - {text: "Edge AI", sub: "Quantised models on phones and cameras", icon: phone_iphone, color: green, say: "And edge AI runs small, quantised models directly on warehouse cameras and phones."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Photos are tensors: C,H,W in PyTorch, H,W,C in TensorFlow", say: "Photos are tensors, channels first in PyTorch, and channels last in TensorFlow."}
+      - {text: "gold.product_images: 11,704 clean photos, split by SKU", say: "We built a clean Gold image table with Spark and Python, split by product."}
+      - {text: "A two-headed CNN from scratch, in both frameworks", say: "We trained a two headed CNN from scratch, in both frameworks."}
+      - {text: "Transfer learning with ResNet-18 and EfficientNet-B0", say: "We fine tuned ResNet eighteen and EfficientNet B zero with transfer learning."}
+      - {text: "A tiny Vision Transformer, and Grad-CAM to explain", say: "We built a vision transformer, and used Grad-CAM to see where the models look."}
+      - {text: "New uploads scored: publish, hold, or fix the listing", say: "And we scored brand new uploads, with a clear business action for each one."}
+    handoff: "gold.product_images + product_vision_torch.pt + product_vision_keras.keras"
+    handoff_say: "You now have a Gold image table, and two product vision models. In episode fourteen, we switch to unsupervised learning: finding customer segments and fraud, with no labels at all. And in episode nineteen, these vision models go into the RetailPulse Predict app."
+
+thumbnail:
+  lines: ["COMPUTER", "*VISION*", "CNN + VIT"]
+  chips: [["EP 13 · IMAGES", [167, 139, 250]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Can AI spot a damaged product from a single photo?"
+    - "In episode thirteen, we build a CNN from scratch, in PyTorch and TensorFlow."
+    - "Then we fine tune ResNet and EfficientNet with transfer learning."
+    - "We train a vision transformer, then use Grad-CAM to see where our models look."
+    - "Full episode on the channel. Subscribe for all twenty episodes!"
+  points:
+    - "A CNN from scratch, PyTorch + Keras"
+    - "Transfer learning: ResNet & EfficientNet"
+    - "Vision Transformer + Grad-CAM"
+
+youtube:
+  title: "Computer Vision From Scratch: CNNs, Transfer Learning & Vision Transformers | PyTorch & TensorFlow Ep 13"
+  hook: "Teach a model to see. In episode 13 we turn RetailPulse product photos into a clean Gold table with Spark, train a two-headed CNN from scratch, fine-tune ResNet-18 and EfficientNet-B0 with transfer learning, and build a Vision Transformer, all in both PyTorch and TensorFlow. Then Grad-CAM shows where the models look, and we score brand-new vendor uploads."
+  tags: ["computer vision tutorial", "cnn pytorch", "cnn keras tensorflow", "transfer learning", "vision transformer", "vit from scratch", "grad-cam", "image classification", "defect detection", "resnet", "efficientnet", "data augmentation", "multi-task learning"]
+  hashtags: ["#ComputerVision", "#PyTorch", "#TensorFlow", "#DeepLearning", "#MachineLearning", "#Python"]
+  pinned_comment: "Episode 13 of 20 is live! Which model would you ship to production: the CNN, the fine-tuned ResNet/EfficientNet, or the ViT? Tell me why below. Code is linked in the description."

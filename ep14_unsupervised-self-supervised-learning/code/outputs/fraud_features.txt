@@ -1,0 +1,8 @@
+Lines: 1,995,000  planted: 1,000
+Features per line: 5  (scaled to mean 0, std 1)
+pattern             normal  resale  price_cut  card_test  takeover
+f_log_amount           4.0     7.3        1.6        3.9       6.5
+f_quantity             2.6    70.0        2.6        2.6       2.6
+f_price_vs_catalog     0.0     0.0       -2.8        0.0       2.4
+f_lines_same_hour      1.0     1.0        1.0       10.0       1.0
+f_amount_vs_habit     -0.0     3.1       -2.4       -0.1       2.4

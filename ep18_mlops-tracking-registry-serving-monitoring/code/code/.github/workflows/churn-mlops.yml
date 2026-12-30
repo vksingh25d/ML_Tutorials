@@ -1,0 +1,23 @@
+name: churn-model-ci
+on:
+  pull_request:                 # every change is tested before merge
+  push:
+    branches: [main]            # merges to main are packaged and shipped
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python export_models.py          # pull @champion from the registry
+      - run: pytest -q test_model_gate.py     # quality gate: AUC, ranges, API
+  ship:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t retailpulse/churn-api:${{ github.sha }} .
+      - run: docker push retailpulse/churn-api:${{ github.sha }}

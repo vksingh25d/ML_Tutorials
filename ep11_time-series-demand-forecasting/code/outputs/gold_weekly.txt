@@ -1,0 +1,8 @@
+Bronze: 2,000,000 lines / 1,000,000 store-SKU pairs = 2.0 each in 4 years
+gold.store_sku_weekly: 208,000 rows, 1,000 series
+Weeks: 2021-01-04 to 2024-12-23 (208)
+ store_id  sku_id       week  units  price  promo_flag  holiday_flag
+        7    1502 2021-01-04     19  12.69           0             0
+        7    1502 2021-01-11     11  12.70           0             0
+        7    1502 2021-01-18      9  12.70           0             0
+Avg units/week: 38.3   promo weeks: 10.0%

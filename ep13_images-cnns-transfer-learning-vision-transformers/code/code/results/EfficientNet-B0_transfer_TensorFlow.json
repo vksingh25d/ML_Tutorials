@@ -1,0 +1,10 @@
+{
+  "model": "EfficientNet-B0 transfer",
+  "framework": "TensorFlow",
+  "params": 4061100,
+  "train_min": 8.3,
+  "category_acc": 1.0,
+  "defect_auc": 0.9138744442593194,
+  "defect_recall": 0.512987012987013,
+  "defect_precision": 0.8876404494382022
+}

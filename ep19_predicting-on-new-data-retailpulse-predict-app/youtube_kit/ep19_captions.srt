@@ -1,0 +1,983 @@
+1
+00:00:01,000 --> 00:00:05,496
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,496 --> 00:00:06,096
+I'm Vikas.
+
+3
+00:00:06,546 --> 00:00:11,458
+This is episode nineteen: Predicting on New Data, the RetailPulse Predict App.
+
+4
+00:00:13,266 --> 00:00:18,613
+In episode eighteen we tracked, registered and served our models with MLOps. Today,
+
+5
+00:00:18,613 --> 00:00:22,866
+they finally meet data they have never seen. Here is the overview.
+
+6
+00:00:23,316 --> 00:00:28,428
+First, we pick up the three Production models from the episode eighteen registry:
+
+7
+00:00:28,428 --> 00:00:33,035
+churn, review sentiment and product vision, in PyTorch and in TensorFlow.
+
+8
+00:00:33,485 --> 00:00:36,567
+Second, a brand new week of RetailPulse data lands,
+
+9
+00:00:36,567 --> 00:00:41,281
+and we check it against a data contract before any model is allowed to see it.
+
+10
+00:00:41,731 --> 00:00:46,155
+Third, we predict two ways: a nightly batch job for every customer,
+
+11
+00:00:46,155 --> 00:00:49,390
+and a real time API that answers in milliseconds.
+
+12
+00:00:49,840 --> 00:00:54,488
+And finally, we score new reviews and product photos, put everything in a dashboard,
+
+13
+00:00:54,488 --> 00:00:58,251
+and check whether the world has drifted away from our training data.
+
+14
+00:00:59,766 --> 00:01:04,662
+And here is the purpose. Why does predicting on new data deserve a whole episode?
+
+15
+00:01:05,112 --> 00:01:09,151
+Because a model only creates value when it predicts on new data.
+
+16
+00:01:09,151 --> 00:01:12,117
+Training is the cost. Prediction is the payoff.
+
+17
+00:01:12,567 --> 00:01:17,240
+Because most production failures are not model failures. They are data failures:
+
+18
+00:01:17,240 --> 00:01:20,511
+dirty rows, or cleaning code that differs from training.
+
+19
+00:01:20,961 --> 00:01:24,901
+And because you will leave with a working application, end to end,
+
+20
+00:01:24,901 --> 00:01:27,885
+from raw files to answers the business can act on.
+
+21
+00:01:29,399 --> 00:01:31,153
+Let's start with what we already have.
+
+22
+00:01:32,666 --> 00:01:37,241
+Episode eighteen left three models in the Production stage of our registry.
+
+23
+00:01:37,241 --> 00:01:39,620
+Because other episodes run in parallel,
+
+24
+00:01:39,620 --> 00:01:44,013
+I rebuilt them here from the shared data contracts, with seed forty two,
+
+25
+00:01:44,013 --> 00:01:45,965
+so the numbers match the series.
+
+26
+00:01:46,415 --> 00:01:51,665
+The churn network, version three, trained on forty eight thousand active customers,
+
+27
+00:01:51,665 --> 00:01:54,765
+with a thirty nine and a half percent churn rate.
+
+28
+00:01:54,765 --> 00:01:58,371
+Both frameworks reach an AUC of zero point six seven one.
+
+29
+00:01:58,821 --> 00:02:02,650
+The review sentiment model, version two, is perfect on its test set.
+
+30
+00:02:03,100 --> 00:02:05,688
+And the product vision model, version two,
+
+31
+00:02:05,688 --> 00:02:10,308
+spots damaged products with almost ninety nine point nine percent accuracy.
+
+32
+00:02:10,308 --> 00:02:14,128
+But all of these numbers are on old data. Today's question is:
+
+33
+00:02:14,128 --> 00:02:16,037
+do they still hold on new data?
+
+34
+00:02:17,566 --> 00:02:20,214
+Here is the pipeline we will build today.
+
+35
+00:02:20,214 --> 00:02:23,443
+It is the same medallion journey from episode one,
+
+36
+00:02:23,443 --> 00:02:25,703
+now running forwards on fresh data.
+
+37
+00:02:26,153 --> 00:02:27,542
+A new week of data lands.
+
+38
+00:02:27,992 --> 00:02:30,287
+We validate it, and quarantine bad rows.
+
+39
+00:02:30,737 --> 00:02:34,054
+We clean it with exactly the same Silver code we trained with.
+
+40
+00:02:34,504 --> 00:02:37,687
+We build Gold features with exactly the same feature code.
+
+41
+00:02:38,137 --> 00:02:40,259
+We predict, in batch and in real time.
+
+42
+00:02:40,709 --> 00:02:44,102
+And the business acts on the results, while we monitor for drift.
+
+43
+00:02:44,552 --> 00:02:46,213
+Notice the word same, twice.
+
+44
+00:02:46,213 --> 00:02:50,958
+If the code that prepares new data is even slightly different from the code that
+
+45
+00:02:50,958 --> 00:02:54,635
+prepared training data, the model quietly gives wrong answers.
+
+46
+00:02:54,635 --> 00:02:59,439
+That is called training serving skew, and the cure is one shared module for both.
+
+47
+00:03:00,966 --> 00:03:04,185
+Before the code, four words you will hear all through this episode.
+
+48
+00:03:04,635 --> 00:03:09,610
+Inference means using a trained model to make predictions. The weights are frozen.
+
+49
+00:03:09,610 --> 00:03:10,762
+Nothing is learned.
+
+50
+00:03:11,212 --> 00:03:14,989
+Batch prediction scores everyone at once, for example every night,
+
+51
+00:03:14,989 --> 00:03:16,935
+and stores the results in a table.
+
+52
+00:03:17,385 --> 00:03:21,588
+Real time prediction answers one request at a time, in milliseconds,
+
+53
+00:03:21,588 --> 00:03:24,493
+for example while a customer is on the website.
+
+54
+00:03:24,943 --> 00:03:30,241
+And a data contract is the list of rules new data must obey before we trust it:
+
+55
+00:03:30,241 --> 00:03:32,521
+columns, types and allowed values.
+
+56
+00:03:34,033 --> 00:03:35,099
+Now, the new data.
+
+57
+00:03:36,599 --> 00:03:40,691
+Our landing generator writes one week of brand new RetailPulse data,
+
+58
+00:03:40,691 --> 00:03:45,746
+the week after our training data ends. And just like real life, it hides some traps.
+
+59
+00:03:46,196 --> 00:03:49,688
+Twenty five thousand transactions, with retry duplicates,
+
+60
+00:03:49,688 --> 00:03:54,344
+a currency we have never seen, Japanese yen, and timestamps from the future.
+
+61
+00:03:54,794 --> 00:03:59,242
+One and a half thousand brand new customers, who did not exist when we trained.
+
+62
+00:03:59,692 --> 00:04:01,208
+Sixty thousand click events.
+
+63
+00:04:01,658 --> 00:04:05,275
+Twelve hundred and fifty reviews, written with new phrases.
+
+64
+00:04:05,275 --> 00:04:06,869
+That is unstructured text.
+
+65
+00:04:07,319 --> 00:04:11,215
+And two hundred and forty new product photos, unstructured images,
+
+66
+00:04:11,215 --> 00:04:13,517
+and some of those products are damaged.
+
+67
+00:04:15,033 --> 00:04:17,367
+Gate one. We read the new transactions,
+
+68
+00:04:17,367 --> 00:04:21,077
+and compare their columns with the schema of our Bronze table.
+
+69
+00:04:21,077 --> 00:04:22,753
+That schema is our contract.
+
+70
+00:04:23,203 --> 00:04:27,400
+Then four rules. Each one returns true or false for every row:
+
+71
+00:04:27,400 --> 00:04:32,207
+a currency we can convert, a customer id, a timestamp inside this week,
+
+72
+00:04:32,207 --> 00:04:33,696
+and no negative price.
+
+73
+00:04:34,146 --> 00:04:38,714
+We count the failures per rule, and a row is good only if it passes all of them.
+
+74
+00:04:39,164 --> 00:04:42,555
+Unstructured data gets checks too: no empty reviews,
+
+75
+00:04:42,555 --> 00:04:47,641
+and every photo at the sixty four by sixty four size our vision model expects.
+
+76
+00:04:48,091 --> 00:04:51,687
+Bad rows are not deleted. They go to a quarantine file,
+
+77
+00:04:51,687 --> 00:04:56,461
+so a data engineer can fix and replay them later. Only good rows move on.
+
+78
+00:04:56,911 --> 00:05:00,619
+The schema matches. A hundred and two rows have an unknown currency,
+
+79
+00:05:00,619 --> 00:05:03,782
+fifty have no customer, and fifty are dated in the future.
+
+80
+00:05:03,782 --> 00:05:07,709
+Twenty five thousand and forty eight rows pass, and two hundred and two,
+
+81
+00:05:07,709 --> 00:05:09,618
+under one percent, are quarantined.
+
+82
+00:05:09,618 --> 00:05:13,435
+Negative quantities are not on this list on purpose: they are returns,
+
+83
+00:05:13,435 --> 00:05:15,835
+and Silver already knows how to handle them.
+
+84
+00:05:17,366 --> 00:05:18,705
+Next, batch predictions.
+
+85
+00:05:20,233 --> 00:05:24,197
+This is the shared pipeline module from episodes four and five.
+
+86
+00:05:24,197 --> 00:05:28,790
+Training imported it, and today prediction imports exactly the same file.
+
+87
+00:05:28,790 --> 00:05:32,440
+It defines the currency rates and the eight Gold features.
+
+88
+00:05:32,890 --> 00:05:35,491
+Silver for transactions: drop duplicates,
+
+89
+00:05:35,491 --> 00:05:38,473
+fill missing prices from the product catalogue,
+
+90
+00:05:38,473 --> 00:05:41,899
+turn negative quantities into returns, fix time zones,
+
+91
+00:05:41,899 --> 00:05:44,247
+and convert everything to US dollars.
+
+92
+00:05:44,697 --> 00:05:48,337
+Gold features are computed as of a cutoff date. Recency,
+
+93
+00:05:48,337 --> 00:05:52,107
+average basket and return rate come from the full history.
+
+94
+00:05:52,557 --> 00:05:56,902
+Frequency and spend use the last ninety days, sessions the last thirty,
+
+95
+00:05:56,902 --> 00:05:58,432
+plus tenure since signup.
+
+96
+00:05:58,882 --> 00:06:02,107
+Review sentiment joins in from the text model. And,
+
+97
+00:06:02,107 --> 00:06:06,976
+from the shared lifecycle step in episode ten, we keep only active customers,
+
+98
+00:06:06,976 --> 00:06:09,062
+with a purchase in the last year.
+
+99
+00:06:10,566 --> 00:06:11,287
+In PyTorch,
+
+100
+00:06:11,287 --> 00:06:16,203
+we rebuild each network class and load its saved weights from the registry.
+
+101
+00:06:16,203 --> 00:06:19,284
+Then model dot eval switches to inference mode,
+
+102
+00:06:19,284 --> 00:06:21,971
+so layers like dropout stop being random.
+
+103
+00:06:22,421 --> 00:06:27,896
+In Keras, load model restores the whole model in one line. And the preprocessing,
+
+104
+00:06:27,896 --> 00:06:32,695
+normalization and text vectorization, is saved inside the model itself.
+
+105
+00:06:33,145 --> 00:06:38,137
+That is why the PyTorch churn function must apply the same mean and standard
+
+106
+00:06:38,137 --> 00:06:42,998
+deviation that training used. No grad turns off gradient tracking: faster,
+
+107
+00:06:42,998 --> 00:06:44,049
+and less memory.
+
+108
+00:06:44,499 --> 00:06:46,868
+Keras just calls predict on the raw features.
+
+109
+00:06:47,318 --> 00:06:51,510
+Reviews and images follow the same pattern. One small difference:
+
+110
+00:06:51,510 --> 00:06:55,380
+PyTorch wants image channels first, so we permute the array,
+
+111
+00:06:55,380 --> 00:06:57,443
+while Keras takes channels last.
+
+112
+00:06:58,966 --> 00:07:00,855
+This is the nightly batch job.
+
+113
+00:07:00,855 --> 00:07:04,695
+The cutoff date is the seventh of January twenty twenty five.
+
+114
+00:07:05,145 --> 00:07:07,928
+We append the new week to our Silver history,
+
+115
+00:07:07,928 --> 00:07:12,443
+by passing the new rows through the same Silver functions. New customers,
+
+116
+00:07:12,443 --> 00:07:15,411
+new clicks and new reviews join in the same way.
+
+117
+00:07:15,861 --> 00:07:20,621
+Here is a nice trick. The text model turns review text into a sentiment score,
+
+118
+00:07:20,621 --> 00:07:24,527
+and that score becomes a structured feature for the churn model.
+
+119
+00:07:24,527 --> 00:07:27,090
+Unstructured data feeding structured data.
+
+120
+00:07:27,540 --> 00:07:32,366
+One call builds the Gold features, then both frameworks score every customer,
+
+121
+00:07:32,366 --> 00:07:36,315
+and we average them. Averaging two models is a simple ensemble.
+
+122
+00:07:36,765 --> 00:07:40,665
+We cut the risk into low, medium and high bands, add the country,
+
+123
+00:07:40,665 --> 00:07:43,306
+and save a Gold table of scores for the app.
+
+124
+00:07:43,756 --> 00:07:47,298
+Forty four thousand and fourteen active customers scored,
+
+125
+00:07:47,298 --> 00:07:51,711
+and PyTorch and Keras agree on ninety nine point seven percent of them.
+
+126
+00:07:51,711 --> 00:07:56,185
+Almost five thousand are high risk. And the top of the list makes sense:
+
+127
+00:07:56,185 --> 00:07:59,417
+customers whose last purchase was almost a year ago.
+
+128
+00:08:00,933 --> 00:08:04,025
+So here is what one night of batch scoring gives the business.
+
+129
+00:08:04,475 --> 00:08:07,686
+Forty four thousand customers scored, new ones included.
+
+130
+00:08:08,136 --> 00:08:11,463
+Ninety nine point seven percent agreement between the frameworks.
+
+131
+00:08:11,913 --> 00:08:15,880
+Four thousand nine hundred and ninety nine customers at high risk,
+
+132
+00:08:15,880 --> 00:08:17,743
+for the retention team to call.
+
+133
+00:08:18,193 --> 00:08:21,327
+And two hundred and two bad rows that never reached a model.
+
+134
+00:08:22,833 --> 00:08:25,192
+Now, unstructured data, starting with text.
+
+135
+00:08:26,699 --> 00:08:29,598
+We load twelve hundred and fifty brand new reviews,
+
+136
+00:08:29,598 --> 00:08:31,985
+and score them with both sentiment models.
+
+137
+00:08:32,435 --> 00:08:34,149
+Above one half is positive.
+
+138
+00:08:34,149 --> 00:08:37,830
+But a probability near one half means the model is unsure,
+
+139
+00:08:37,830 --> 00:08:41,892
+so those reviews are routed to a human instead of being trusted.
+
+140
+00:08:41,892 --> 00:08:45,446
+This is called confidence routing, or human in the loop.
+
+141
+00:08:45,896 --> 00:08:49,902
+We print each phrase with its scores, how many reviews went each way,
+
+142
+00:08:49,902 --> 00:08:52,165
+and the accuracy on the automatic ones,
+
+143
+00:08:52,165 --> 00:08:55,010
+checked against star ratings the model never saw.
+
+144
+00:08:55,460 --> 00:08:58,091
+None of these exact phrases appeared in training,
+
+145
+00:08:58,091 --> 00:09:02,065
+and the models still get them right: arrived damaged and late is negative,
+
+146
+00:09:02,065 --> 00:09:05,019
+love the colour, great value is positive. Okay product,
+
+147
+00:09:05,019 --> 00:09:09,154
+nothing special sits near the middle, so ninety seven reviews go to a person.
+
+148
+00:09:09,154 --> 00:09:12,752
+The other eleven hundred and fifty three are handled automatically,
+
+149
+00:09:12,752 --> 00:09:14,578
+with one hundred percent accuracy.
+
+150
+00:09:16,099 --> 00:09:18,605
+Next, images. Each new photo is opened,
+
+151
+00:09:18,605 --> 00:09:23,680
+turned into a grid of numbers between zero and one, and stacked into one batch.
+
+152
+00:09:24,130 --> 00:09:27,726
+Both vision models give a defect probability. Above one half,
+
+153
+00:09:27,726 --> 00:09:32,560
+the product is held for quality control instead of being published to the website.
+
+154
+00:09:33,010 --> 00:09:35,878
+A week later the warehouse checks the real products,
+
+155
+00:09:35,878 --> 00:09:37,754
+so we can measure how well we did.
+
+156
+00:09:38,204 --> 00:09:41,554
+Two hundred and forty photos scored, and twelve held.
+
+157
+00:09:41,554 --> 00:09:45,347
+All twelve real defects were caught, with zero false alarms,
+
+158
+00:09:45,347 --> 00:09:47,876
+and the frameworks agree on every photo.
+
+159
+00:09:49,399 --> 00:09:53,802
+Here are the actual photos. The top row is held, the bottom row is published.
+
+160
+00:09:54,252 --> 00:09:56,918
+Scratches, cracks and dents all score close to one.
+
+161
+00:09:57,368 --> 00:09:59,175
+Clean products score close to zero.
+
+162
+00:09:59,625 --> 00:10:02,956
+Every real defect was caught, before a customer ever saw it.
+
+163
+00:10:04,466 --> 00:10:08,867
+Batch is great for overnight jobs. But the website needs answers right now.
+
+164
+00:10:10,399 --> 00:10:13,695
+FastAPI turns Python functions into a web API.
+
+165
+00:10:13,695 --> 00:10:19,140
+The Customer class is the Gold feature contract again, and Field adds rules,
+
+166
+00:10:19,140 --> 00:10:25,014
+like no negative values. FastAPI rejects bad requests before they reach the model.
+
+167
+00:10:25,464 --> 00:10:29,351
+A health endpoint, so monitoring can check the service is alive.
+
+168
+00:10:29,351 --> 00:10:33,965
+Then the churn endpoint: one customer in, a probability and a risk band out.
+
+169
+00:10:34,415 --> 00:10:37,771
+The review endpoint returns the sentiment, the confidence,
+
+170
+00:10:37,771 --> 00:10:40,722
+and the same human review routing as the batch job.
+
+171
+00:10:41,172 --> 00:10:45,064
+And the image endpoint accepts an uploaded photo, resizes it,
+
+172
+00:10:45,064 --> 00:10:46,660
+and says hold or publish.
+
+173
+00:10:47,110 --> 00:10:51,703
+We start it with uvicorn, and the API is live on port eight thousand.
+
+174
+00:10:51,703 --> 00:10:55,364
+The models load once, at startup, not on every request.
+
+175
+00:10:56,866 --> 00:11:01,385
+Two test customers. A loyal one who bought six days ago, and a fading one,
+
+176
+00:11:01,385 --> 00:11:04,499
+with no orders for five months and unhappy reviews.
+
+177
+00:11:04,949 --> 00:11:09,036
+We call every endpoint: health, churn for both customers, a review,
+
+178
+00:11:09,036 --> 00:11:10,744
+and a damaged product photo.
+
+179
+00:11:11,194 --> 00:11:14,684
+Then we deliberately send bad input, a negative recency.
+
+180
+00:11:15,134 --> 00:11:16,676
+And we time two hundred calls.
+
+181
+00:11:17,126 --> 00:11:22,084
+The loyal customer is low risk, the fading one is medium. The review is negative,
+
+182
+00:11:22,084 --> 00:11:24,043
+and the damaged product is held.
+
+183
+00:11:24,043 --> 00:11:27,777
+The bad input is rejected with a clear four twenty two error.
+
+184
+00:11:27,777 --> 00:11:31,021
+And the median answer takes about eight milliseconds.
+
+185
+00:11:32,533 --> 00:11:34,588
+Now let's put it all in front of the business.
+
+186
+00:11:36,099 --> 00:11:39,173
+Streamlit builds a web app from a Python script.
+
+187
+00:11:39,173 --> 00:11:44,233
+The app reads the Gold tables the batch jobs wrote. It never retrains anything.
+
+188
+00:11:44,683 --> 00:11:48,436
+A title, the model versions in use, and five headline numbers.
+
+189
+00:11:48,886 --> 00:11:52,020
+The churn tab shows high risk customers by country,
+
+190
+00:11:52,020 --> 00:11:54,109
+and the top ten to call this week.
+
+191
+00:11:54,559 --> 00:11:57,306
+The reviews tab shows the human review queue,
+
+192
+00:11:57,306 --> 00:12:01,213
+and the photos tab shows every product held for quality control.
+
+193
+00:12:01,663 --> 00:12:05,223
+And the live tab sends a form to our FastAPI service,
+
+194
+00:12:05,223 --> 00:12:08,716
+so a manager can ask what if questions in real time.
+
+195
+00:12:10,233 --> 00:12:12,932
+Here is the running app, with this week's real numbers.
+
+196
+00:12:13,382 --> 00:12:16,108
+The headline numbers come straight from the batch tables.
+
+197
+00:12:16,558 --> 00:12:18,863
+The chart shows where high risk customers live.
+
+198
+00:12:19,313 --> 00:12:23,085
+And the table is a call list the retention team can use tomorrow morning.
+
+199
+00:12:24,599 --> 00:12:28,659
+The photos tab shows the twelve products held before going live,
+
+200
+00:12:28,659 --> 00:12:30,752
+each with its defect probability.
+
+201
+00:12:32,266 --> 00:12:37,361
+And on the live tab, a manager moves the sliders, and the API answers instantly.
+
+202
+00:12:37,811 --> 00:12:40,582
+Thirty days since the last purchase, two orders,
+
+203
+00:12:40,582 --> 00:12:42,660
+two hundred and fifty dollars spent.
+
+204
+00:12:43,110 --> 00:12:47,641
+The answer: a churn probability of zero point two six five. Low risk.
+
+205
+00:12:49,166 --> 00:12:53,162
+One last question. Is this new week still like the data we trained on?
+
+206
+00:12:54,666 --> 00:12:58,914
+We compare the Gold features we trained on with the Gold features from today's
+
+207
+00:12:58,914 --> 00:12:59,241
+batch.
+
+208
+00:12:59,691 --> 00:13:03,758
+The Population Stability Index cuts a feature into ten buckets,
+
+209
+00:13:03,758 --> 00:13:08,276
+and measures how much the share of customers in each bucket has moved.
+
+210
+00:13:08,276 --> 00:13:09,632
+Zero means identical.
+
+211
+00:13:10,082 --> 00:13:13,587
+The usual rule of thumb: below zero point one is fine,
+
+212
+00:13:13,587 --> 00:13:16,443
+up to zero point two five is worth watching,
+
+213
+00:13:16,443 --> 00:13:19,624
+and above that the population has really changed.
+
+214
+00:13:20,074 --> 00:13:24,443
+Most features are stable. But recency and web sessions have drifted a lot,
+
+215
+00:13:24,443 --> 00:13:26,155
+and tenure is worth watching.
+
+216
+00:13:26,155 --> 00:13:30,760
+The average predicted risk is also lower than the churn rate at training time.
+
+217
+00:13:30,760 --> 00:13:35,719
+This is exactly the signal the episode eighteen pipeline uses to trigger retraining,
+
+218
+00:13:35,719 --> 00:13:37,904
+so the models keep up with the world.
+
+219
+00:13:39,433 --> 00:13:43,580
+To finish, four patterns modern teams use when models meet new data.
+
+220
+00:13:44,030 --> 00:13:48,344
+Shadow and canary releases: a new model scores live traffic quietly,
+
+221
+00:13:48,344 --> 00:13:51,009
+next to the old one, before it takes over.
+
+222
+00:13:51,459 --> 00:13:56,360
+Feature stores: one definition of each feature, used by both batch and real time,
+
+223
+00:13:56,360 --> 00:13:58,598
+so there is no training serving skew.
+
+224
+00:13:59,048 --> 00:14:03,824
+Human in the loop: every review a person checks becomes a new labelled example.
+
+225
+00:14:04,274 --> 00:14:06,046
+And drift triggered retraining,
+
+226
+00:14:06,046 --> 00:14:09,532
+so monitoring closes the loop back to training automatically.
+
+227
+00:14:11,033 --> 00:14:12,809
+Let's recap what we covered today.
+
+228
+00:14:13,259 --> 00:14:16,517
+We loaded the Production models in PyTorch and in Keras.
+
+229
+00:14:16,967 --> 00:14:22,202
+We validated a brand new week of data, and quarantined two hundred and two bad rows.
+
+230
+00:14:22,652 --> 00:14:25,392
+We batch scored forty four thousand customers,
+
+231
+00:14:25,392 --> 00:14:28,429
+with the same Silver and Gold code we trained with.
+
+232
+00:14:28,879 --> 00:14:33,386
+We scored new reviews and product photos, and routed unsure cases to people.
+
+233
+00:14:33,836 --> 00:14:36,798
+We served real time predictions with FastAPI,
+
+234
+00:14:36,798 --> 00:14:39,694
+and built the RetailPulse Predict dashboard.
+
+235
+00:14:40,144 --> 00:14:42,440
+And we found drift that should trigger retraining.
+
+236
+00:14:42,890 --> 00:14:45,637
+You now have a complete, working prediction app,
+
+237
+00:14:45,637 --> 00:14:50,386
+from raw new data to answers the business can use. In episode twenty, the capstone,
+
+238
+00:14:50,386 --> 00:14:53,991
+we step back and look at the latest trends in machine learning,
+
+239
+00:14:53,991 --> 00:14:55,536
+and your roadmap from here.
+
+240
+00:14:57,066 --> 00:15:00,557
+Thanks for watching! If this episode helped you, hit the like button.
+
+241
+00:15:01,007 --> 00:15:03,382
+Subscribe to the channel and tap the bell,
+
+242
+00:15:03,382 --> 00:15:06,888
+so you never miss an episode of Machine Learning From Scratch.
+
+243
+00:15:07,338 --> 00:15:09,697
+Tell me in the comments what you want to build,
+
+244
+00:15:09,697 --> 00:15:13,361
+and share this video with a friend who is starting with machine learning.
+
+245
+00:15:13,811 --> 00:15:17,590
+All the code from today is linked in the description. Keep learning,
+
+246
+00:15:17,590 --> 00:15:19,535
+and I will see you in the next one.

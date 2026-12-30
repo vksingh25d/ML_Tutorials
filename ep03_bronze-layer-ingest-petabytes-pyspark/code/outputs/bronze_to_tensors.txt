@@ -1,0 +1,5 @@
+Tensor shape: (2000000, 2)
+PyTorch mean price: nan
+TF mean price:      nan
+NaN prices:   5000
+Negative qty: 5000

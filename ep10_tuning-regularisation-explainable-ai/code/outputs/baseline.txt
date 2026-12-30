@@ -1,0 +1,2 @@
+PyTorch baseline  val AUC 0.6862  test AUC 0.6819
+Keras   baseline  val AUC 0.6841  test AUC 0.6808

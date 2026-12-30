@@ -1,0 +1,4 @@
+churn_mlp_torch  v1 @champion  val_auc=0.6823
+churn_mlp_keras  v1 @champion  val_auc=0.6811
+
+churn probability, 3 test customers: [0.316 0.427 0.323]

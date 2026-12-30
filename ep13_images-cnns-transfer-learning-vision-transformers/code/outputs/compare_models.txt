@@ -1,0 +1,9 @@
+                   model  framework     params  train_min category_acc defect_auc defect_recall
+EfficientNet-B0 transfer TensorFlow  4,061,100        8.3       100.0%      0.914         51.3%
+        CNN from scratch    PyTorch     99,081       26.9        99.9%      0.883         61.4%
+      ResNet-18 transfer    PyTorch 11,181,129       12.5       100.0%      0.857         52.9%
+        CNN from scratch TensorFlow     99,561       24.6        99.9%      0.831         39.6%
+        ViT from scratch    PyTorch    634,377       21.1        98.0%      0.604          0.3%
+        ViT from scratch TensorFlow    634,377       13.9        96.5%      0.540          0.0%
+
+Best damage detector: EfficientNet-B0 transfer (TensorFlow), AUC 0.914

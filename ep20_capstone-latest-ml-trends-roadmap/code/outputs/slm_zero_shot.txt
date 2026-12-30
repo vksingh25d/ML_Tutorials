@@ -1,0 +1,5 @@
+Qwen2.5-0.5B-Instruct  494M params, laptop CPU
+Zero-shot accuracy on 300 RetailPulse reviews: 100.0%
+  negative <- Battery died in two days, want a refund
+  positive <- Gift arrived early and my daughter loves it
+  positive <- Box was crushed but the support team fixed it fast

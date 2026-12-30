@@ -1,0 +1,7 @@
+scored 100,000 reviews  ->  63,136 customers with a score
+ customer_id  frequency  monetary  review_sentiment
+           1         16   1618.62            -0.314
+           2         13   1248.16             0.000
+           3         17   2284.80             0.000
+           4         20   2005.16            -0.965
+mean sentiment by star rating: {1: -0.86, 2: -0.86, 3: -0.07, 4: 0.85, 5: 0.85}

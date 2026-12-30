@@ -1,0 +1,6 @@
+regulariser       train  val   gap  epochs
+none              0.993 0.610 0.384   200
+dropout 0.3       0.841 0.642 0.199   200
+weight decay      0.986 0.612 0.374   200
+batch norm        0.987 0.606 0.382   200
+all + early stop  0.694 0.681 0.013    25

@@ -1,0 +1,967 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:11,929
+This is episode three: The Bronze Layer, ingesting petabyte scale data with PySpark.
+
+4
+00:00:13,733 --> 00:00:15,574
+Here is the overview of this episode.
+
+5
+00:00:16,024 --> 00:00:20,994
+First, why a single computer cannot handle RetailPulse's two point one petabytes,
+
+6
+00:00:20,994 --> 00:00:24,123
+and how Spark splits the work across many machines.
+
+7
+00:00:24,573 --> 00:00:29,411
+Second, how to read JSON, CSV and Parquet files properly, with schemas,
+
+8
+00:00:29,411 --> 00:00:31,795
+and what to do with broken records.
+
+9
+00:00:32,245 --> 00:00:37,383
+Third, we will land all six RetailPulse sources as Bronze tables in Delta Lake,
+
+10
+00:00:37,383 --> 00:00:40,960
+with partitioning, healthy file sizes, and time travel.
+
+11
+00:00:41,410 --> 00:00:42,109
+And finally,
+
+12
+00:00:42,109 --> 00:00:46,477
+we will use our real measurements to do the math for the full two point one
+
+13
+00:00:46,477 --> 00:00:47,409
+petabyte estate.
+
+14
+00:00:48,933 --> 00:00:52,966
+And here is the purpose. Why spend a whole episode just loading data?
+
+15
+00:00:53,416 --> 00:00:57,216
+Because every model in this series, churn, forecasting, text,
+
+16
+00:00:57,216 --> 00:01:02,261
+images and recommendations, is only as trustworthy as the raw data underneath it.
+
+17
+00:01:02,711 --> 00:01:07,464
+Because Bronze keeps everything exactly as it arrived, with history and lineage,
+
+18
+00:01:07,464 --> 00:01:10,553
+so we can always go back, fix a mistake, and replay.
+
+19
+00:01:11,003 --> 00:01:16,023
+And because the code you write today runs unchanged on a laptop sample and on a
+
+20
+00:01:16,023 --> 00:01:19,264
+petabyte cluster. These are real production skills.
+
+21
+00:01:20,766 --> 00:01:25,321
+In episode one, we met RetailPulse and generated a sample of its data.
+
+22
+00:01:25,321 --> 00:01:29,095
+In episode two, we learned how tensors and gradients work.
+
+23
+00:01:29,095 --> 00:01:34,171
+Now we go back to the data, and build the first layer of our pipeline: Bronze.
+
+24
+00:01:35,700 --> 00:01:39,035
+Here is our journey again. Today we focus on one step:
+
+25
+00:01:39,035 --> 00:01:41,877
+getting raw data safely into the Bronze layer.
+
+26
+00:01:42,327 --> 00:01:44,536
+Raw files land from six source systems.
+
+27
+00:01:44,986 --> 00:01:49,079
+We ingest them into Bronze, exactly as they arrived. That is today.
+
+28
+00:01:49,529 --> 00:01:52,038
+In episode four, the Silver layer will clean them.
+
+29
+00:01:52,488 --> 00:01:55,216
+In episode five, Gold turns them into features.
+
+30
+00:01:55,666 --> 00:01:58,897
+And then our PyTorch and TensorFlow models learn from them.
+
+31
+00:01:59,347 --> 00:02:03,463
+The Bronze rule is simple. We never change raw data. We only add it,
+
+32
+00:02:03,463 --> 00:02:04,916
+and we keep its history.
+
+33
+00:02:06,433 --> 00:02:10,606
+So why can't we just use pandas on a big laptop, like in episode one?
+
+34
+00:02:11,056 --> 00:02:13,541
+RetailPulse holds two point one petabytes.
+
+35
+00:02:13,541 --> 00:02:16,026
+That's two thousand one hundred terabytes.
+
+36
+00:02:16,476 --> 00:02:20,142
+Even a fast laptop drive, reading three gigabytes per second,
+
+37
+00:02:20,142 --> 00:02:23,088
+would need about eight days just to read it once.
+
+38
+00:02:23,538 --> 00:02:27,106
+And about four terabytes of new data arrive every single day.
+
+39
+00:02:27,556 --> 00:02:32,299
+The answer is to split the work across many machines, working in parallel.
+
+40
+00:02:32,299 --> 00:02:34,798
+That is exactly what Apache Spark does.
+
+41
+00:02:36,300 --> 00:02:38,505
+Here is how Spark works, in plain English.
+
+42
+00:02:38,955 --> 00:02:44,353
+You write normal Python code, using PySpark. It runs on a machine called the driver.
+
+43
+00:02:44,803 --> 00:02:49,823
+Spark doesn't run each line straight away. It builds a plan first, and optimises it.
+
+44
+00:02:50,273 --> 00:02:52,981
+It cuts the data into chunks called partitions,
+
+45
+00:02:52,981 --> 00:02:55,747
+about a hundred and twenty eight megabytes each.
+
+46
+00:02:56,198 --> 00:03:01,378
+Executors, on many machines, process one partition per task, all at the same time.
+
+47
+00:03:01,828 --> 00:03:04,527
+And the results are written back to storage as tables.
+
+48
+00:03:04,977 --> 00:03:08,813
+On a laptop, Spark uses every CPU core as a tiny cluster.
+
+49
+00:03:08,813 --> 00:03:14,331
+So we can learn everything locally, and run the same code on a real cluster later.
+
+50
+00:03:15,833 --> 00:03:18,892
+First, install PySpark and Delta Lake with pip.
+
+51
+00:03:18,892 --> 00:03:24,358
+Our lakehouse file defines two folders: landing, where raw files arrive, and bronze,
+
+52
+00:03:24,358 --> 00:03:26,506
+where our Delta tables will live.
+
+53
+00:03:26,956 --> 00:03:30,825
+A Spark session is your entry point to Spark. local star means:
+
+54
+00:03:30,825 --> 00:03:35,676
+use every core on this machine. On a real cluster, you simply remove this line.
+
+55
+00:03:36,126 --> 00:03:38,666
+These two settings switch on Delta Lake,
+
+56
+00:03:38,666 --> 00:03:43,810
+a storage layer that adds transactions and history on top of plain Parquet files.
+
+57
+00:03:44,260 --> 00:03:49,812
+We use UTC time everywhere, eight shuffle partitions because this is a small laptop,
+
+58
+00:03:49,812 --> 00:03:54,042
+and Apache Arrow for fast transfers to pandas and tensors later.
+
+59
+00:03:54,492 --> 00:03:58,925
+getOrCreate starts the session. Then we create a database called bronze,
+
+60
+00:03:58,925 --> 00:04:01,880
+and register any Bronze tables we already wrote.
+
+61
+00:04:02,330 --> 00:04:03,860
+Finally, we print what we got.
+
+62
+00:04:04,310 --> 00:04:07,316
+Spark four point two is running, on eight cores,
+
+63
+00:04:07,316 --> 00:04:11,260
+so eight tasks can run at the same time. Delta Lake is enabled,
+
+64
+00:04:11,260 --> 00:04:13,327
+and our bronze database is ready.
+
+65
+00:04:14,833 --> 00:04:20,028
+Next, let's read the raw files. RetailPulse data arrives in three different formats.
+
+66
+00:04:21,533 --> 00:04:25,036
+Each format behaves differently, and it is important to know why.
+
+67
+00:04:25,486 --> 00:04:27,859
+JSON is text, with one event per line.
+
+68
+00:04:27,859 --> 00:04:30,856
+Spark has to scan the data to guess the columns.
+
+69
+00:04:31,306 --> 00:04:36,784
+CSV is plain text too, with no types at all, so every column is read as a string.
+
+70
+00:04:37,234 --> 00:04:40,527
+Parquet is binary, column by column, and compressed.
+
+71
+00:04:40,527 --> 00:04:42,743
+The schema travels inside the file.
+
+72
+00:04:43,193 --> 00:04:46,229
+And Delta Lake is Parquet plus a transaction log.
+
+73
+00:04:46,229 --> 00:04:49,451
+That is what we will write all our Bronze tables in.
+
+74
+00:04:50,966 --> 00:04:55,661
+We reuse episode one's data generator, with the same seed, forty two.
+
+75
+00:04:55,661 --> 00:04:57,770
+Its files are our landing zone:
+
+76
+00:04:57,770 --> 00:05:02,193
+exactly what RetailPulse's systems would drop into cloud storage.
+
+77
+00:05:02,643 --> 00:05:05,592
+A small helper prints every column with its data type.
+
+78
+00:05:06,042 --> 00:05:09,040
+spark dot read dot json reads the clickstream.
+
+79
+00:05:09,040 --> 00:05:13,081
+Spark has to scan the data to guess the schema, so we time it.
+
+80
+00:05:13,531 --> 00:05:16,886
+For CSV, we tell Spark that the first line is a header.
+
+81
+00:05:17,336 --> 00:05:21,156
+And Parquet just works, because the schema is stored in the file.
+
+82
+00:05:21,156 --> 00:05:24,329
+We also print how many partitions Spark split it into.
+
+83
+00:05:24,779 --> 00:05:27,623
+Look at the results. Half a million click events,
+
+84
+00:05:27,623 --> 00:05:31,685
+but Spark needed an extra pass over the data just to guess the schema.
+
+85
+00:05:31,685 --> 00:05:34,934
+The CSV store i d came back as a string, which is wrong.
+
+86
+00:05:34,934 --> 00:05:39,518
+And Parquet arrived fully typed, in eight partitions, one per core. The lesson:
+
+87
+00:05:39,518 --> 00:05:43,116
+at petabyte scale, never let Spark guess. Declare your schema.
+
+88
+00:05:44,633 --> 00:05:49,555
+So we write an ingestion contract: one dictionary that describes every source.
+
+89
+00:05:49,555 --> 00:05:53,025
+These two lines turn a timestamp into a year and month,
+
+90
+00:05:53,025 --> 00:05:55,234
+which we will use for partitioning.
+
+91
+00:05:55,684 --> 00:05:59,496
+Customers and products are Parquet, so their schema comes from the file.
+
+92
+00:05:59,946 --> 00:06:05,554
+The stores CSV gets an explicit schema, so store i d is an integer, not text.
+
+93
+00:06:06,004 --> 00:06:08,182
+Transactions will be partitioned by month.
+
+94
+00:06:08,632 --> 00:06:11,313
+The clickstream gets an explicit schema too,
+
+95
+00:06:11,313 --> 00:06:14,663
+plus a special column called underscore corrupt record.
+
+96
+00:06:14,663 --> 00:06:18,927
+Any line that does not parse lands there, instead of crashing the job.
+
+97
+00:06:19,377 --> 00:06:22,719
+And reviews keep their free text exactly as written.
+
+98
+00:06:22,719 --> 00:06:27,732
+That unstructured text is what we will feed to transformers in episode twelve.
+
+99
+00:06:29,233 --> 00:06:32,840
+Real pipelines receive broken files. Let's simulate one,
+
+100
+00:06:32,840 --> 00:06:34,708
+using our clickstream schema.
+
+101
+00:06:35,158 --> 00:06:40,446
+A late file arrives with three lines: one good event, one line cut off halfway,
+
+102
+00:06:40,446 --> 00:06:43,660
+and an HTML error page from a failed web server.
+
+103
+00:06:43,660 --> 00:06:46,271
+This happens in real life all the time.
+
+104
+00:06:46,721 --> 00:06:51,321
+We read it in Spark's three modes: permissive, drop malformed, and fail fast.
+
+105
+00:06:51,771 --> 00:06:53,552
+Then we show what permissive mode kept.
+
+106
+00:06:54,002 --> 00:06:55,811
+Permissive kept all three rows,
+
+107
+00:06:55,811 --> 00:06:59,371
+and flagged the two broken ones in the corrupt record column.
+
+108
+00:06:59,371 --> 00:07:03,222
+Drop malformed silently threw them away: data loss, with no trace.
+
+109
+00:07:03,222 --> 00:07:08,006
+Fail fast stopped the whole job. For Bronze we choose permissive: keep everything,
+
+110
+00:07:08,006 --> 00:07:12,266
+flag the bad lines, and let the Silver layer decide what to do with them.
+
+111
+00:07:13,766 --> 00:07:17,233
+Now we have everything we need to build the Bronze layer itself.
+
+112
+00:07:18,766 --> 00:07:20,920
+Every source goes through the same five steps.
+
+113
+00:07:21,370 --> 00:07:23,028
+Files arrive in the landing zone.
+
+114
+00:07:23,478 --> 00:07:25,678
+Spark reads them using the contract's schema.
+
+115
+00:07:26,128 --> 00:07:30,476
+We add lineage columns: when it was ingested, from which file, in which batch.
+
+116
+00:07:30,926 --> 00:07:32,851
+Large tables are partitioned by month.
+
+117
+00:07:33,301 --> 00:07:37,281
+And everything is written as a Delta table, in the bronze database.
+
+118
+00:07:38,800 --> 00:07:42,821
+One function ingests any source. It picks the reader for the format,
+
+119
+00:07:42,821 --> 00:07:47,611
+and applies the contract's schema when there is one, so Spark never has to guess.
+
+120
+00:07:48,061 --> 00:07:52,551
+Then we add three lineage columns: the ingestion time, the source file name,
+
+121
+00:07:52,551 --> 00:07:56,214
+and a batch i d. Months from now, you can answer the question:
+
+122
+00:07:56,214 --> 00:07:57,927
+where did this row come from?
+
+123
+00:07:58,377 --> 00:08:03,344
+We write in Delta format. For partitioned tables, we add an event month column,
+
+124
+00:08:03,344 --> 00:08:04,727
+and repartition by it,
+
+125
+00:08:04,727 --> 00:08:09,191
+so each month is written as one healthy file instead of many tiny ones.
+
+126
+00:08:09,641 --> 00:08:14,604
+And we register the table as bronze dot name, so anyone can query it with SQL.
+
+127
+00:08:15,054 --> 00:08:20,411
+The main block loops over all six sources, times each one, and reads the row count,
+
+128
+00:08:20,411 --> 00:08:23,444
+file count and size from Delta's table details.
+
+129
+00:08:23,894 --> 00:08:28,402
+Finally, it prints the totals, and saves the numbers for our storage math later.
+
+130
+00:08:28,852 --> 00:08:32,810
+All six Bronze tables are in. Two million transactions in forty eight monthly files.
+
+131
+00:08:32,810 --> 00:08:36,534
+Half a million click events, and a hundred thousand reviews. Look at the sizes:
+
+132
+00:08:36,534 --> 00:08:39,833
+the clickstream JSON shrank from forty three megabytes to about eight,
+
+133
+00:08:39,833 --> 00:08:43,320
+because Delta stores it as compressed Parquet. Transactions grew a little,
+
+134
+00:08:43,320 --> 00:08:46,808
+because they were already compressed Parquet and we added lineage columns.
+
+135
+00:08:46,808 --> 00:08:50,012
+That's two point seven million rows, in under a minute, on a laptop.
+
+136
+00:08:51,533 --> 00:08:52,856
+Here is what we just built.
+
+137
+00:08:53,306 --> 00:08:55,763
+Six Bronze Delta tables, one per source,
+
+138
+00:08:56,213 --> 00:09:00,293
+two point seven million rows, with the same schemas as the full estate,
+
+139
+00:09:00,743 --> 00:09:05,938
+and ninety six megabytes of landing files, stored in fifty five megabytes of Delta.
+
+140
+00:09:06,388 --> 00:09:09,069
+And every row knows when, and from where, it arrived.
+
+141
+00:09:10,600 --> 00:09:15,350
+Now, one of the most important skills in big data: choosing how to split your files.
+
+142
+00:09:16,866 --> 00:09:21,040
+We take the two million transactions, and add a day column and a month column.
+
+143
+00:09:21,490 --> 00:09:25,748
+This helper writes a Delta table, and reports how many files it created,
+
+144
+00:09:25,748 --> 00:09:27,109
+and their average size.
+
+145
+00:09:27,559 --> 00:09:32,052
+We write the same data four ways: with no partitions, by day, by month,
+
+146
+00:09:32,052 --> 00:09:36,799
+and by month after repartitioning, so each month is gathered into one task.
+
+147
+00:09:37,249 --> 00:09:41,968
+Then we query a single month, and count how many files Spark actually has to read.
+
+148
+00:09:42,418 --> 00:09:45,368
+Partitioning by day created almost three thousand files,
+
+149
+00:09:45,368 --> 00:09:49,213
+of only twenty two kilobytes each. That is the famous small file problem:
+
+150
+00:09:49,213 --> 00:09:53,638
+opening each file costs more time than reading it. By month we get ninety six files,
+
+151
+00:09:53,638 --> 00:09:56,746
+and after repartitioning, forty eight files, one per month.
+
+152
+00:09:56,746 --> 00:10:00,960
+And a query for March twenty twenty four reads just one file out of forty eight.
+
+153
+00:10:00,960 --> 00:10:02,645
+That's called partition pruning.
+
+154
+00:10:04,166 --> 00:10:06,843
+Here are the same numbers as a chart, on a log scale.
+
+155
+00:10:07,293 --> 00:10:11,463
+Partitioning by day explodes the file count, and the files become tiny.
+
+156
+00:10:11,913 --> 00:10:15,237
+Repartitioning by month gives one healthy file per month.
+
+157
+00:10:15,687 --> 00:10:16,489
+At full scale,
+
+158
+00:10:16,489 --> 00:10:20,837
+aim for files between a hundred and twenty eight megabytes and one gigabyte.
+
+159
+00:10:22,366 --> 00:10:24,775
+Here are the rules of thumb that professionals use.
+
+160
+00:10:25,225 --> 00:10:29,832
+Partition by a column that most queries filter on. Usually that is a date.
+
+161
+00:10:30,282 --> 00:10:34,248
+Keep partitions coarse. Thousands of partitions, not millions.
+
+162
+00:10:34,248 --> 00:10:37,255
+Never partition by something like customer i d.
+
+163
+00:10:37,705 --> 00:10:42,032
+Target files of a hundred and twenty eight megabytes to one gigabyte.
+
+164
+00:10:42,032 --> 00:10:45,231
+Repartition before writing, and compact afterwards.
+
+165
+00:10:45,681 --> 00:10:49,059
+And a recent trend: liquid clustering, in Delta Lake,
+
+166
+00:10:49,059 --> 00:10:53,394
+and similar features in Apache Iceberg, organise data automatically,
+
+167
+00:10:53,394 --> 00:10:55,434
+without fixed partition folders.
+
+168
+00:10:56,966 --> 00:11:01,605
+Why Delta Lake, and not just plain Parquet files? Let's see four superpowers.
+
+169
+00:11:03,133 --> 00:11:06,456
+First, the late clickstream file from earlier arrives.
+
+170
+00:11:06,456 --> 00:11:11,072
+We append it to bronze dot clickstream, as batch two, broken lines and all.
+
+171
+00:11:11,522 --> 00:11:16,443
+Next, a buggy upstream job tries to write a column the table has never seen,
+
+172
+00:11:16,443 --> 00:11:19,098
+called coupon. Let's see what Delta does.
+
+173
+00:11:19,548 --> 00:11:22,199
+OPTIMIZE compacts small files into bigger ones.
+
+174
+00:11:22,649 --> 00:11:26,616
+Every write to a Delta table is a commit in its transaction log.
+
+175
+00:11:26,616 --> 00:11:28,599
+DESCRIBE HISTORY shows them all.
+
+176
+00:11:29,049 --> 00:11:33,712
+And time travel lets us read the table exactly as it was at an earlier version.
+
+177
+00:11:34,162 --> 00:11:38,677
+The bad write was rejected with a metadata mismatch error, so the table stays safe.
+
+178
+00:11:38,677 --> 00:11:42,975
+OPTIMIZE merged the late file into its month. The history shows three versions:
+
+179
+00:11:42,975 --> 00:11:46,239
+the first write, our append of three rows, and the optimize.
+
+180
+00:11:46,239 --> 00:11:49,612
+And version zero still has exactly five hundred thousand rows,
+
+181
+00:11:49,612 --> 00:11:53,637
+while today we have five hundred thousand and three. Nothing is ever lost.
+
+182
+00:11:55,166 --> 00:11:59,286
+So here is why every Bronze table in this series is a Delta table.
+
+183
+00:11:59,736 --> 00:12:03,351
+ACID transactions: readers never see a half written table,
+
+184
+00:12:03,351 --> 00:12:05,096
+even while a job is writing.
+
+185
+00:12:05,546 --> 00:12:08,717
+Schema enforcement: unexpected columns are rejected,
+
+186
+00:12:08,717 --> 00:12:10,850
+unless you deliberately allow them.
+
+187
+00:12:11,300 --> 00:12:16,588
+History and time travel: you can reproduce exactly the data a model was trained on.
+
+188
+00:12:17,038 --> 00:12:22,137
+And it is an open format. Spark, Polars, DuckDB and many other tools can read it.
+
+189
+00:12:23,666 --> 00:12:28,271
+Our laptop sample is tiny. So how does this scale to two point one petabytes?
+
+190
+00:12:28,271 --> 00:12:31,083
+Let's do the math, using our real measurements.
+
+191
+00:12:32,600 --> 00:12:35,377
+We load the numbers our ingestion just saved,
+
+192
+00:12:35,377 --> 00:12:39,699
+and measure how much each format changed in size when it became Delta.
+
+193
+00:12:39,699 --> 00:12:41,551
+We also set a planning figure:
+
+194
+00:12:41,551 --> 00:12:45,317
+one cluster core can parse about twenty megabytes per second.
+
+195
+00:12:45,767 --> 00:12:50,060
+Then we take the RetailPulse estate from episode one, in terabytes,
+
+196
+00:12:50,060 --> 00:12:53,584
+and apply the measured ratios. Images stay as they are.
+
+197
+00:12:54,034 --> 00:12:58,221
+With one gigabyte files, how many files is that? And how many read tasks,
+
+198
+00:12:58,221 --> 00:13:00,802
+at a hundred and twenty eight megabytes each?
+
+199
+00:13:01,252 --> 00:13:01,960
+And finally,
+
+200
+00:13:01,960 --> 00:13:06,326
+how many cores do we need to ingest each day's four terabytes in one hour?
+
+201
+00:13:06,776 --> 00:13:10,678
+JSON shrinks to nineteen percent of its raw size, while Parquet grows a little,
+
+202
+00:13:10,678 --> 00:13:12,210
+to a hundred and eight percent.
+
+203
+00:13:12,210 --> 00:13:15,865
+So two point one one petabytes of raw data becomes about one point one two
+
+204
+00:13:15,865 --> 00:13:18,927
+petabytes in Bronze. That's about one point one million files,
+
+205
+00:13:18,927 --> 00:13:21,249
+and about eight point seven million read tasks.
+
+206
+00:13:21,249 --> 00:13:25,102
+And to ingest four terabytes a day in one hour, we need about fifty six cores:
+
+207
+00:13:25,102 --> 00:13:27,571
+just four worker machines with sixteen cores each.
+
+208
+00:13:29,100 --> 00:13:30,667
+Here is the full scale picture.
+
+209
+00:13:31,117 --> 00:13:35,770
+Two point one petabytes of raw data becomes about one point one in Bronze,
+
+210
+00:13:36,220 --> 00:13:39,287
+stored in about one point one million right sized files,
+
+211
+00:13:39,737 --> 00:13:42,826
+read by about eight point seven million parallel tasks,
+
+212
+00:13:43,276 --> 00:13:47,833
+and the daily load needs only fifty six cores. That is the power of Spark.
+
+213
+00:13:49,366 --> 00:13:53,862
+Finally, let's connect Spark to the tools of this course, PyTorch and TensorFlow.
+
+214
+00:13:55,366 --> 00:13:59,680
+We read the quantity and price columns from bronze dot transactions,
+
+215
+00:13:59,680 --> 00:14:03,804
+and convert them to pandas and then NumPy, using Arrow for speed.
+
+216
+00:14:04,254 --> 00:14:08,536
+torch dot from NumPy, and tf dot constant, turn them into tensors,
+
+217
+00:14:08,536 --> 00:14:10,741
+just like in episodes one and two.
+
+218
+00:14:11,191 --> 00:14:15,466
+Now let's ask both frameworks a simple question: what is the average price?
+
+219
+00:14:15,916 --> 00:14:18,845
+And let's count missing prices and negative quantities.
+
+220
+00:14:19,295 --> 00:14:21,210
+Two million rows by two columns.
+
+221
+00:14:21,210 --> 00:14:25,637
+But both PyTorch and TensorFlow say the mean price is N a N, not a number.
+
+222
+00:14:25,637 --> 00:14:29,108
+Five thousand missing prices poison the whole calculation,
+
+223
+00:14:29,108 --> 00:14:32,339
+and five thousand negative quantities are still there.
+
+224
+00:14:32,339 --> 00:14:35,031
+A model trained on this would learn nonsense.
+
+225
+00:14:35,031 --> 00:14:37,723
+That is exactly why we need the Silver layer.
+
+226
+00:14:39,233 --> 00:14:41,009
+Let's recap what we covered today.
+
+227
+00:14:41,459 --> 00:14:45,845
+Spark splits huge data into partitions, and processes them in parallel.
+
+228
+00:14:46,295 --> 00:14:51,543
+We read JSON, CSV and Parquet, and learned to declare schemas instead of guessing.
+
+229
+00:14:51,993 --> 00:14:54,771
+Broken records are flagged, never silently dropped.
+
+230
+00:14:55,221 --> 00:14:59,704
+We landed six Bronze Delta tables, with lineage, history and time travel.
+
+231
+00:15:00,154 --> 00:15:04,350
+And we sized files and partitions, and scaled the math to two petabytes.
+
+232
+00:15:04,800 --> 00:15:09,819
+You now have six Bronze tables, complete and safe, with all the dirt still inside.
+
+233
+00:15:09,819 --> 00:15:13,797
+In episode four, we build the Silver layer: we remove duplicates,
+
+234
+00:15:13,797 --> 00:15:17,102
+fix types and bad values, and add data quality checks,
+
+235
+00:15:17,102 --> 00:15:20,040
+so our models can finally learn from clean data.
+
+236
+00:15:21,566 --> 00:15:25,066
+Thanks for watching! If this episode helped you, hit the like button.
+
+237
+00:15:25,516 --> 00:15:27,893
+Subscribe to the channel and tap the bell,
+
+238
+00:15:27,893 --> 00:15:31,401
+so you never miss an episode of Machine Learning From Scratch.
+
+239
+00:15:31,851 --> 00:15:34,210
+Tell me in the comments what you want to build,
+
+240
+00:15:34,210 --> 00:15:37,873
+and share this video with a friend who is starting with machine learning.
+
+241
+00:15:38,323 --> 00:15:42,102
+All the code from today is linked in the description. Keep learning,
+
+242
+00:15:42,102 --> 00:15:44,047
+and I will see you in the next one.

@@ -1,0 +1,983 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:10,368
+This is episode six: the Classical Machine Learning Baseline,
+
+4
+00:00:10,368 --> 00:00:12,246
+with scikit-learn and XGBoost.
+
+5
+00:00:14,066 --> 00:00:15,910
+Here is the overview of this episode.
+
+6
+00:00:16,360 --> 00:00:20,342
+First, we load the Gold churn features we built in episode five,
+
+7
+00:00:20,342 --> 00:00:23,827
+with their time-based train, validation and test splits.
+
+8
+00:00:24,277 --> 00:00:27,874
+Second, we train four classic models: a dummy guess,
+
+9
+00:00:27,874 --> 00:00:32,577
+logistic regression inside a pipeline, a random forest, and XGBoost.
+
+10
+00:00:33,027 --> 00:00:38,808
+Third, we measure them properly, with precision, recall, F1, R O C A U C,
+
+11
+00:00:38,808 --> 00:00:41,579
+P R A U C and the confusion matrix.
+
+12
+00:00:42,029 --> 00:00:45,634
+And finally, we turn model scores into a business decision,
+
+13
+00:00:45,634 --> 00:00:49,606
+by choosing the threshold that costs RetailPulse the least money.
+
+14
+00:00:51,133 --> 00:00:55,770
+And here is the purpose. Why build classical models, before neural networks?
+
+15
+00:00:56,220 --> 00:00:59,646
+Because RetailPulse wants to answer business question B1:
+
+16
+00:00:59,646 --> 00:01:03,073
+which customers will stop buying in the next ninety days,
+
+17
+00:01:03,073 --> 00:01:04,997
+so it can win them back in time.
+
+18
+00:01:05,447 --> 00:01:09,699
+Because a baseline tells you whether deep learning is worth it at all.
+
+19
+00:01:09,699 --> 00:01:12,918
+Classical models are fast, cheap and easy to explain,
+
+20
+00:01:12,918 --> 00:01:16,016
+and on tables like ours they are often very strong.
+
+21
+00:01:16,466 --> 00:01:21,287
+And because you will leave with a clear score to beat. In episodes seven and eight,
+
+22
+00:01:21,287 --> 00:01:24,947
+our PyTorch and Keras neural networks have to beat this number.
+
+23
+00:01:26,466 --> 00:01:28,317
+Let's start where episode five ended.
+
+24
+00:01:29,833 --> 00:01:34,026
+In episode five, we turned clean Silver data into Gold features,
+
+25
+00:01:34,026 --> 00:01:39,399
+one row per customer. Today we take that table all the way to a business decision.
+
+26
+00:01:39,849 --> 00:01:42,465
+We start from the Gold table, customer features.
+
+27
+00:01:42,915 --> 00:01:47,290
+It is already split by time: we train on the past and test on the future.
+
+28
+00:01:47,740 --> 00:01:50,505
+We wrap preparation and model into one pipeline.
+
+29
+00:01:50,955 --> 00:01:52,317
+We train several models,
+
+30
+00:01:52,767 --> 00:01:54,349
+measure them with the right metrics,
+
+31
+00:01:54,799 --> 00:01:57,847
+and finally pick the threshold that saves the most money.
+
+32
+00:01:58,297 --> 00:02:02,670
+This is binary classification. The label is churned next ninety days:
+
+33
+00:02:02,670 --> 00:02:07,932
+one if the customer did not buy anything in the next ninety days, zero if they did.
+
+34
+00:02:09,433 --> 00:02:11,968
+Let's write code. If you are joining here,
+
+35
+00:02:11,968 --> 00:02:16,857
+the script make gold dot py rebuilds episode five's Gold table in about a minute,
+
+36
+00:02:16,857 --> 00:02:18,426
+from the same seeded data.
+
+37
+00:02:18,426 --> 00:02:23,074
+We import pandas and a small shared file with our eight feature names and the
+
+38
+00:02:23,074 --> 00:02:23,919
+target column.
+
+39
+00:02:24,369 --> 00:02:28,603
+We read the Gold Parquet file and print how many rows and features we have.
+
+40
+00:02:29,053 --> 00:02:33,757
+Each split is a snapshot of every active customer on one date.
+
+41
+00:02:33,757 --> 00:02:39,372
+Train is the end of 2023, validation is March 2024, and test is June 2024.
+
+42
+00:02:39,372 --> 00:02:43,090
+We print the size and the churn rate of each one.
+
+43
+00:02:43,540 --> 00:02:44,819
+And we peek at three rows.
+
+44
+00:02:45,269 --> 00:02:48,764
+A hundred and forty five thousand rows and eight features.
+
+45
+00:02:48,764 --> 00:02:52,320
+Each split has about forty eight thousand active customers,
+
+46
+00:02:52,320 --> 00:02:56,237
+and about forty percent of them churn. That is our class balance:
+
+47
+00:02:56,237 --> 00:02:58,768
+roughly six stay for every four who leave.
+
+48
+00:03:00,300 --> 00:03:05,134
+Before we train anything, what is a baseline? It is the simplest reasonable model,
+
+49
+00:03:05,134 --> 00:03:09,496
+the score every fancier model has to beat. We will climb a ladder of four.
+
+50
+00:03:09,946 --> 00:03:14,269
+First, a dummy model that always predicts the most common answer, stays.
+
+51
+00:03:14,269 --> 00:03:16,731
+It learns nothing, and that is the point.
+
+52
+00:03:17,181 --> 00:03:22,341
+Second, logistic regression. It multiplies each feature by a weight, adds them up,
+
+53
+00:03:22,341 --> 00:03:26,369
+and squashes the result into a probability between zero and one.
+
+54
+00:03:26,819 --> 00:03:32,064
+Third, a random forest: hundreds of decision trees, each trained on a random sample,
+
+55
+00:03:32,064 --> 00:03:33,250
+that vote together.
+
+56
+00:03:33,700 --> 00:03:38,823
+And fourth, gradient boosting with XGBoost. It adds small trees one at a time,
+
+57
+00:03:38,823 --> 00:03:42,764
+and each new tree fixes the mistakes of the trees before it.
+
+58
+00:03:44,266 --> 00:03:45,840
+Let's train our first real model.
+
+59
+00:03:47,366 --> 00:03:49,582
+In scikit-learn, we use a pipeline.
+
+60
+00:03:49,582 --> 00:03:53,888
+A pipeline glues the data preparation and the model into one object.
+
+61
+00:03:54,338 --> 00:03:58,701
+Our eight features live on very different scales: days, counts and dollars.
+
+62
+00:03:59,151 --> 00:04:02,267
+A standard scaler puts them all on the same scale,
+
+63
+00:04:02,267 --> 00:04:04,885
+with mean zero and standard deviation one.
+
+64
+00:04:05,335 --> 00:04:08,160
+Then logistic regression learns one weight per feature.
+
+65
+00:04:08,610 --> 00:04:10,435
+And out comes a churn probability.
+
+66
+00:04:10,885 --> 00:04:12,721
+The big win: when we call fit,
+
+67
+00:04:12,721 --> 00:04:16,087
+the scaler learns its averages from training data only.
+
+68
+00:04:16,087 --> 00:04:19,453
+So no information leaks from the future into our model.
+
+69
+00:04:20,966 --> 00:04:25,372
+We import the dummy classifier, logistic regression, the pipeline helper,
+
+70
+00:04:25,372 --> 00:04:27,605
+the standard scaler, and two metrics.
+
+71
+00:04:28,055 --> 00:04:32,024
+We load the splits. X holds the features, and y holds the answers.
+
+72
+00:04:32,474 --> 00:04:35,328
+First, the dummy model. It always says stays.
+
+73
+00:04:35,328 --> 00:04:37,929
+We check its accuracy on validation data.
+
+74
+00:04:38,379 --> 00:04:42,994
+Now the real model: make pipeline chains the scaler and logistic regression.
+
+75
+00:04:42,994 --> 00:04:47,913
+Class weight balanced tells the model that the rarer churners matter just as much
+
+76
+00:04:47,913 --> 00:04:49,492
+as the customers who stay.
+
+77
+00:04:49,942 --> 00:04:55,357
+predict proba gives a churn probability for every customer. We report accuracy,
+
+78
+00:04:55,357 --> 00:04:58,715
+and R O C A U C, which we'll explain in a minute.
+
+79
+00:04:59,165 --> 00:05:03,530
+Then we print the learned weights, one per feature, and save the model with joblib.
+
+80
+00:05:03,980 --> 00:05:07,935
+Look at this. The dummy model is sixty percent accurate while learning nothing!
+
+81
+00:05:07,935 --> 00:05:10,088
+Logistic regression gets sixty six percent,
+
+82
+00:05:10,088 --> 00:05:13,843
+and an R O C A U C of zero point six seven six. The biggest weight, by far,
+
+83
+00:05:13,843 --> 00:05:17,798
+is recency days: the longer since the last purchase, the higher the churn risk.
+
+84
+00:05:17,798 --> 00:05:20,401
+Sessions and review sentiment have negative weights:
+
+85
+00:05:20,401 --> 00:05:24,406
+customers who visit the site and write happier reviews are less likely to leave.
+
+86
+00:05:24,406 --> 00:05:25,007
+Makes sense!
+
+87
+00:05:26,533 --> 00:05:30,326
+Here's a secret that connects this episode to the next two.
+
+88
+00:05:30,326 --> 00:05:34,440
+Logistic regression is a neural network with exactly one neuron.
+
+89
+00:05:34,440 --> 00:05:37,269
+Let's build it in PyTorch and in TensorFlow.
+
+90
+00:05:37,719 --> 00:05:38,402
+In PyTorch,
+
+91
+00:05:38,402 --> 00:05:43,182
+we scale the features by hand using the training mean and standard deviation,
+
+92
+00:05:43,182 --> 00:05:44,921
+then turn them into tensors.
+
+93
+00:05:45,371 --> 00:05:49,610
+A linear layer with eight inputs and one output is our single neuron.
+
+94
+00:05:49,610 --> 00:05:51,637
+The loss is binary cross entropy,
+
+95
+00:05:51,637 --> 00:05:55,016
+and pos weight plays the role of class weight balanced.
+
+96
+00:05:55,466 --> 00:06:00,056
+Then the training loop from episode two: zero the gradients, compute the loss,
+
+97
+00:06:00,056 --> 00:06:02,292
+call backward, and step the optimizer.
+
+98
+00:06:02,742 --> 00:06:07,256
+To score it, we scale the validation data with the same training statistics,
+
+99
+00:06:07,256 --> 00:06:10,582
+and a sigmoid turns the output into a churn probability.
+
+100
+00:06:11,032 --> 00:06:14,628
+In Keras, a Normalization layer learns the scaling with adapt.
+
+101
+00:06:15,078 --> 00:06:19,605
+A dense layer with one unit and a sigmoid is the same single neuron.
+
+102
+00:06:19,605 --> 00:06:22,334
+Compile picks the optimizer and the loss.
+
+103
+00:06:22,784 --> 00:06:26,281
+And fit runs the training loop for us, with the same class weights.
+
+104
+00:06:26,731 --> 00:06:30,690
+Predict gives the churn probabilities, scored exactly the same way.
+
+105
+00:06:31,139 --> 00:06:33,172
+Same model, same data, two frameworks.
+
+106
+00:06:34,700 --> 00:06:37,396
+And the real results on validation data agree.
+
+107
+00:06:37,846 --> 00:06:40,431
+scikit-learn scores zero point six seven six,
+
+108
+00:06:40,881 --> 00:06:43,342
+PyTorch scores zero point six seven six,
+
+109
+00:06:43,792 --> 00:06:46,447
+and Keras scores zero point six seven four.
+
+110
+00:06:46,447 --> 00:06:51,016
+Tiny differences come from different optimisers, but it is the same model.
+
+111
+00:06:52,533 --> 00:06:55,239
+Next, let's try models built from decision trees.
+
+112
+00:06:56,766 --> 00:07:00,191
+A decision tree learns a chain of if then questions, like:
+
+113
+00:07:00,191 --> 00:07:04,737
+has it been more than sixty days since the last purchase? Trees are powerful,
+
+114
+00:07:04,737 --> 00:07:08,161
+because they find non-linear patterns and need no scaling.
+
+115
+00:07:08,611 --> 00:07:13,147
+One tree is easy to read, but it overfits: it memorises the training data.
+
+116
+00:07:13,597 --> 00:07:16,807
+A random forest fixes that with bagging. Many trees,
+
+117
+00:07:16,807 --> 00:07:21,931
+each trained on a random sample of rows and features, and their votes are averaged.
+
+118
+00:07:22,381 --> 00:07:26,150
+XGBoost uses boosting. It builds small trees in sequence,
+
+119
+00:07:26,150 --> 00:07:30,118
+and each one focuses on the errors left by the trees so far.
+
+120
+00:07:30,118 --> 00:07:34,615
+It is a favourite in Kaggle competitions and in industry for tables.
+
+121
+00:07:36,133 --> 00:07:39,144
+We import the random forest from scikit-learn,
+
+122
+00:07:39,144 --> 00:07:43,989
+and the XGB classifier from the XGBoost library, and load the same splits.
+
+123
+00:07:44,439 --> 00:07:46,845
+The forest gets three hundred trees.
+
+124
+00:07:46,845 --> 00:07:52,390
+Min samples leaf of fifty stops each tree from memorising tiny groups of customers.
+
+125
+00:07:52,390 --> 00:07:55,264
+Random state forty two makes it repeatable.
+
+126
+00:07:55,714 --> 00:08:00,740
+XGBoost gets up to two thousand small trees of depth four, a small learning rate,
+
+127
+00:08:00,740 --> 00:08:05,642
+and random sampling of rows and columns. Scale pos weight balances the classes,
+
+128
+00:08:05,642 --> 00:08:08,434
+and early stopping rounds of a hundred means:
+
+129
+00:08:08,434 --> 00:08:12,591
+stop when the validation score hasn't improved for a hundred trees.
+
+130
+00:08:13,041 --> 00:08:18,370
+We pass the validation set as the eval set, so XGBoost can watch its own progress,
+
+131
+00:08:18,370 --> 00:08:19,995
+and print the best score.
+
+132
+00:08:20,445 --> 00:08:21,788
+And we save both models.
+
+133
+00:08:22,238 --> 00:08:25,369
+The random forest reaches zero point six eight oh,
+
+134
+00:08:25,369 --> 00:08:30,317
+and XGBoost zero point six eight two, a small step up from logistic regression.
+
+135
+00:08:30,317 --> 00:08:34,512
+Early stopping picked tree number sixty three, out of two thousand.
+
+136
+00:08:34,512 --> 00:08:37,769
+That saved a lot of compute and avoided overfitting.
+
+137
+00:08:39,300 --> 00:08:43,434
+Now the most important part. How do we know which model is actually best?
+
+138
+00:08:44,966 --> 00:08:49,324
+Remember, the dummy model was sixty percent accurate by doing nothing.
+
+139
+00:08:49,324 --> 00:08:53,807
+So accuracy alone can fool us. Each metric answers a different question.
+
+140
+00:08:54,257 --> 00:08:56,892
+Accuracy: how often are we right overall.
+
+141
+00:08:56,892 --> 00:08:59,655
+It is easily fooled when one class is rare.
+
+142
+00:09:00,105 --> 00:09:04,515
+Precision: of the customers we flag as churners, how many really churn.
+
+143
+00:09:04,515 --> 00:09:06,378
+Low precision wastes vouchers.
+
+144
+00:09:06,828 --> 00:09:12,217
+Recall: of all the real churners, how many did we catch. Low recall loses customers.
+
+145
+00:09:12,667 --> 00:09:15,734
+F1 balances precision and recall in one number.
+
+146
+00:09:16,184 --> 00:09:20,825
+R O C A U C asks: if we pick one churner and one stayer at random,
+
+147
+00:09:20,825 --> 00:09:26,100
+how often does the churner get the higher score. Point five is a coin flip,
+
+148
+00:09:26,100 --> 00:09:27,155
+one is perfect.
+
+149
+00:09:27,605 --> 00:09:31,907
+And P R A U C measures precision across every level of recall.
+
+150
+00:09:31,907 --> 00:09:35,792
+It is the honest metric when the positive class is rare.
+
+151
+00:09:37,300 --> 00:09:39,484
+We import every metric from scikit-learn.
+
+152
+00:09:39,934 --> 00:09:43,935
+Then load the test split. This is the June 2024 snapshot,
+
+153
+00:09:43,935 --> 00:09:49,129
+which no model has ever seen. We load all four models into one dictionary.
+
+154
+00:09:49,579 --> 00:09:52,301
+For each model, we get churn probabilities,
+
+155
+00:09:52,301 --> 00:09:56,543
+turn them into yes or no answers at a threshold of zero point five,
+
+156
+00:09:56,543 --> 00:09:59,266
+and compute all six metrics into one table.
+
+157
+00:09:59,716 --> 00:10:02,416
+And we count the confusion matrix for XGBoost.
+
+158
+00:10:02,866 --> 00:10:06,391
+Here is the leaderboard. The dummy model's precision and recall are zero:
+
+159
+00:10:06,391 --> 00:10:10,447
+it never catches a single churner. All three real models are close. XGBoost is best,
+
+160
+00:10:10,447 --> 00:10:14,407
+with an R O C A U C of zero point six seven nine and a P R A U C of zero point six
+
+161
+00:10:14,407 --> 00:10:17,111
+three nine. Logistic regression is only a little behind.
+
+162
+00:10:17,111 --> 00:10:21,022
+A score near zero point seven means churn is genuinely hard to predict from eight
+
+163
+00:10:21,022 --> 00:10:24,257
+numbers per customer, and that leaves room for the neural networks.
+
+164
+00:10:25,766 --> 00:10:30,652
+A confusion matrix shows the four possible outcomes for every customer in the test
+
+165
+00:10:30,652 --> 00:10:31,010
+month.
+
+166
+00:10:31,460 --> 00:10:32,332
+True positives:
+
+167
+00:10:32,332 --> 00:10:36,463
+nine thousand six hundred and fifty four churners we correctly flagged.
+
+168
+00:10:36,913 --> 00:10:41,261
+False negatives: nine thousand three hundred and thirty churners we missed.
+
+169
+00:10:41,261 --> 00:10:44,218
+At this threshold we catch only about half of them.
+
+170
+00:10:44,668 --> 00:10:45,617
+False positives:
+
+171
+00:10:45,617 --> 00:10:49,766
+six thousand seven hundred and two loyal customers flagged by mistake.
+
+172
+00:10:49,766 --> 00:10:51,900
+They get a voucher they didn't need.
+
+173
+00:10:52,350 --> 00:10:56,392
+And true negatives: twenty two thousand customers correctly left alone.
+
+174
+00:10:57,900 --> 00:11:00,842
+These curves show every possible threshold at once.
+
+175
+00:11:01,292 --> 00:11:06,193
+On the left, the R O C curves sit clearly above the dashed random guess line,
+
+176
+00:11:06,193 --> 00:11:08,803
+but far from the perfect top left corner.
+
+177
+00:11:09,253 --> 00:11:12,096
+The three models almost sit on top of each other.
+
+178
+00:11:12,096 --> 00:11:15,404
+Our features carry most of the signal, not the algorithm.
+
+179
+00:11:15,854 --> 00:11:20,520
+On the right, precision starts near ninety percent for the riskiest customers,
+
+180
+00:11:20,520 --> 00:11:25,247
+and falls towards the forty percent base rate as we try to catch every churner.
+
+181
+00:11:25,247 --> 00:11:28,478
+Catching more churners always costs more false alarms.
+
+182
+00:11:30,000 --> 00:11:33,560
+XGBoost can also tell us which features it relied on most.
+
+183
+00:11:34,010 --> 00:11:37,660
+Purchase frequency provides forty two percent of the gain,
+
+184
+00:11:37,660 --> 00:11:41,688
+and recency thirty six percent. Together, almost eighty percent.
+
+185
+00:11:42,138 --> 00:11:46,960
+Spend in the last ninety days adds nine percent, website sessions five percent,
+
+186
+00:11:46,960 --> 00:11:49,096
+and review sentiment three percent.
+
+187
+00:11:49,546 --> 00:11:54,647
+The rest are below two percent. Review sentiment is weak as a single star average,
+
+188
+00:11:54,647 --> 00:11:59,623
+and in episode twelve we'll get much richer signals from the review text itself.
+
+189
+00:12:01,133 --> 00:12:05,904
+A model gives probabilities. The business needs decisions. Let's connect the two.
+
+190
+00:12:07,433 --> 00:12:12,414
+RetailPulse will send a retention voucher to every customer whose churn score is
+
+191
+00:12:12,414 --> 00:12:15,652
+above a threshold. Both kinds of mistake cost money.
+
+192
+00:12:16,102 --> 00:12:19,747
+Each voucher costs twenty dollars, so false positives waste money.
+
+193
+00:12:20,197 --> 00:12:24,002
+But each churner we miss costs forty dollars of lost margin.
+
+194
+00:12:24,002 --> 00:12:27,426
+Missing a churner is twice as bad as a wasted voucher.
+
+195
+00:12:28,933 --> 00:12:31,803
+We write the business rule as a cost function:
+
+196
+00:12:31,803 --> 00:12:34,612
+twenty dollars for every customer we contact,
+
+197
+00:12:34,612 --> 00:12:38,106
+plus forty dollars for every churner we fail to contact.
+
+198
+00:12:38,556 --> 00:12:42,276
+We load XGBoost and score the validation and test customers.
+
+199
+00:12:42,726 --> 00:12:47,981
+Then we try every threshold from zero point zero five to zero point nine five,
+
+200
+00:12:47,981 --> 00:12:52,427
+and keep the cheapest one. Notice we choose it on validation data,
+
+201
+00:12:52,427 --> 00:12:53,707
+never on test data.
+
+202
+00:12:54,157 --> 00:12:58,669
+Finally, we compare four strategies on the test month: contact nobody,
+
+203
+00:12:58,669 --> 00:13:04,083
+contact everyone, the default threshold of zero point five, and our tuned threshold.
+
+204
+00:13:04,533 --> 00:13:07,258
+And we save the chosen threshold next to the model.
+
+205
+00:13:07,708 --> 00:13:11,388
+Contacting nobody costs fifteen thousand eight hundred dollars per thousand
+
+206
+00:13:11,388 --> 00:13:15,510
+customers. Contacting everyone costs twenty thousand, even worse than doing nothing!
+
+207
+00:13:15,510 --> 00:13:18,944
+The default threshold costs fourteen thousand five hundred and eighty.
+
+208
+00:13:18,944 --> 00:13:22,967
+Our tuned threshold of zero point six contacts only the riskiest nineteen percent,
+
+209
+00:13:22,967 --> 00:13:24,930
+catches thirty five percent of churners,
+
+210
+00:13:24,930 --> 00:13:28,414
+and costs fourteen thousand and forty one dollars, the cheapest option.
+
+211
+00:13:29,933 --> 00:13:31,922
+Here is the cost curve behind that choice.
+
+212
+00:13:32,372 --> 00:13:35,865
+With a low threshold, we send vouchers to almost everyone,
+
+213
+00:13:35,865 --> 00:13:38,695
+and the cost climbs to twenty thousand dollars.
+
+214
+00:13:39,145 --> 00:13:43,453
+With a high threshold, we miss more and more churners, and the cost climbs again.
+
+215
+00:13:43,903 --> 00:13:47,921
+The sweet spot is zero point six, not the default zero point five.
+
+216
+00:13:47,921 --> 00:13:52,060
+The right threshold comes from the business, not from the algorithm.
+
+217
+00:13:53,566 --> 00:13:57,898
+So, here is what our classical baseline delivers on the unseen test month.
+
+218
+00:13:58,348 --> 00:14:01,358
+An R O C A U C of zero point six seven nine.
+
+219
+00:14:01,808 --> 00:14:05,135
+Only the riskiest nineteen percent of customers get a voucher.
+
+220
+00:14:05,585 --> 00:14:08,363
+Fourteen thousand dollars per thousand customers,
+
+221
+00:14:08,363 --> 00:14:11,708
+instead of fifteen thousand eight hundred by doing nothing.
+
+222
+00:14:12,158 --> 00:14:15,010
+That is eleven percent of the churn cost saved,
+
+223
+00:14:15,010 --> 00:14:19,623
+and it beats the default threshold by over five hundred dollars per thousand
+
+224
+00:14:19,623 --> 00:14:24,236
+customers. Across a hundred and eighty million customers, that adds up fast.
+
+225
+00:14:25,766 --> 00:14:30,025
+And here is our scoreboard. These are the numbers the neural networks must beat.
+
+226
+00:14:30,475 --> 00:14:31,975
+The dummy model is our floor.
+
+227
+00:14:32,425 --> 00:14:35,012
+Logistic regression is simple and explainable.
+
+228
+00:14:35,462 --> 00:14:40,385
+And XGBoost, with zero point six seven nine, is the baseline to beat.
+
+229
+00:14:40,385 --> 00:14:44,596
+Saved as churn baseline X G B, with its business threshold.
+
+230
+00:14:46,100 --> 00:14:47,875
+Let's recap what we covered today.
+
+231
+00:14:48,325 --> 00:14:50,946
+We loaded the Gold churn features, split by time.
+
+232
+00:14:51,396 --> 00:14:54,506
+We built a scikit-learn pipeline that keeps scaling leak free.
+
+233
+00:14:54,956 --> 00:15:00,268
+We saw that logistic regression is one neuron, in scikit-learn, PyTorch and Keras.
+
+234
+00:15:00,718 --> 00:15:04,264
+We trained a random forest and XGBoost, with early stopping.
+
+235
+00:15:04,714 --> 00:15:08,159
+We learned why accuracy lies, and which metrics to use instead.
+
+236
+00:15:08,609 --> 00:15:13,181
+And we chose a business threshold that cuts the cost of churn by eleven percent.
+
+237
+00:15:13,631 --> 00:15:18,978
+Our baseline to beat is XGBoost, with an R O C A U C of zero point six seven nine.
+
+238
+00:15:18,978 --> 00:15:23,609
+In episode seven, we'll build our first real neural network in PyTorch,
+
+239
+00:15:23,609 --> 00:15:28,826
+with datasets, data loaders and a full training loop, and see if it can beat it.
+
+240
+00:15:30,333 --> 00:15:33,833
+Thanks for watching! If this episode helped you, hit the like button.
+
+241
+00:15:34,283 --> 00:15:36,659
+Subscribe to the channel and tap the bell,
+
+242
+00:15:36,659 --> 00:15:40,166
+so you never miss an episode of Machine Learning From Scratch.
+
+243
+00:15:40,616 --> 00:15:42,975
+Tell me in the comments what you want to build,
+
+244
+00:15:42,975 --> 00:15:46,639
+and share this video with a friend who is starting with machine learning.
+
+245
+00:15:47,089 --> 00:15:50,866
+All the code from today is linked in the description. Keep learning,
+
+246
+00:15:50,866 --> 00:15:52,810
+and I will see you in the next one.

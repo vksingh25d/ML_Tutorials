@@ -1,0 +1,12 @@
+Parameters: 634,377
+epoch  1  loss 2.658/2.548  val cat 13.8%  defect AUC 0.504
+epoch  2  loss 2.571/2.546  val cat 15.0%  defect AUC 0.518
+epoch  3  loss 2.540/2.483  val cat 16.9%  defect AUC 0.509
+epoch  4  loss 2.420/2.253  val cat 31.1%  defect AUC 0.507
+epoch  5  loss 1.949/1.583  val cat 61.3%  defect AUC 0.491
+epoch  6  loss 1.322/1.086  val cat 78.2%  defect AUC 0.506
+epoch  7  loss 1.016/0.784  val cat 90.2%  defect AUC 0.509
+epoch  8  loss 0.883/0.784  val cat 89.8%  defect AUC 0.537
+epoch  9  loss 0.749/0.649  val cat 94.7%  defect AUC 0.562
+epoch 10  loss 0.700/0.604  val cat 96.7%  defect AUC 0.551
+TEST  category acc 96.5% | defect AUC 0.540 | recall 0.0% | precision 0.0%

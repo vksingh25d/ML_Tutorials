@@ -1,0 +1,4 @@
+PyTorch fp32   13.1 KB  AUC 0.539
+PyTorch int8    7.4 KB  AUC 0.539
+TFLite  float  12.5 KB
+TFLite  int8    7.0 KB  (1.8x smaller)

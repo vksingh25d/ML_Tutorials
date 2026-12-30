@@ -1,0 +1,855 @@
+1
+00:00:01,000 --> 00:00:05,496
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,496 --> 00:00:06,096
+I'm Vikas.
+
+3
+00:00:06,546 --> 00:00:10,349
+This is episode two: Tensors, Autograd and Gradient Descent.
+
+4
+00:00:10,799 --> 00:00:13,957
+In episode one, we set up PyTorch and TensorFlow,
+
+5
+00:00:13,957 --> 00:00:18,598
+and generated the RetailPulse Bronze sample. Today we start right there,
+
+6
+00:00:18,598 --> 00:00:19,887
+with that same data.
+
+7
+00:00:21,700 --> 00:00:23,543
+Here is the overview of this episode.
+
+8
+00:00:23,993 --> 00:00:24,381
+First,
+
+9
+00:00:24,381 --> 00:00:29,494
+we turn the two million RetailPulse transactions from episode one into tensors,
+
+10
+00:00:29,494 --> 00:00:30,724
+in both frameworks.
+
+11
+00:00:31,174 --> 00:00:36,198
+Second, you will learn the everyday tensor skills: shapes, broadcasting,
+
+12
+00:00:36,198 --> 00:00:39,687
+and moving work to a CPU, a GPU, or an Apple chip.
+
+13
+00:00:40,137 --> 00:00:44,462
+Third, we meet autograd in PyTorch and the GradientTape in TensorFlow,
+
+14
+00:00:44,462 --> 00:00:47,118
+the engines that compute gradients for you.
+
+15
+00:00:47,568 --> 00:00:50,661
+And finally, we write gradient descent by hand,
+
+16
+00:00:50,661 --> 00:00:55,794
+then fit the same line to half a million RetailPulse baskets in PyTorch and in
+
+17
+00:00:55,794 --> 00:00:56,517
+TensorFlow.
+
+18
+00:00:58,033 --> 00:01:02,567
+And here is the purpose. Why spend a whole episode on tensors and gradients?
+
+19
+00:01:03,017 --> 00:01:05,917
+Because every model we build for RetailPulse,
+
+20
+00:01:05,917 --> 00:01:09,847
+from churn and sales forecasting to text, images and pricing,
+
+21
+00:01:09,847 --> 00:01:13,648
+business questions B1 to B8, learns with exactly this loop.
+
+22
+00:01:14,098 --> 00:01:18,069
+Because once you understand the loop, training stops being a black box.
+
+23
+00:01:18,069 --> 00:01:21,368
+When a model refuses to learn, you will know where to look.
+
+24
+00:01:21,819 --> 00:01:25,434
+And because we will answer a first real business question:
+
+25
+00:01:25,434 --> 00:01:29,486
+how much revenue does one extra item add to a RetailPulse basket?
+
+26
+00:01:31,000 --> 00:01:33,291
+Let's start by turning data into tensors.
+
+27
+00:01:34,799 --> 00:01:37,383
+We import pandas, PyTorch and TensorFlow,
+
+28
+00:01:37,383 --> 00:01:40,659
+and the RetailPulse data generator from our project.
+
+29
+00:01:41,109 --> 00:01:45,390
+Calling generate recreates the exact Bronze sample from episode one,
+
+30
+00:01:45,390 --> 00:01:49,671
+with the same seed of forty two, and we load the transactions table.
+
+31
+00:01:50,121 --> 00:01:55,289
+We pick two columns, quantity and unit price, and convert them to a NumPy array.
+
+32
+00:01:55,289 --> 00:01:59,036
+NumPy is the standard Python library for grids of numbers.
+
+33
+00:01:59,486 --> 00:02:04,481
+torch dot from numpy wraps that array as a PyTorch tensor without copying it.
+
+34
+00:02:04,481 --> 00:02:09,539
+They share the same memory. TensorFlow's convert to tensor makes its own copy.
+
+35
+00:02:09,989 --> 00:02:14,811
+Next, the number of dimensions. One cell is a scalar, with zero dimensions.
+
+36
+00:02:14,811 --> 00:02:19,439
+One column is a vector, with one. The whole table is a matrix, with two.
+
+37
+00:02:19,889 --> 00:02:23,612
+Finally we convert from sixty four bit to thirty two bit floats,
+
+38
+00:02:23,612 --> 00:02:25,416
+the standard for deep learning.
+
+39
+00:02:25,866 --> 00:02:31,165
+The real output: two million by two, in every library. Zero, one and two dimensions.
+
+40
+00:02:31,165 --> 00:02:36,275
+And thirty two bit floats halve the memory, from thirty two megabytes to sixteen.
+
+41
+00:02:37,799 --> 00:02:39,461
+Let's lock in the vocabulary.
+
+42
+00:02:39,461 --> 00:02:43,012
+The number of dimensions is often called the rank of a tensor.
+
+43
+00:02:43,462 --> 00:02:47,239
+Zero dimensions is a scalar, a single number, like one price.
+
+44
+00:02:47,689 --> 00:02:51,155
+One dimension is a vector, like all two million quantities.
+
+45
+00:02:51,605 --> 00:02:55,256
+Two dimensions is a matrix, rows and columns, like our table.
+
+46
+00:02:55,706 --> 00:02:59,114
+Three dimensions could be sales per store, per day, per product.
+
+47
+00:02:59,564 --> 00:03:02,409
+And four dimensions, a batch of colour images,
+
+48
+00:03:02,409 --> 00:03:04,883
+like product photos in episode thirteen.
+
+49
+00:03:06,399 --> 00:03:10,377
+A tiny basket again: three order lines, shape three by two.
+
+50
+00:03:10,377 --> 00:03:12,804
+Dot T transposes it to two by three,
+
+51
+00:03:12,804 --> 00:03:17,455
+and reshape rearranges the same six numbers into any shape that fits.
+
+52
+00:03:17,905 --> 00:03:22,464
+Now broadcasting. We multiply a three by two tensor by just two numbers.
+
+53
+00:03:22,464 --> 00:03:27,277
+The small one is stretched across every row, so the price rises ten percent,
+
+54
+00:03:27,277 --> 00:03:30,380
+with no loop. TensorFlow broadcasts the same way.
+
+55
+00:03:30,830 --> 00:03:35,178
+Broadcasting also standardises data: subtract each column's mean,
+
+56
+00:03:35,178 --> 00:03:39,861
+divide by its standard deviation, and every column is centred on zero.
+
+57
+00:03:40,311 --> 00:03:44,670
+And the most important line: a linear model is just a matrix multiply.
+
+58
+00:03:44,670 --> 00:03:49,153
+The at sign multiplies the inputs by two weights, then we add a bias, b.
+
+59
+00:03:49,603 --> 00:03:54,647
+The output confirms it: new shapes, prices up ten percent in both frameworks,
+
+60
+00:03:54,647 --> 00:03:57,530
+column means of zero, and three predictions.
+
+61
+00:03:57,530 --> 00:04:00,543
+Training simply finds good values for w and b.
+
+62
+00:04:02,066 --> 00:04:06,197
+Tensors live on a device. PyTorch picks the best one:
+
+63
+00:04:06,197 --> 00:04:12,588
+CUDA for an NVIDIA graphics card, M P S for Apple silicon Macs, otherwise the CPU.
+
+64
+00:04:13,038 --> 00:04:18,096
+Dot to device moves a tensor there, and any maths on it runs on that device.
+
+65
+00:04:18,096 --> 00:04:22,090
+Here we time a two thousand by two thousand matrix multiply.
+
+66
+00:04:22,540 --> 00:04:27,243
+TensorFlow places work on the GPU automatically when it finds one.
+
+67
+00:04:27,243 --> 00:04:32,802
+We can list its devices, and pin work to a specific device with tf dot device.
+
+68
+00:04:33,252 --> 00:04:36,296
+No GPU here, so everything runs on the CPU,
+
+69
+00:04:36,296 --> 00:04:39,764
+and the multiply still takes well under a second.
+
+70
+00:04:39,764 --> 00:04:45,002
+Your code does not change when a GPU appears. We scale up in episode nine.
+
+71
+00:04:46,533 --> 00:04:50,582
+Now, the magic that makes deep learning possible: automatic gradients.
+
+72
+00:04:52,099 --> 00:04:56,063
+A model learns by nudging its weights to make its mistakes smaller.
+
+73
+00:04:56,063 --> 00:04:59,849
+A gradient tells each weight which way to move, and by how much.
+
+74
+00:05:00,299 --> 00:05:04,775
+First, the loss. It is a single number that measures how wrong the model is.
+
+75
+00:05:04,775 --> 00:05:08,485
+We use mean squared error: the average of the squared mistakes.
+
+76
+00:05:08,935 --> 00:05:12,672
+Second, the gradient. It is the slope of the loss for each weight.
+
+77
+00:05:12,672 --> 00:05:17,087
+If the slope is positive, decrease the weight. If it is negative, increase it.
+
+78
+00:05:17,537 --> 00:05:21,362
+Third, the chain rule. A model is a chain of simple operations,
+
+79
+00:05:21,362 --> 00:05:25,671
+and their slopes multiply together, from the loss back to every weight.
+
+80
+00:05:26,121 --> 00:05:29,442
+And the good news: you never do that calculus yourself.
+
+81
+00:05:29,442 --> 00:05:31,435
+Autograd records every operation,
+
+82
+00:05:31,435 --> 00:05:35,299
+then walks backwards to compute all the gradients automatically.
+
+83
+00:05:36,799 --> 00:05:38,673
+Here is what autograd records,
+
+84
+00:05:38,673 --> 00:05:42,171
+for one basket of three items worth one hundred dollars.
+
+85
+00:05:42,621 --> 00:05:45,997
+The inputs: three items, and the true value, one hundred dollars.
+
+86
+00:05:46,447 --> 00:05:51,750
+The forward pass predicts w times x plus b. With w at ten and b at zero,
+
+87
+00:05:51,750 --> 00:05:53,445
+that is thirty dollars.
+
+88
+00:05:53,895 --> 00:05:56,835
+The error is thirty minus one hundred, minus seventy.
+
+89
+00:05:57,285 --> 00:05:59,621
+Squared, the loss is four thousand nine hundred.
+
+90
+00:06:00,071 --> 00:06:04,142
+Then the backward pass applies the chain rule, from the loss back to the start.
+
+91
+00:06:04,592 --> 00:06:07,864
+Giving the gradients: minus four hundred and twenty for w,
+
+92
+00:06:07,864 --> 00:06:12,547
+and minus one hundred and forty for b. Both negative, so both weights should go up.
+
+93
+00:06:12,997 --> 00:06:16,953
+PyTorch builds this graph automatically as your code runs.
+
+94
+00:06:16,953 --> 00:06:22,069
+TensorFlow records the same operations on a tape. Let's check both in code.
+
+95
+00:06:23,599 --> 00:06:26,364
+Our basket: three items, worth one hundred dollars.
+
+96
+00:06:26,814 --> 00:06:31,600
+In PyTorch, requires grad tells a tensor to remember every operation.
+
+97
+00:06:31,600 --> 00:06:35,485
+We compute the squared error and call loss dot backward.
+
+98
+00:06:35,485 --> 00:06:38,953
+The gradients appear in w dot grad and b dot grad.
+
+99
+00:06:39,403 --> 00:06:42,296
+In TensorFlow, trainable values are Variables.
+
+100
+00:06:42,296 --> 00:06:44,811
+A Gradient Tape block records the maths,
+
+101
+00:06:44,811 --> 00:06:47,893
+then the tape gives us the gradients for w and b.
+
+102
+00:06:48,343 --> 00:06:52,708
+And to prove there is no magic, we compute the same gradients by hand,
+
+103
+00:06:52,708 --> 00:06:56,138
+with the chain rule: two times the error times x for w,
+
+104
+00:06:56,138 --> 00:06:58,009
+and two times the error for b.
+
+105
+00:06:58,459 --> 00:07:02,556
+All three agree exactly: a loss of four thousand nine hundred,
+
+106
+00:07:02,556 --> 00:07:06,190
+and gradients of minus four twenty and minus one forty.
+
+107
+00:07:06,190 --> 00:07:09,230
+Autograd is just the chain rule, done for you.
+
+108
+00:07:10,733 --> 00:07:15,126
+Now we have gradients. Let's use them to learn from real RetailPulse data.
+
+109
+00:07:16,633 --> 00:07:21,342
+Gradient descent is a loop with four steps. Picture walking down a foggy hill,
+
+110
+00:07:21,342 --> 00:07:24,421
+always stepping in the steepest downhill direction.
+
+111
+00:07:24,871 --> 00:07:26,620
+One: predict with the current weights.
+
+112
+00:07:27,070 --> 00:07:28,186
+Two: measure the loss.
+
+113
+00:07:28,636 --> 00:07:30,025
+Three: compute the gradients.
+
+114
+00:07:30,475 --> 00:07:33,645
+Four: step each weight a little way against its gradient.
+
+115
+00:07:33,645 --> 00:07:36,315
+The size of that step is the learning rate, l r.
+
+116
+00:07:36,765 --> 00:07:39,977
+Then repeat. Each full pass over the data is called an epoch.
+
+117
+00:07:40,427 --> 00:07:44,891
+Every model in this series, from this straight line to large language models,
+
+118
+00:07:44,891 --> 00:07:46,631
+trains with exactly this loop.
+
+119
+00:07:48,133 --> 00:07:52,758
+Our business question: how does basket value grow with the number of items?
+
+120
+00:07:52,758 --> 00:07:57,445
+We keep only valid lines: positive quantities, known prices, and US dollars.
+
+121
+00:07:57,445 --> 00:07:59,603
+Then value is quantity times price.
+
+122
+00:08:00,053 --> 00:08:05,124
+We group the lines by order, one row per basket with its total items and value,
+
+123
+00:08:05,124 --> 00:08:08,012
+and drop rare bulk orders above twenty items.
+
+124
+00:08:08,012 --> 00:08:11,094
+The full Silver cleansing comes in episode four.
+
+125
+00:08:11,544 --> 00:08:13,891
+Then we print the counts, some statistics,
+
+126
+00:08:13,891 --> 00:08:16,351
+and the correlation between items and value.
+
+127
+00:08:16,801 --> 00:08:21,430
+One point one million clean dollar lines become five hundred and thirty six
+
+128
+00:08:21,430 --> 00:08:25,381
+thousand baskets. The average basket has five point three items,
+
+129
+00:08:25,381 --> 00:08:28,405
+worth one hundred and seventy nine dollars fifty.
+
+130
+00:08:28,405 --> 00:08:33,034
+And a correlation of zero point six six says bigger baskets are worth more.
+
+131
+00:08:34,566 --> 00:08:36,614
+Always look at your data before you train.
+
+132
+00:08:37,064 --> 00:08:42,527
+Each dot is a basket, and the yellow line is the average value for each basket size.
+
+133
+00:08:42,527 --> 00:08:44,153
+The trend rises steadily.
+
+134
+00:08:44,603 --> 00:08:49,430
+But there is a lot of spread. Five items can be cheap socks or an expensive jacket.
+
+135
+00:08:49,880 --> 00:08:55,443
+So a straight line, value equals w times items plus b, is a fair first model.
+
+136
+00:08:56,966 --> 00:09:00,465
+We load the baskets into NumPy, and standardise the items,
+
+137
+00:09:00,465 --> 00:09:05,291
+so they are centred on zero with a spread of one. That keeps the steps balanced.
+
+138
+00:09:05,741 --> 00:09:10,137
+We start with w and b at zero, and a learning rate of zero point one.
+
+139
+00:09:10,587 --> 00:09:15,118
+Inside the loop, steps one and two: predict, then compute the mean squared error.
+
+140
+00:09:15,568 --> 00:09:20,282
+Step three: the gradients, using the same chain rule formulas as before,
+
+141
+00:09:20,282 --> 00:09:22,771
+averaged over every basket. Step four:
+
+142
+00:09:22,771 --> 00:09:26,045
+move w and b a small step against their gradients.
+
+143
+00:09:26,495 --> 00:09:29,678
+We print progress every ten epochs, and at the end,
+
+144
+00:09:29,678 --> 00:09:34,547
+convert w back to dollars per real item by dividing by the standard deviation.
+
+145
+00:09:34,997 --> 00:09:39,197
+The loss falls from sixty two thousand to about seventeen thousand,
+
+146
+00:09:39,197 --> 00:09:42,833
+and stops changing by epoch forty: the bottom of the hill.
+
+147
+00:09:42,833 --> 00:09:47,033
+Each extra item adds thirty four dollars and two cents to a basket.
+
+148
+00:09:48,566 --> 00:09:52,310
+The learning rate is the most important setting in all of training.
+
+149
+00:09:52,310 --> 00:09:55,998
+Here is the same loop, on the same data, with four learning rates.
+
+150
+00:09:56,448 --> 00:09:59,087
+At zero point zero one, the steps are tiny,
+
+151
+00:09:59,087 --> 00:10:03,198
+and after forty epochs the weight is still far from the best value.
+
+152
+00:10:03,648 --> 00:10:06,541
+At zero point one, the loss drops smoothly and quickly.
+
+153
+00:10:06,991 --> 00:10:11,565
+At zero point nine five, the weight overshoots back and forth across the valley,
+
+154
+00:10:11,565 --> 00:10:13,166
+as you can see on the right.
+
+155
+00:10:13,616 --> 00:10:18,482
+And at one point zero five, every step overshoots more, and the loss explodes.
+
+156
+00:10:18,482 --> 00:10:22,163
+If your loss ever shoots up, lower the learning rate first.
+
+157
+00:10:23,666 --> 00:10:25,944
+Now let's let the frameworks do the work,
+
+158
+00:10:25,944 --> 00:10:28,722
+and write the same loop in PyTorch and TensorFlow.
+
+159
+00:10:30,233 --> 00:10:34,438
+On the left, PyTorch. On the right, TensorFlow. Same data, same model,
+
+160
+00:10:34,438 --> 00:10:35,580
+same learning rate.
+
+161
+00:10:36,030 --> 00:10:40,753
+Both set the seed to forty two, load the baskets as thirty two bit tensors,
+
+162
+00:10:40,753 --> 00:10:44,217
+and standardise the items, just like our NumPy version.
+
+163
+00:10:44,667 --> 00:10:50,667
+In PyTorch, w and b are tensors with requires grad, and the optimizer is S G D,
+
+164
+00:10:50,667 --> 00:10:52,794
+stochastic gradient descent.
+
+165
+00:10:53,244 --> 00:10:58,278
+In TensorFlow, w and b are Variables, and the optimizer is Keras S G D,
+
+166
+00:10:58,278 --> 00:11:00,264
+with the same learning rate.
+
+167
+00:11:00,714 --> 00:11:06,316
+The PyTorch loop: compute the loss, zero the old gradients, call backward, and step.
+
+168
+00:11:06,316 --> 00:11:09,784
+Optimizer dot step does the update we wrote by hand.
+
+169
+00:11:10,234 --> 00:11:14,773
+The TensorFlow loop: record the loss on a GradientTape, get the gradients,
+
+170
+00:11:14,773 --> 00:11:16,736
+and apply them. Same four steps.
+
+171
+00:11:17,186 --> 00:11:20,587
+Both print the loss every twenty epochs, then the final weights,
+
+172
+00:11:20,587 --> 00:11:22,234
+and the dollars per extra item.
+
+173
+00:11:23,766 --> 00:11:28,109
+We ran all three on the five hundred and thirty six thousand baskets.
+
+174
+00:11:28,109 --> 00:11:29,745
+Here are the real outputs.
+
+175
+00:11:30,195 --> 00:11:31,338
+NumPy by hand.
+
+176
+00:11:31,788 --> 00:11:33,182
+PyTorch, with autograd.
+
+177
+00:11:33,632 --> 00:11:37,965
+And TensorFlow, with the GradientTape. Identical, to every printed digit.
+
+178
+00:11:37,965 --> 00:11:41,763
+The frameworks really are just doing the maths we wrote by hand.
+
+179
+00:11:43,266 --> 00:11:44,557
+And here it is visually.
+
+180
+00:11:45,007 --> 00:11:46,441
+On the left, the NumPy,
+
+181
+00:11:46,441 --> 00:11:50,305
+PyTorch and TensorFlow lines sit exactly on top of each other.
+
+182
+00:11:50,755 --> 00:11:54,636
+On the right, the loss falls fast and flattens around epoch twenty.
+
+183
+00:11:54,636 --> 00:11:56,780
+Both frameworks trace the same curve.
+
+184
+00:11:57,230 --> 00:12:02,419
+And a classic closed form least squares fit gives the same thirty four dollars and
+
+185
+00:12:02,419 --> 00:12:05,962
+two cents, so gradient descent found the true best line.
+
+186
+00:12:07,466 --> 00:12:09,180
+So what does this mean for the business?
+
+187
+00:12:09,630 --> 00:12:12,150
+We learned from over half a million real baskets,
+
+188
+00:12:12,600 --> 00:12:16,639
+and each extra item adds about thirty four dollars of revenue.
+
+189
+00:12:16,639 --> 00:12:21,069
+That is a useful number for promotions like buy three, get one free.
+
+190
+00:12:21,519 --> 00:12:23,998
+The correlation is zero point six six,
+
+191
+00:12:23,998 --> 00:12:27,195
+so basket size explains a good part of the value,
+
+192
+00:12:27,645 --> 00:12:31,802
+but the typical error is still about one hundred and thirty dollars.
+
+193
+00:12:31,802 --> 00:12:36,448
+One feature is not enough. In the coming episodes we add many more features,
+
+194
+00:12:36,448 --> 00:12:37,732
+and many more layers.
+
+195
+00:12:39,233 --> 00:12:42,459
+Here is your cheat sheet, to translate between the two frameworks.
+
+196
+00:12:42,909 --> 00:12:46,191
+And choosing a device. Different words, identical ideas.
+
+197
+00:12:47,700 --> 00:12:49,472
+Let's recap what we covered today.
+
+198
+00:12:49,922 --> 00:12:54,386
+We turned RetailPulse data into tensors, and learned ranks and data types.
+
+199
+00:12:54,836 --> 00:12:58,909
+We used shapes, broadcasting, and matrix multiplies, on any device.
+
+200
+00:12:59,359 --> 00:13:03,176
+We saw autograd and the GradientTape compute exact gradients,
+
+201
+00:13:03,176 --> 00:13:05,178
+matching the chain rule by hand.
+
+202
+00:13:05,628 --> 00:13:09,786
+We wrote gradient descent by hand, and learned why the learning rate matters.
+
+203
+00:13:10,236 --> 00:13:13,709
+And we fitted half a million baskets in both frameworks:
+
+204
+00:13:13,709 --> 00:13:16,747
+thirty four dollars and two cents per extra item.
+
+205
+00:13:17,197 --> 00:13:21,873
+You now have the mental model of training that every later episode uses.
+
+206
+00:13:21,873 --> 00:13:24,535
+In episode three, we go back to the data,
+
+207
+00:13:24,535 --> 00:13:29,471
+and ingest RetailPulse at petabyte scale into the Bronze layer with PySpark.
+
+208
+00:13:31,000 --> 00:13:34,500
+Thanks for watching! If this episode helped you, hit the like button.
+
+209
+00:13:34,950 --> 00:13:37,325
+Subscribe to the channel and tap the bell,
+
+210
+00:13:37,325 --> 00:13:40,831
+so you never miss an episode of Machine Learning From Scratch.
+
+211
+00:13:41,281 --> 00:13:43,640
+Tell me in the comments what you want to build,
+
+212
+00:13:43,640 --> 00:13:47,304
+and share this video with a friend who is starting with machine learning.
+
+213
+00:13:47,754 --> 00:13:51,533
+All the code from today is linked in the description. Keep learning,
+
+214
+00:13:51,533 --> 00:13:53,478
+and I will see you in the next one.

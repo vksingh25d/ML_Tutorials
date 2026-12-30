@@ -1,0 +1,5 @@
+gold.store_sku_weekly: 1,980,521 rows
+Electronics weeks:     208
+Avg units per week:    3,209
+Avg list price:        $32.02
+Prices tried per SKU:  1  (never tested!)

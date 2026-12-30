@@ -1,0 +1,362 @@
+episode: 20
+title: "Capstone: Latest ML Trends & Your Roadmap"
+short_title: "Latest ML Trends & Your Roadmap"
+subtitle: "Full pipeline recap, 2026 trends in real code, your roadmap"
+slug: capstone-latest-ml-trends-roadmap
+pronounce: {"Qwen": "Kwen", "TFLite": "TensorFlow Lite", "int8": "int eight", "XLA": "X L A", "vmap": "V map", "AUC": "A U C", "UTC": "U T C", "SQL": "S Q L", "CPU": "C P U", "API": "A P I", "US dollars": "U S dollars", "rp_pipeline": "R P pipeline", "AI Act": "A I Act", "JAX": "Jax"}
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode twenty, the capstone: Latest ML Trends, and Your Roadmap."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this final episode. In episode nineteen, the RetailPulse Predict app scored brand new customers, reviews and images. Today we step back, and look at the whole journey, and where machine learning is heading."
+  points:
+    - {text: "Replay the whole pipeline in one run", sub: "Bronze, Silver, Gold, then PyTorch and Keras models", icon: replay, color: cyan, say: "First, we replay the entire RetailPulse pipeline in one run: Bronze, Silver, Gold, and the same churn model in PyTorch and Keras."}
+    - {text: "Try the latest trends with real code", sub: "torch.compile, Keras 3, JAX, quantization", icon: trending_up, color: violet, say: "Second, we try the latest trends with real code: torch compile, Keras three on any backend, JAX, and quantization for edge devices."}
+    - {text: "Small language models and AI agents", sub: "Zero-shot reviews and a tool-using agent", icon: smart_toy, color: pink, say: "Third, we run a small language model on a laptop, and build an AI agent that uses our own models as tools."}
+    - {text: "Responsible AI and your learning roadmap", sub: "Fairness checks, model cards, what to learn next", icon: route, color: green, say: "And finally, we check our model for fairness, write a model card, and finish with your personal learning roadmap."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why end the series with trends and a roadmap?"
+  points:
+    - {text: "See how all 19 episodes connect", sub: "One business case, one pipeline, end to end", icon: hub, color: cyan, say: "Because seeing all nineteen episodes connect in one run is how the pieces finally click."}
+    - {text: "Future-proof your skills", sub: "Trends you can use today, not just hype", icon: bolt, color: yellow, say: "Because machine learning moves fast. Knowing which trends are real, and how to use them, keeps your skills current."}
+    - {text: "Know exactly what to learn next", sub: "A step-by-step path from beginner to production", icon: flag, color: green, say: "And because you should leave this series knowing exactly what to learn next, step by step."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "The Whole Journey, One Run"
+    sub: "Recap: from petabytes to predictions"
+    color: cyan
+    chapter: "Recap: the whole journey"
+    say: "Let's start with a recap of the whole journey."
+
+  - type: diagram
+    kicker: "Episodes 1 to 19"
+    title: "What we built, layer by layer"
+    chapter: "Recap: the whole journey"
+    color: cyan
+    say: "Over nineteen episodes, we built one connected system for RetailPulse, our global retailer with two point one petabytes of data."
+    nodes:
+      - {label: "Raw sources", sub: "Ep 1-2: data and tensors", icon: cloud_download, color: muted, say: "We started with raw sources, and learned tensors and gradient descent."}
+      - {label: "Bronze", sub: "Ep 3: ingest as-is", icon: inventory_2, color: bronze, say: "In episode three, we ingested everything into Bronze, exactly as it arrived."}
+      - {label: "Silver", sub: "Ep 4: cleanse + quality", icon: cleaning_services, color: silver, say: "In episode four, Silver cleaned it: duplicates removed, prices fixed, currencies in dollars, times in UTC."}
+      - {label: "Gold", sub: "Ep 5: features + labels", icon: workspace_premium, color: gold, say: "In episode five, Gold turned it into features, one row per customer, with leakage safe splits."}
+      - {label: "Models", sub: "Ep 6-17: PyTorch + TF", icon: psychology, color: violet, say: "From episode six to seventeen, we trained models in PyTorch and TensorFlow, from simple baselines to transformers, vision, recommenders and generative AI."}
+      - {label: "Serve + app", sub: "Ep 18-19: MLOps, predict", icon: rocket_launch, color: green, say: "And in episodes eighteen and nineteen, we tracked, served and monitored them, and predicted on brand new data in the RetailPulse Predict app."}
+    caption: "PySpark + Delta Lake at petabyte scale  ·  the same contracts on a laptop sample, seed 42"
+    caption_say: "At petabyte scale this runs on PySpark and Delta Lake. On a laptop, we use the same tables and the same seed, forty two, so every result is reproducible."
+
+  - type: table
+    kicker: "The eight business questions"
+    title: "Every question, answered with ML"
+    chapter: "Recap: the whole journey"
+    color: violet
+    columns: ["Business question", "Technique", "Episodes"]
+    column_colors: [muted, cyan, yellow]
+    say: "Remember the eight business questions from episode one? Every one of them now has a working answer."
+    rows:
+      - {cells: ["B1. Which customers will churn?", "MLP in PyTorch + Keras", "5-10"], say: "Churn, with neural networks in both frameworks."}
+      - {cells: ["B2. How much will each store sell?", "LSTM + Transformer forecasting", "11"], say: "Store demand, with time series forecasting."}
+      - {cells: ["B3. What do reviews and chats say?", "Transformers for text", "12"], say: "Reviews and chats, with transformers."}
+      - {cells: ["B4. Is this product damaged?", "CNN + Vision Transformer", "13"], say: "Damaged products, with computer vision."}
+      - {cells: ["B5 + B6. Recommend and segment", "Two-tower recsys, clustering", "14-15"], say: "Recommendations and customer segments, with two tower models and clustering."}
+      - {cells: ["B7 + B8. Price and assist", "RL pricing, LLMs, RAG, agents", "16-17"], say: "And pricing and the staff assistant, with reinforcement learning, large language models, retrieval and agents."}
+
+  - type: code
+    kicker: "Recap in code"
+    title: "The whole pipeline in one script"
+    chapter: "Pipeline in one run"
+    color: cyan
+    file: code/capstone_pipeline.py
+    output_file: outputs/capstone_pipeline.txt
+    layout: stack
+    run: "python capstone_pipeline.py"
+    steps:
+      - {lines: "1", say: "Here is the whole series in one short script. A small helper module, rp_pipeline, holds the functions we wrote across the series."}
+      - {lines: "3-5", say: "Step one, Bronze: generate or load the raw RetailPulse sample, exactly as it arrived."}
+      - {lines: "7-9", say: "Step two, Silver: remove duplicates, fill missing prices from the catalogue, flag returns, convert every amount to US dollars, and every timestamp to UTC."}
+      - {lines: "11-14", say: "Step three, Gold: one row per customer, with features like recency, frequency and spend, plus the label: did this customer stop buying in the next ninety days?"}
+      - {lines: "16-18", say: "And step four: train the same churn network in PyTorch and in Keras, and score both on the same held out test set."}
+      - {output: true, say: "And here is the real output. Two million transactions. A hundred and one thousand customer records in Bronze become one hundred thousand in Silver, after removing a thousand duplicates. Gold has ninety nine thousand nine hundred and eighty eight customers, with a churn rate of thirty point four percent. Both frameworks score about zero point five four on the AUC."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "One run, every layer"
+    chapter: "Pipeline in one run"
+    color: yellow
+    say: "Let's read those numbers honestly."
+    items:
+      - {value: "2,000,000", label: "Transactions processed", sub: "Bronze to Silver, nothing lost", icon: receipt_long, color: cyan, say: "Two million order lines flowed from Bronze to Silver without losing a single row."}
+      - {value: "1,000", label: "Duplicate customers removed", sub: "101,000 to 100,000 in Silver", icon: content_copy, color: violet, say: "A thousand duplicate customers were removed, so nobody is counted twice."}
+      - {value: "99,988", label: "Gold customer rows", sub: "8 features + churn label", icon: workspace_premium, color: gold, say: "Almost a hundred thousand Gold rows, ready for any model."}
+      - {value: "0.539", label: "PyTorch test ROC-AUC", sub: "Keras: 0.535, same data", icon: insights, color: pink, say: "And an AUC of zero point five three nine. That is modest, and that's an important lesson. Our laptop sample was generated with only a weak churn signal, and no model can learn a signal that is not in the data. Better data beats a fancier model, every time."}
+
+  - type: section
+    number: "02"
+    title: "ML Trends You Can Use Today"
+    sub: "Real code on the same RetailPulse Gold data"
+    color: violet
+    chapter: "Latest ML trends"
+    say: "Now, the exciting part. The latest trends in machine learning, and how to use them today, on the same RetailPulse data."
+
+  - type: cards
+    kicker: "The trend map"
+    title: "Eight trends shaping machine learning"
+    chapter: "Latest ML trends"
+    color: violet
+    columns: 2
+    say: "Here are eight trends every machine learning engineer should know."
+    items:
+      - {text: "Foundation models", sub: "Pre-trained once on huge data, adapted to many tasks", icon: account_tree, color: cyan, say: "Foundation models: huge models pre trained once, then adapted to many tasks."}
+      - {text: "Small language models", sub: "Under ~10B params, run on a laptop or phone", icon: memory, color: green, say: "Small language models: compact enough to run on a laptop, or even a phone."}
+      - {text: "PyTorch 2: torch.compile", sub: "One line, faster models", icon: speed, color: torch, say: "PyTorch two, where one line, torch compile, makes models faster."}
+      - {text: "Keras 3 multi-backend", sub: "One model on TensorFlow, PyTorch or JAX", icon: swap_horiz, color: tf, say: "Keras three, where one model runs on TensorFlow, PyTorch, or JAX."}
+      - {text: "JAX", sub: "NumPy + autodiff + XLA compiler", icon: functions, color: violet, say: "JAX, which is NumPy with automatic gradients and a compiler."}
+      - {text: "Quantization and edge AI", sub: "Smaller, faster models on devices", icon: devices, color: orange, say: "Quantization and edge AI, to shrink models for devices."}
+      - {text: "Agentic AI", sub: "LLMs that plan and call tools", icon: smart_toy, color: pink, say: "Agentic AI, where language models plan and use tools."}
+      - {text: "Responsible AI and governance", sub: "Fairness, model cards, regulation", icon: verified_user, color: blue, say: "And responsible AI and governance. Let's try them, one by one."}
+
+  - type: code
+    kicker: "Trend 1 · PyTorch 2"
+    title: "torch.compile: faster with one line"
+    chapter: "PyTorch 2 torch.compile"
+    color: torch
+    file: code/torch_compile.py
+    output_file: outputs/torch_compile.txt
+    steps:
+      - {lines: "5-8", say: "We load the churn network we just trained, and take eighty thousand real Gold customers as a batch to score."}
+      - {lines: "10-14", say: "A small benchmark function runs the model fifty times, and returns the average time in milliseconds."}
+      - {lines: "16-17", say: "And here is the trend. torch dot compile, one line. PyTorch traces the model, fuses operations, and generates optimised code for your hardware."}
+      - {lines: "18-20", say: "The first call pays a one time compile cost."}
+      - {lines: "21-25", say: "Then we time the normal eager model against the compiled one, and check that the predictions are identical."}
+      - {output: true, say: "The real result: two point nine eight milliseconds in eager mode, two point two two compiled. That's one point three five times faster, with exactly the same predictions. The compile took under a second here, because the kernels were cached from an earlier run. On bigger models and GPUs, the speed ups are usually larger."}
+
+  - type: code
+    kicker: "Trend 2 · Keras 3"
+    title: "One Keras model, three backends"
+    chapter: "Keras 3 multi-backend"
+    color: tf
+    file: code/keras3_any_backend.py
+    output_file: outputs/keras3_any_backend.txt
+    run: "for b in tensorflow torch jax; do python keras3_any_backend.py $b; done"
+    steps:
+      - {lines: "5-6", say: "Keras three is no longer tied to TensorFlow. We choose the backend with one environment variable, set before importing keras."}
+      - {lines: "10-13", say: "Then we build the exact same churn model from episode eight, with no changes at all."}
+      - {lines: "14-18", say: "We train it for five epochs, and print the backend, the AUC, and the training time."}
+      - {output: true, say: "We run the same file three times. TensorFlow, PyTorch, and JAX all reach the same AUC, about zero point five three three. Only the speed changes: four point two seconds on TensorFlow, two point two on PyTorch, and one point seven on JAX. Write once, run on the backend that suits your team."}
+
+  - type: code
+    kicker: "Trend 3 · JAX"
+    title: "JAX: NumPy that learns and compiles"
+    chapter: "JAX"
+    color: violet
+    file: code/jax_basics.py
+    output_file: outputs/jax_basics.txt
+    steps:
+      - {lines: "6-8", say: "JAX, from Google, powers many of the largest models today. Our parameters are just a dictionary of arrays, with a random key of forty two."}
+      - {lines: "10-15", say: "The model and the loss are pure functions. No hidden state, just inputs in, numbers out. This is logistic regression on our Gold features."}
+      - {lines: "17-20", say: "Here are JAX's superpowers. jax dot grad computes the gradients automatically, and jax dot jit compiles the whole update step with the XLA compiler."}
+      - {lines: "22-25", say: "We run a hundred update steps, printing the loss as it falls."}
+      - {lines: "27-28", say: "And vmap takes a function written for one customer, and vectorises it over the whole test set."}
+      - {output: true, say: "The loss drops from zero point six seven to zero point six one, and the test AUC is zero point five three three. The same answer as PyTorch and Keras, because the signal in the data is the same."}
+
+  - type: code
+    kicker: "Trend 4 · Quantization and edge AI"
+    title: "Shrink models for phones and devices"
+    chapter: "Quantization and edge AI"
+    color: orange
+    file: code/quantize_edge.py
+    output_file: outputs/quantize_edge.txt
+    layout: stack
+    run: "python quantize_edge.py"
+    steps:
+      - {lines: "11-14", say: "Quantization stores a model's weights as eight bit integers instead of thirty two bit floats. This small helper measures a model's size in kilobytes."}
+      - {lines: "16-22", say: "In PyTorch, quantize dynamic converts every linear layer to int8, with no retraining. Then we compare size and AUC."}
+      - {lines: "24-30", say: "In TensorFlow, we convert the Keras model to TensorFlow Lite, the format for phones and edge devices, first in float, and then with default optimisation, which quantizes the weights."}
+      - {output: true, say: "PyTorch goes from thirteen point one to seven point four kilobytes, with exactly the same AUC. TensorFlow Lite goes from twelve point five to seven kilobytes, one point eight times smaller. Our model is tiny, but on a language model, the same trick turns sixteen gigabytes into about four, small enough for a store's handheld scanner, or a phone."}
+
+  - type: image
+    kicker: "Trend scorecard"
+    title: "What the trends did on RetailPulse data"
+    chapter: "Trend scorecard"
+    color: cyan
+    image: charts/trends_scorecard.png
+    say: "Here is the scorecard, built directly from those real outputs. torch compile made inference faster. Keras three ran one model on three backends. Quantization roughly halved model size. And on the right, a fairness check we'll come back to in a moment."
+
+  - type: cards
+    kicker: "Trend 5 · Foundation models and SLMs"
+    title: "Big pre-trained brains, now small enough for a laptop"
+    chapter: "Foundation models and SLMs"
+    color: green
+    columns: 2
+    say: "Next, foundation models, and their smaller cousins."
+    items:
+      - {text: "Foundation model", sub: "Pre-trained on trillions of tokens, adapted by prompting or fine-tuning", icon: account_tree, color: cyan, say: "A foundation model is trained once, on a huge amount of text, images or code. Then you adapt it with a prompt, or a little fine tuning, instead of training from scratch."}
+      - {text: "Small language model", sub: "0.5B to ~10B params: cheap, fast, private", icon: memory, color: green, say: "Small language models, from half a billion to around ten billion parameters, are cheap, fast, and can run privately on your own machine."}
+      - {text: "Multimodal", sub: "Text, images and audio in one model", icon: image_search, color: violet, say: "Modern models are multimodal. One model can read text, look at images, and listen to audio."}
+      - {text: "Open weights", sub: "Llama, Qwen, Gemma, Mistral, Phi", icon: lock_open, color: yellow, say: "And open weight families, like Llama, Qwen, Gemma, Mistral and Phi, let you download and run them yourself."}
+
+  - type: code
+    kicker: "Trend 5 · Hands-on"
+    title: "A small language model reads our reviews"
+    chapter: "Foundation models and SLMs"
+    color: green
+    file: code/slm_zero_shot.py
+    output_file: outputs/slm_zero_shot.txt
+    layout: stack
+    steps:
+      - {lines: "7-10", say: "We load Qwen two point five, half a billion parameters, with Hugging Face transformers on top of PyTorch. It runs on a normal laptop CPU."}
+      - {lines: "13-20", say: "Zero shot classification. We simply ask the model whether a review is positive or negative, and compare its scores for the two words. No RetailPulse training at all."}
+      - {lines: "22-25", say: "We test it on three hundred RetailPulse reviews, using the star rating as the truth."}
+      - {lines: "26-29", say: "And then on three brand new reviews it has never seen, including a tricky mixed one."}
+      - {output: true, say: "One hundred percent on our three hundred reviews. Our synthetic reviews are simple, so expect lower scores on real ones. The new reviews are judged correctly too, and the mixed one, a crushed box fixed fast by support, comes out positive. In episode twelve we needed labelled data and fine tuning. A foundation model gives you a strong start with none."}
+
+  - type: diagram
+    kicker: "Trend 6 · Agentic AI"
+    title: "How an AI agent works"
+    chapter: "Agentic AI"
+    color: pink
+    say: "Next, agentic AI. An agent is a language model that does not just answer, it acts."
+    nodes:
+      - {label: "Goal", sub: "A question from a user", icon: flag, color: cyan, say: "It starts with a goal, from a user."}
+      - {label: "Plan", sub: "LLM picks the next step", icon: psychology, color: violet, say: "The language model plans the next step."}
+      - {label: "Act", sub: "Call a tool: model, SQL, API", icon: build, color: pink, say: "It acts by calling a tool, like one of our models, a database query, or an API."}
+      - {label: "Observe", sub: "Read the result", icon: visibility, color: yellow, say: "It observes the result, and loops back to plan again."}
+      - {label: "Guardrails", sub: "Allow-list, limits, checks", icon: security, color: red, say: "Guardrails keep it safe: only allowed tools, a step limit, and input checks."}
+      - {label: "Human approval", sub: "People own the decision", icon: how_to_reg, color: green, say: "And a human approves anything that costs money or affects a customer."}
+    caption: "Plan, act, observe, repeat  ·  the tools are your own trusted code"
+    caption_say: "Plan, act, observe, repeated. And the tools are your own trusted code."
+
+  - type: code
+    kicker: "Trend 6 · Hands-on"
+    title: "A retention agent that uses our models"
+    chapter: "Agentic AI"
+    color: pink
+    file: code/agent_tools.py
+    output_file: outputs/agent_tools.txt
+    layout: stack
+    steps:
+      - {lines: "7-12", say: "Part one, the tools. They are ordinary Python functions over our Gold table, the reviews, and the PyTorch churn model from episode seven."}
+      - {lines: "14-26", say: "churn risk scores a customer, order history summarises recent orders, and review mood averages their star ratings. The tools dictionary is the allow list. The agent can call nothing else."}
+      - {lines: "28-44", say: "Part two, the brain. The same small language model reads the question and the findings so far, and we score each allowed option, so it can only pick a valid tool, or final answer."}
+      - {lines: "46-59", say: "Part three, the loop. Check the customer exists, then plan, act, and observe, for at most four steps."}
+      - {lines: "60-64", say: "Finally, a simple business rule turns the findings into a recommendation, and it always waits for a human to approve."}
+      - {output: true, say: "The agent checks churn risk, thirty one percent. Then order history: no orders in ninety days, and the last one was a hundred and thirty six days ago. Then reviews: three and a half stars. Its recommendation, a ten percent retention coupon, is queued for human approval. That's agentic AI: a language model orchestrating your own trusted models."}
+
+  - type: code
+    kicker: "Trend 7 · Responsible AI"
+    title: "Is our churn model fair?"
+    chapter: "Responsible AI and governance"
+    color: blue
+    file: code/responsible_ai.py
+    output_file: outputs/responsible_ai.txt
+    layout: stack
+    steps:
+      - {lines: "7-15", say: "Responsible AI starts with measurement. We join Gold to customer details, score the test set with our PyTorch model, and offer a coupon to the top thirty percent by risk."}
+      - {lines: "17-25", say: "Then, for each loyalty tier and age band, we measure the AUC and the offer rate, and compute the disparate impact ratio: the lowest offer rate divided by the highest. Below zero point eight fails the four fifths rule."}
+      - {lines: "27-33", say: "And we write a model card: what the model is for, its data, its features, the features we excluded on purpose, like age and country, and its scores."}
+      - {output: true, say: "Every group gets offers between twenty nine and thirty one percent of the time. The ratio is zero point nine four, a pass. And the model card is saved next to the model, so anyone can audit it."}
+
+  - type: cards
+    kicker: "Trend 8 · Governance"
+    title: "Governance checklist for every model"
+    chapter: "Responsible AI and governance"
+    color: blue
+    columns: 2
+    say: "Governance is how a company trusts its models. Here is a checklist for every model you ship."
+    items:
+      - {text: "Document it", sub: "Model cards and data sheets", icon: description, color: cyan, say: "Document it, with a model card."}
+      - {text: "Trace it", sub: "Lineage from Bronze to Gold to model", icon: account_tree, color: bronze, say: "Trace it. Lineage from Bronze, to Silver, to Gold, to the model version."}
+      - {text: "Monitor it", sub: "Drift, fairness and accuracy over time (Ep 18)", icon: monitor_heart, color: green, say: "Monitor it for drift, fairness and accuracy over time, as we did in episode eighteen."}
+      - {text: "Protect people", sub: "Privacy, PII masking, consent", icon: privacy_tip, color: pink, say: "Protect people's privacy, and mask personal data."}
+      - {text: "Know the rules", sub: "EU AI Act risk tiers, local laws", icon: gavel, color: yellow, say: "Know the rules, like the European Union AI Act, which sorts systems into risk tiers."}
+      - {text: "Keep a human in the loop", sub: "People own high-impact decisions", icon: how_to_reg, color: violet, say: "And keep a human in the loop for decisions that really matter."}
+
+  - type: section
+    number: "03"
+    title: "Your Roadmap"
+    sub: "What to learn next, step by step"
+    color: green
+    chapter: "Your learning roadmap"
+    say: "Finally, your roadmap. What should you learn next?"
+
+  - type: grid
+    kicker: "Your learning roadmap"
+    title: "Twelve steps from beginner to ML engineer"
+    chapter: "Your learning roadmap"
+    color: green
+    columns: 3
+    groups: {Foundations: cyan, "Core ML": pink, "Data at scale": bronze, "Production & GenAI": green}
+    say: "Here is a practical path, in twelve steps. Each step maps to episodes in this series, so you can always go back."
+    steps:
+      - {focus: Foundations, say: "Start with foundations: Python and pandas, the core maths of vectors, gradients and probability, and tensors with autograd."}
+      - {focus: "Core ML", say: "Then core machine learning: strong baselines and honest metrics, neural networks in both PyTorch and Keras, and tuning with explainability."}
+      - {focus: "Data at scale", say: "Then data at scale: SQL, PySpark and Delta Lake, feature engineering without leakage, and training on GPUs."}
+      - {focus: "Production & GenAI", say: "And then production and generative AI: MLOps, language models with retrieval and agents, and responsible AI."}
+      - {focus: all, say: "Don't try to learn everything at once. Pick one step, build something real, and move to the next."}
+    tiles:
+      - {n: 1, title: "Python, NumPy & pandas", group: Foundations}
+      - {n: 2, title: "Maths: vectors, gradients, probability", group: Foundations}
+      - {n: 3, title: "Tensors & autograd (Ep 2)", group: Foundations}
+      - {n: 4, title: "Baselines & metrics (Ep 6)", group: "Core ML"}
+      - {n: 5, title: "Neural nets: PyTorch + Keras (Ep 7-8)", group: "Core ML"}
+      - {n: 6, title: "Tuning & explainable AI (Ep 10)", group: "Core ML"}
+      - {n: 7, title: "SQL, PySpark & Delta Lake (Ep 3-4)", group: "Data at scale"}
+      - {n: 8, title: "Features without leakage (Ep 5)", group: "Data at scale"}
+      - {n: 9, title: "GPUs & distributed training (Ep 9)", group: "Data at scale"}
+      - {n: 10, title: "MLOps: track, serve, monitor (Ep 18)", group: "Production & GenAI"}
+      - {n: 11, title: "LLMs, RAG & agents (Ep 17, 20)", group: "Production & GenAI"}
+      - {n: 12, title: "Responsible AI & governance (Ep 20)", group: "Production & GenAI"}
+
+  - type: cards
+    kicker: "Build your portfolio"
+    title: "Four projects to prove your skills"
+    chapter: "Your learning roadmap"
+    color: yellow
+    columns: 2
+    say: "The fastest way to learn is to build. Here are four portfolio projects."
+    items:
+      - {text: "Rebuild RetailPulse on new data", sub: "Swap in a public retail or Kaggle dataset", icon: storefront, color: cyan, say: "Rebuild the RetailPulse pipeline on a public dataset, end to end."}
+      - {text: "Ship one model as an app", sub: "FastAPI or Streamlit, with monitoring", icon: rocket_launch, color: green, say: "Ship one model as a real app, with monitoring."}
+      - {text: "Build a small RAG assistant", sub: "Your own documents + a small language model", icon: smart_toy, color: pink, say: "Build a small retrieval assistant over your own documents."}
+      - {text: "Share what you learn", sub: "GitHub, blog posts, a model card for each project", icon: campaign, color: violet, say: "And share everything on GitHub, with a model card for each project. Teaching is the best way to learn."}
+
+  - type: recap
+    say: "Let's recap this final episode."
+    items:
+      - {text: "Replayed Bronze, Silver, Gold and two models in one run", say: "We replayed the whole pipeline in one run, and saw why data quality limits every model."}
+      - {text: "torch.compile: 1.35x faster, same predictions", say: "torch compile made inference one point three five times faster."}
+      - {text: "Keras 3 on TensorFlow, PyTorch and JAX; JAX grad + jit", say: "Keras three ran one model on three backends, and JAX trained with grad and jit."}
+      - {text: "Quantization: about half the size, same AUC", say: "Quantization halved model size, with the same accuracy."}
+      - {text: "A 0.5B SLM and a tool-using agent with guardrails", say: "A small language model read reviews zero shot, and an agent used our models as tools."}
+      - {text: "Fairness ratio 0.94, a model card, and your roadmap", say: "And we checked fairness, wrote a model card, and mapped your roadmap."}
+    handoff: "The complete RetailPulse system, and a roadmap for what you learn next"
+    handoff_say: "That completes Machine Learning From Scratch. You went from two petabytes of raw data, to clean Gold features, to models in PyTorch and TensorFlow, to predictions on brand new data, and the latest trends. Pick one step from your roadmap, and start building this week."
+
+thumbnail:
+  lines: ["LATEST *ML TRENDS*", "+ YOUR *ROADMAP*"]
+  chips: [["EP 20 · FINALE", [34, 211, 238]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Which machine learning trends actually matter right now?"
+    - "torch compile, Keras three on any backend, JAX, and quantization, all tested on real retail data."
+    - "Plus a small language model on a laptop, and an AI agent that uses your own models as tools."
+    - "And a twelve step roadmap from beginner to ML engineer."
+    - "The finale of Machine Learning From Scratch is live. Subscribe and watch the full series!"
+  points:
+    - "torch.compile, Keras 3, JAX, quantization"
+    - "A small language model on a laptop"
+    - "An AI agent with guardrails"
+    - "Your 12-step ML roadmap"
+
+youtube:
+  title: "Latest ML Trends & Your Roadmap: torch.compile, Keras 3, JAX, SLMs, AI Agents | ML From Scratch Ep 20 (Finale)"
+  hook: "The finale of Machine Learning From Scratch. We replay the whole RetailPulse pipeline in one run, from 2 million raw transactions to Gold features and churn models in PyTorch and Keras. Then we test the trends that matter with real code: PyTorch 2 torch.compile, Keras 3 on TensorFlow, PyTorch and JAX, JAX grad and jit, int8 quantization and TensorFlow Lite for edge AI, a small language model on a laptop, an AI agent that calls our own models, and a responsible AI fairness check with a model card. We finish with a 12-step roadmap from beginner to ML engineer."
+  tags: ["machine learning trends 2026", "torch.compile", "pytorch 2", "keras 3", "keras multi backend", "jax tutorial", "quantization", "tensorflow lite", "edge ai", "small language models", "qwen", "agentic ai", "ai agents python", "responsible ai", "model card", "ml roadmap", "machine learning roadmap", "pytorch tutorial", "tensorflow tutorial", "machine learning course", "ml for beginners"]
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#JAX", "#AIAgents", "#ResponsibleAI"]
+  pinned_comment: "That's the finale of Machine Learning From Scratch! Which roadmap step (1 to 12) are you starting this week, and which trend should get a deep-dive episode? Tell me below. All 20 episodes and the code are linked in the description."

@@ -1,0 +1,425 @@
+episode: 4
+title: "Silver Layer: Data Cleansing & Data Quality at Scale"
+short_title: "Silver: Cleansing & Data Quality"
+subtitle: "Dirty Bronze data to trusted Silver tables with PySpark"
+slug: silver-data-cleansing-data-quality
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode four: the Silver Layer, data cleansing and data quality at scale."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode. In episode three, we landed RetailPulse data in Bronze, exactly as it arrived. Today, we clean it."
+  points:
+    - {text: "Profile the Bronze data and measure the dirt", sub: "Nulls, duplicates, wrong types and mixed units, in one pass", icon: query_stats, color: bronze, say: "First, we profile the Bronze tables with PySpark, and measure every problem before we touch anything."}
+    - {text: "Clean it: duplicates, types, nulls and signs", sub: "Window functions, casts, flags", icon: cleaning_services, color: cyan, say: "Second, we remove duplicates, fix data types, and handle missing values and negative quantities, without guessing."}
+    - {text: "Normalise money and time, find outliers, mask PII", sub: "USD, UTC, IQR and z-score, regex masking", icon: currency_exchange, color: violet, say: "Third, we convert every price to US dollars and every timestamp to UTC, flag outliers with IQR and z-score, and mask personal data."}
+    - {text: "Gate it, quarantine bad rows, publish silver.*", sub: "Then feed it to PyTorch and TensorFlow", icon: verified, color: green, say: "And finally, we build a data quality gate with a quarantine, publish the Silver tables, and prove why PyTorch and TensorFlow need clean data."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why spend a whole episode on cleaning, before any model?"
+  points:
+    - {text: "Garbage in, garbage out", sub: "One missing price turns a whole training batch into NaN", icon: delete_forever, color: red, say: "Because of garbage in, garbage out. You will see one missing price turn a whole PyTorch and TensorFlow batch into not a number."}
+    - {text: "Every later episode trusts the Silver tables", sub: "Features, models and the app all read silver.*", icon: account_tree, color: cyan, say: "Because every later episode, the features, the models and the prediction app, all read the Silver tables we publish today."}
+    - {text: "Cleansing is most of real ML work", sub: "And the skill employers test for", icon: work, color: green, say: "And because, in real projects, preparing data is most of the work. Doing it well, at scale, is a skill every employer looks for."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From Bronze to Silver"
+    sub: "Where we are in the RetailPulse journey"
+    color: silver
+    chapter: "Bronze to Silver"
+    say: "Let's start with where we are in the journey."
+
+  - type: diagram
+    kicker: "The medallion architecture"
+    title: "Today we build the Silver layer"
+    chapter: "Bronze to Silver"
+    color: silver
+    say: "Remember our pipeline. Raw data lands in Bronze. Today, we turn Bronze into Silver."
+    nodes:
+      - {label: "Raw sources", sub: "Files, events, text", icon: cloud_download, color: muted, say: "Raw files and events arrive from every source."}
+      - {label: "Bronze", sub: "Episode 3: as-is, with history", icon: inventory_2, color: bronze, say: "In episode three, we ingested them into Bronze, exactly as they arrived, mess included."}
+      - {label: "Silver", sub: "Today: clean, typed, trusted", icon: cleaning_services, color: silver, say: "Today, the Silver layer: clean, correctly typed, de-duplicated, and checked."}
+      - {label: "Gold", sub: "Episode 5: ML features", icon: workspace_premium, color: gold, say: "In episode five, we turn Silver into Gold features."}
+      - {label: "Models", sub: "PyTorch + TensorFlow", icon: psychology, color: violet, say: "Then models, in PyTorch and TensorFlow,"}
+      - {label: "Predict app", sub: "New data in, answers out", icon: rocket_launch, color: green, say: "and finally, the prediction app."}
+    caption: "PySpark + Delta Lake  ·  the same code runs on a laptop sample or a petabyte cluster"
+    caption_say: "Everything today is PySpark and Delta Lake. On a laptop we use the two million row sample, and on the real two petabyte estate you run the very same code on a cluster."
+
+  - type: table
+    kicker: "The Silver contract"
+    title: "Every Bronze problem gets a Silver fix"
+    chapter: "Bronze to Silver"
+    color: silver
+    columns: ["Problem in Bronze", "Example", "Silver fix"]
+    column_colors: [muted, orange, green]
+    say: "Here is our contract for today. Every problem we found in Bronze gets a clear, repeatable fix."
+    rows:
+      - {cells: ["Duplicate rows", "1,000 customers twice", "Keep one row per key"], say: "Duplicate customers are reduced to one row per customer."}
+      - {cells: ["Wrong data types", "store_id as text", "Cast to the right type"], say: "Columns with the wrong type, like a store id stored as text, are cast to the right type."}
+      - {cells: ["Missing and negative values", "Null price, quantity -2", "Flag, fix or quarantine"], say: "Missing prices and negative quantities are flagged, fixed or quarantined. Never silently guessed."}
+      - {cells: ["Mixed currencies and time zones", "GBP, INR; local store time", "Convert to USD and UTC"], say: "Prices in four currencies become US dollars, and local store times become UTC."}
+      - {cells: ["Outliers", "A $3,000 order line", "Flag with IQR / z-score"], say: "Unusual values are flagged with IQR and z-score."}
+      - {cells: ["Personal data (PII)", "Emails, phones, cards", "Mask before Silver"], say: "Personal data, like emails, phone numbers and card numbers, is masked."}
+      - {cells: ["Broken business rules", "Unknown product or store", "Quality gate + quarantine"], say: "And every row must pass a quality gate, or it goes to quarantine."}
+
+  - type: cards
+    kicker: "Why it matters to the business"
+    title: "Dirty data breaks every RetailPulse question"
+    chapter: "Bronze to Silver"
+    color: pink
+    columns: 2
+    say: "Why does the business care? Because each problem breaks one of our eight business questions."
+    items:
+      - {text: "B1 Churn: duplicates double-count customers", sub: "Wrong frequency and spend per person", icon: person_off, color: pink, say: "Duplicate customers make churn features wrong, because one person looks like two."}
+      - {text: "B2 Forecasting: mixed currencies and times", sub: "Rupees added to dollars, sales in the wrong week", icon: trending_up, color: cyan, say: "Mixed currencies and time zones break demand forecasting. You can't add rupees to dollars."}
+      - {text: "B3 NLP and B8 GenAI: PII in chats", sub: "Privacy and compliance risk (GDPR)", icon: privacy_tip, color: violet, say: "Personal data inside chats is a privacy risk for our language models and our AI assistant."}
+      - {text: "B6 Anomalies: outliers hide real fraud", sub: "Flag them, don't delete them", icon: bubble_chart, color: orange, say: "And outliers matter for anomaly detection, so we flag them, we never just delete them."}
+
+  - type: section
+    number: "02"
+    title: "Profile First: Measure the Dirt"
+    sub: "Spark session, Bronze tables, one-pass profiling"
+    color: bronze
+    chapter: "Profile Bronze"
+    say: "Rule number one of data cleaning: measure before you fix."
+
+  - type: code
+    kicker: "Step 1 · Spark setup"
+    title: "A Spark session with Delta Lake"
+    chapter: "Profile Bronze"
+    color: orange
+    file: code/common.py
+    run: "pip install pyspark==4.0.1 delta-spark==4.0.0 deltalake"
+    steps:
+      - {lines: "1-7", say: "First, a small shared module. We import PySpark and Delta Lake, and the RetailPulse data generator, with the same seed forty two as every episode."}
+      - {lines: "9-12", say: "These are our folders: Bronze in, a staging area, the Silver tables, and a quarantine for bad rows."}
+      - {lines: "15-25", say: "get spark builds a Spark session. Local star uses every CPU core of your laptop; at petabyte scale this is a cluster address. Notice the session time zone is set to UTC, adaptive query execution is on, and the Delta Lake extension is enabled."}
+      - {lines: "28-33", say: "Two tiny helpers read and write Delta tables. Delta adds transactions, versioning and time travel on top of Parquet files."}
+      - {lines: "36-47", say: "And load bronze returns the six Bronze tables, exactly as episode three left them. If they are missing, the generator recreates them."}
+
+  - type: code
+    kicker: "Step 2 · Profile"
+    title: "Profile Bronze before touching anything"
+    chapter: "Profile Bronze"
+    color: bronze
+    file: code/profile_bronze.py
+    output_file: outputs/profile_bronze.txt
+    run: "python profile_bronze.py"
+    steps:
+      - {lines: "4-7", say: "We start Spark, load Bronze, and count the rows in every table."}
+      - {lines: "9-11", say: "This is a key big data trick. We count the nulls in every column in one single pass over the data. At petabyte scale, every extra pass costs real money."}
+      - {lines: "12-17", say: "Then we count negative quantities, list the currencies, and check the type of the event timestamp."}
+      - {lines: "19-24", say: "For customers we count duplicate rows and missing ages, and we check the type of the store id."}
+      - {output: true, say: "Here is the real output. Two million order lines. Five thousand missing prices, five thousand negative quantities, four different currencies, and a timestamp with no time zone at all. A thousand duplicate customers, about two thousand missing ages, and a store id stored as text."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "The Bronze dirt report"
+    chapter: "Profile Bronze"
+    color: bronze
+    say: "So this is the dirt report we must fix."
+    items:
+      - {value: "1,000", label: "Duplicate customers", sub: "101,000 rows for 100,000 people", icon: content_copy, color: violet, say: "A thousand duplicate customers."}
+      - {value: "5,000", label: "Missing prices", sub: "Revenue cannot be computed", icon: money_off, color: orange, say: "Five thousand missing prices."}
+      - {value: "5,000", label: "Negative quantities", sub: "Returns, hiding in sales", icon: remove_circle, color: red, say: "Five thousand negative quantities."}
+      - {value: "4", label: "Currencies, no time zone", sub: "USD, GBP, EUR, INR · local time", icon: public, color: cyan, say: "And four currencies, with timestamps in local store time."}
+
+  - type: section
+    number: "03"
+    title: "Clean: Duplicates, Types and Nulls"
+    sub: "Window functions, casts and explicit flags"
+    color: cyan
+    chapter: "Clean"
+    say: "Now, let's clean."
+
+  - type: cards
+    kicker: "The strategy"
+    title: "How we treat each kind of problem"
+    chapter: "Clean"
+    color: cyan
+    columns: 2
+    say: "Before code, the strategy. Cleaning is a set of decisions, and every decision must be explicit."
+    items:
+      - {text: "Duplicates: keep one row per business key", sub: "row_number() over customer_id, latest record wins", icon: content_copy, color: violet, say: "For duplicates, we keep exactly one row per business key, using a window function, so the latest record wins."}
+      - {text: "Types: cast once, in Silver", sub: "Text ids to int, epoch seconds to timestamp", icon: data_object, color: cyan, say: "For types, we cast each column once, here in Silver, so nobody downstream has to guess."}
+      - {text: "Missing age: flag now, impute later in Gold", sub: "Impute on training data only, to avoid leakage", icon: flag, color: yellow, say: "For missing ages, we add a flag, and leave the value empty. We fill it later in Gold, using only training data, to avoid data leakage."}
+      - {text: "Negative quantity: it's a return", sub: "is_return = true, quantity made positive", icon: assignment_return, color: green, say: "And a negative quantity is really a product return. So we mark it as a return, and keep the quantity positive."}
+
+  - type: code
+    kicker: "Step 3 · Clean"
+    title: "De-duplicate, fix types, handle nulls"
+    chapter: "Clean"
+    color: cyan
+    file: code/dedup_types.py
+    output_file: outputs/dedup_types.txt
+    run: "python dedup_types.py"
+    steps:
+      - {lines: "7-12", say: "To de-duplicate customers, we number the rows inside each customer id, newest first, and keep row number one. This works the same on a hundred rows or a hundred billion."}
+      - {lines: "13", say: "For order lines, drop duplicates removes rows that are exact copies, for example when a file is ingested twice."}
+      - {lines: "15-23", say: "Then the types. Age becomes an integer, store id becomes an integer, the click timestamp in epoch seconds becomes a real timestamp, and the rating becomes a small integer."}
+      - {lines: "25-28", say: "Missing ages get an explicit flag column, and negative quantities become returns, with a positive quantity."}
+      - {lines: "30-35", say: "Finally we write each table to our staging area, in Delta format, and print the row counts before and after."}
+      - {output: true, say: "And the result. Customers go from a hundred and one thousand rows to exactly one hundred thousand. No duplicate order lines, five thousand returns flagged, two thousand missing ages flagged, and the types are fixed."}
+
+  - type: section
+    number: "04"
+    title: "Normalise Money and Time"
+    sub: "Every price in USD, every timestamp in UTC"
+    color: violet
+    chapter: "Currency and time zones"
+    say: "Next: money and time."
+
+  - type: code
+    kicker: "Step 4 · Normalise"
+    title: "Convert to USD and UTC with broadcast joins"
+    chapter: "Currency and time zones"
+    color: violet
+    file: code/currency_timezone.py
+    output_file: outputs/currency_timezone.txt
+    run: "python currency_timezone.py"
+    steps:
+      - {lines: "4-9", say: "We need two small lookup tables. Exchange rates to US dollars, and the time zone of each store's country. In production, the rates come from a daily rates table, joined on the order date."}
+      - {lines: "11-15", say: "We turn them into Spark data frames, and attach each store's time zone."}
+      - {lines: "18-19", say: "Then we join them onto the two million order lines. Broadcast tells Spark the lookup table is tiny, so it copies it to every worker, instead of shuffling petabytes across the network."}
+      - {lines: "20-23", say: "We keep the original price and currency for auditing, and compute the price in US dollars."}
+      - {lines: "24-27", say: "And to UTC timestamp converts each local store time into UTC, using that store's own time zone, including daylight saving."}
+      - {output: true, say: "The output. One currency left, US dollars, and no line without a rate or a time zone. Look at this one order line: fifty four pounds becomes sixty eight dollars sixty four. And the time: two fifty five in the morning, on January the first twenty twenty one in Tokyo, is still December the thirty first, twenty twenty in UTC. It even moves to a different year!"}
+
+  - type: cards
+    kicker: "Why UTC?"
+    title: "One clock for 30 countries"
+    chapter: "Currency and time zones"
+    color: violet
+    columns: 3
+    say: "Why does this matter so much?"
+    items:
+      - {text: "Correct daily and weekly sales", sub: "Forecasting (episode 11) buckets by date", icon: calendar_month, color: cyan, say: "Because forecasting groups sales by day and week. A wrong time zone puts sales in the wrong day, or even the wrong year."}
+      - {text: "Correct customer timelines", sub: "Recency and churn labels (episode 5)", icon: timeline, color: pink, say: "Because churn features, like days since the last order, need one clock for every customer."}
+      - {text: "Comparable money", sub: "Spend features in one currency", icon: payments, color: green, say: "And because spend features only make sense when every amount is in the same currency."}
+
+  - type: section
+    number: "05"
+    title: "Outliers: IQR and z-score"
+    sub: "Flag the unusual, never delete it"
+    color: orange
+    chapter: "Outliers"
+    say: "Now, outliers."
+
+  - type: cards
+    kicker: "Two classic methods"
+    title: "IQR fences and z-scores, in plain English"
+    chapter: "Outliers"
+    color: orange
+    columns: 2
+    say: "There are two classic ways to find unusual values."
+    items:
+      - {text: "IQR: Q1 - 1.5 x IQR  to  Q3 + 1.5 x IQR", sub: "IQR = Q3 - Q1, the middle 50% of the data. Robust to extremes", icon: straighten, color: orange, say: "The IQR method sorts the values and takes the middle fifty percent, between the first and third quartile. Anything more than one and a half times that range outside it is an outlier. Extreme values don't move the quartiles, so it is robust."}
+      - {text: "z-score: |x - mean| / std > 3", sub: "How many standard deviations from the mean", icon: functions, color: yellow, say: "The z-score measures how many standard deviations a value is from the mean. More than three is unusual. It is simple, but extreme values pull the mean and the standard deviation."}
+      - {text: "Money is skewed: work on the log scale", sub: "$1 to $3,000 becomes 0 to 3.5", icon: show_chart, color: cyan, say: "Money is very skewed. Most orders are small and a few are huge, so we work on the log of the amount."}
+      - {text: "Fences per market, and flag, don't delete", sub: "Gold and models decide what to do", icon: flag, color: green, say: "And we compute fences per market, then we only add a flag. A huge order might be a fraud, or our best customer."}
+
+  - type: code
+    kicker: "Step 5 · Outliers"
+    title: "Flag outliers per market, at scale"
+    chapter: "Outliers"
+    color: orange
+    file: code/outliers.py
+    output_file: outputs/outliers.txt
+    run: "python outliers.py"
+    steps:
+      - {lines: "5-7", say: "We compute each line's amount, and take the log base ten."}
+      - {lines: "9-16", say: "For each market, percentile approx finds the quartiles. It's approximate, so it scales to billions of rows in one pass. From them we get the IQR and the two fences. We also compute the mean and standard deviation for the z-score."}
+      - {lines: "18-23", say: "We broadcast these few numbers back onto every order line, and set two flags: outside the IQR fences, and a z-score above three."}
+      - {lines: "25-35", say: "Then we count both flags per market."}
+      - {lines: "37-41", say: "We keep only the IQR flag, called is outlier, and save a sample for a chart."}
+      - {output: true, say: "The result. The IQR method flags about twelve thousand seven hundred lines, zero point six four percent. The z-score flags fewer, because the extremes inflate its standard deviation. Nothing is deleted."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "What the IQR fences look like"
+    chapter: "Outliers"
+    color: orange
+    image: assets/outlier_fences.png
+    say: "Here is the real distribution for US dollar orders, on a log scale."
+    notes:
+      - {text: "Fences: $4.19 and $775.53 per order line", icon: straighten, color: yellow, say: "The fences sit at four dollars nineteen and seven hundred and seventy five dollars."}
+      - {text: "Red bars: flagged as is_outlier", icon: flag, color: red, say: "The red bars, at both ends, are flagged."}
+      - {text: "Kept in Silver, decided in Gold", icon: workspace_premium, color: gold, say: "They stay in Silver. Gold features and models decide what to do with them."}
+
+  - type: section
+    number: "06"
+    title: "Privacy: Mask Personal Data"
+    sub: "Emails, phone numbers and card numbers"
+    color: pink
+    chapter: "PII masking"
+    say: "Next, privacy."
+
+  - type: code
+    kicker: "Step 6 · PII"
+    title: "Mask PII before it reaches Silver"
+    chapter: "PII masking"
+    color: pink
+    file: code/pii_masking.py
+    output_file: outputs/pii_masking.txt
+    run: "python pii_masking.py"
+    steps:
+      - {lines: "5-7", say: "Customers write personal data into support chats and reviews. We describe each kind with a regular expression: an email, a card number of thirteen to sixteen digits, and a phone number."}
+      - {lines: "9-12", say: "mask p i i replaces each match with a tag. Cards go before phones, because a card number also looks like a long phone number."}
+      - {lines: "14-24", say: "Our Bronze sample has no chat table yet, so we create fifty thousand support chats from a few templates, again with seed forty two."}
+      - {lines: "26-32", say: "We mask them, count how many changed, and print one example for each tag."}
+      - {lines: "34-40", say: "Then we mask the review text, and the chats, before they are written. Raw personal data never reaches Silver."}
+      - {output: true, say: "Over thirty seven thousand chats contained personal data, and every email, phone and card is now a tag. Notice the order numbers were not touched. Regular expressions are a fast first line of defence. In episode twelve, we will add named entity recognition with transformers, to catch names and addresses too."}
+
+  - type: section
+    number: "07"
+    title: "Quality Gate and Quarantine"
+    sub: "Data quality as code"
+    color: green
+    chapter: "Quality gate"
+    say: "Now the most important idea of today: the quality gate."
+
+  - type: diagram
+    kicker: "Data quality as code"
+    title: "Every row passes the gate, or goes to quarantine"
+    chapter: "Quality gate"
+    color: green
+    say: "Here is how it works."
+    nodes:
+      - {label: "Cleaned rows", sub: "Typed, USD, UTC, masked", icon: table_rows, color: cyan, say: "Every cleaned row is checked,"}
+      - {label: "Rules", sub: "Readable SQL conditions", icon: rule, color: yellow, say: "against a list of rules, written as simple SQL conditions."}
+      - {label: "Pass", sub: "Published to silver.*", icon: check_circle, color: green, say: "Rows that pass are published to the Silver tables."}
+      - {label: "Fail", sub: "Quarantine, with the reason", icon: report, color: red, say: "Rows that fail go to a quarantine table, with the reason, so nothing is ever silently lost."}
+      - {label: "Fix & replay", sub: "Alert the data owner", icon: replay, color: violet, say: "The data owner fixes them, and they are replayed."}
+    caption: "If the pass rate drops below 99%, the pipeline stops instead of publishing bad data"
+    caption_say: "And if too many rows fail, the whole pipeline stops, instead of publishing bad data to every model."
+
+  - type: code
+    kicker: "Step 7 · Gate"
+    title: "Rules, quarantine and the publish gate"
+    chapter: "Quality gate"
+    color: green
+    file: code/quality_gate.py
+    output_file: outputs/quality_gate.txt
+    run: "python quality_gate.py"
+    steps:
+      - {lines: "6-10", say: "We load the cleaned order lines, and join the product catalogue, to know which products exist."}
+      - {lines: "12-19", say: "Here are the rules. Each one is a name, and a SQL condition that marks a bad row: missing price, unknown currency, unknown store, unknown product, bad quantity, or an event in the future."}
+      - {lines: "20-22", say: "For every row, we collect the names of the rules it breaks, into an array called d q errors."}
+      - {lines: "24-32", say: "Rows with no errors are good. Rows with errors get a timestamp, and are written to quarantine first, so they are never lost."}
+      - {lines: "34-44", say: "Then we print the report, and assert that the pass rate is above ninety nine percent. If not, the script stops right here."}
+      - {lines: "46-50", say: "Only then do we publish all six Silver tables."}
+      - {output: true, say: "The real report. Five thousand rows failed the missing price rule, and every other rule passed. One million nine hundred ninety five thousand rows reach Silver, five thousand wait in quarantine, a ninety nine point seven five percent pass rate. The gate passed, and Silver is published."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "The gate, in numbers"
+    chapter: "Quality gate"
+    color: green
+    say: "In numbers."
+    items:
+      - {value: "1,995,000", label: "Rows in silver.transactions", sub: "Clean, typed, USD, UTC", icon: verified, color: green, say: "One million nine hundred ninety five thousand trusted order lines,"}
+      - {value: "5,000", label: "Rows in quarantine", sub: "Reason: missing_price", icon: report, color: red, say: "five thousand in quarantine, each with its reason,"}
+      - {value: "99.75", unit: "%", label: "Pass rate", sub: "Gate threshold: 99%", icon: speed, color: cyan, say: "a pass rate of ninety nine point seven five percent,"}
+      - {value: "0", label: "Rows silently lost", sub: "Every row is accounted for", icon: savings, color: yellow, say: "and zero rows silently lost."}
+
+  - type: section
+    number: "08"
+    title: "Before vs After, and Why Models Care"
+    sub: "Profile again, then PyTorch and TensorFlow"
+    color: yellow
+    chapter: "Before vs after"
+    say: "Finally, let's prove it worked."
+
+  - type: table
+    kicker: "Actual results · before_after.py"
+    title: "Bronze vs Silver, profiled the same way"
+    chapter: "Before vs after"
+    color: yellow
+    columns: ["Check", "Bronze", "Silver"]
+    column_colors: [muted, orange, green]
+    say: "We run the same profile on Bronze and on Silver."
+    rows:
+      - {cells: ["Order lines", "2,000,000", "1,995,000"], say: "Order lines go from two million to one million nine hundred ninety five thousand, the rest are in quarantine."}
+      - {cells: ["Null prices", "5,000", "0"]}
+      - {cells: ["Negative quantities", "5,000", "0"], say: "Null prices and negative quantities drop to zero."}
+      - {cells: ["Currencies", "4", "1 (USD)"]}
+      - {cells: ["Duplicate customers", "1,000", "0"], say: "One currency, and no duplicate customers."}
+      - {cells: ["event_ts type", "timestamp_ntz (local)", "timestamp (UTC)"]}
+      - {cells: ["store_id type", "string", "int"], say: "And every column now has the right type, with timestamps in UTC."}
+
+  - type: code_compare
+    kicker: "Step 8 · Why models care"
+    title: "Bronze vs Silver in PyTorch and TensorFlow"
+    chapter: "Why models care"
+    color: yellow
+    left: {file: code/nan_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/nan_tf.py, label: "TensorFlow", color: tf}
+    say: "Now the proof that matters for machine learning. We feed a hundred thousand order lines from Bronze, and then from Silver, into the same tiny linear model, in PyTorch and in TensorFlow."
+    steps:
+      - {side: both, lines: "4-6", say: "Both read Bronze from Parquet, and Silver straight from the Delta table, using the delta lake Python package. No Spark needed."}
+      - {side: both, lines: "8-12", say: "Two weights, the quantity and price as features, and the line amount as the target."}
+      - {side: left, lines: "13-15", say: "In PyTorch, we compute the mean squared error and call backward, to get the gradients, exactly like in episode two."}
+      - {side: right, lines: "13-16", say: "In TensorFlow, gradient tape records the same computation, and gives us the same gradients."}
+
+  - type: stats
+    kicker: "Actual results · nan_torch.py + nan_tf.py"
+    title: "One missing price poisons the whole batch"
+    chapter: "Why models care"
+    color: yellow
+    say: "And here are the real outputs of both scripts."
+    items:
+      - {value: "NaN!", label: "Bronze loss, PyTorch and TensorFlow", sub: "Gradients: [nan, nan] in both", icon: dangerous, color: red, say: "On Bronze, the loss is not a number, in both frameworks. A few hundred missing prices, out of a hundred thousand rows, are enough to poison every gradient. The model cannot learn anything."}
+      - {value: "17,536.4", label: "Silver loss, PyTorch and TensorFlow", sub: "Same gradients in both: about -513.9 and -10913.6", icon: check_circle, color: green, say: "On Silver, both frameworks give the same finite loss, seventeen thousand five hundred thirty six point four, and the same gradients. Now the model can learn."}
+
+  - type: cards
+    kicker: "At petabyte scale"
+    title: "Same code, production-grade platform"
+    chapter: "At scale"
+    color: blue
+    columns: 2
+    say: "What changes when you run this on the full two petabytes? Surprisingly little."
+    items:
+      - {text: "Incremental: Delta MERGE, only new data", sub: "Process today's partition, not all history", icon: update, color: cyan, say: "You process only new data each day, with Delta merge, instead of rewriting history."}
+      - {text: "Declarative expectations", sub: "Lakeflow / DLT, Great Expectations, dbt tests", icon: rule, color: green, say: "The same rules become declarative expectations, in tools like Lakeflow declarative pipelines, Great Expectations, or d b t tests."}
+      - {text: "Data contracts and observability", sub: "Schemas, owners, freshness and volume alerts", icon: analytics, color: violet, say: "Data contracts and observability tools alert the owner when a source changes or volumes drop."}
+      - {text: "Governance: masking policies and lineage", sub: "Unity Catalog, column masks, audit trails", icon: shield, color: pink, say: "And governance tools add column masking policies and lineage, so you know where every number came from."}
+
+  - type: recap
+    say: "Let's recap what we built today."
+    items:
+      - {text: "Profiled Bronze in one pass: the dirt report", say: "We profiled Bronze in a single pass, and measured the dirt."}
+      - {text: "De-duplicated, fixed types, flagged nulls and returns", say: "We removed duplicates, fixed types, and made missing values and returns explicit."}
+      - {text: "Every price in USD, every timestamp in UTC", say: "We converted every price to dollars, and every timestamp to UTC."}
+      - {text: "Outliers flagged with IQR and z-score, PII masked", say: "We flagged outliers with IQR and z-score, and masked personal data."}
+      - {text: "Quality gate: 99.75% pass, 5,000 rows in quarantine", say: "We built a quality gate with a quarantine, and published the Silver tables."}
+      - {text: "Proved it: NaN on Bronze, real gradients on Silver", say: "And we proved, in PyTorch and TensorFlow, why models need Silver data."}
+    handoff: "silver.* tables: clean, typed, USD, UTC, masked and quality-gated"
+    handoff_say: "You now have six trusted Silver tables. In episode five, we turn them into Gold: model-ready features for churn and forecasting, with leakage-safe train and test splits."
+
+thumbnail:
+  lines: ["DIRTY DATA", "*CLEAN* AT SCALE"]
+  chips: [["EP 4 · SILVER LAYER", [192, 199, 214]], ["PySpark", [226, 88, 34]], ["Data Quality", [52, 211, 153]]]
+
+short:
+  say:
+    - "One missing price can break your whole PyTorch model."
+    - "In episode four, we clean two million RetailPulse order lines with PySpark."
+    - "Duplicates removed, every price in dollars, every timestamp in UTC, outliers flagged, personal data masked."
+    - "Then a quality gate sends bad rows to quarantine."
+    - "Watch episode four, and subscribe for the full series!"
+  points:
+    - "Dedup, types and nulls with PySpark"
+    - "USD + UTC, IQR outliers, PII masking"
+    - "Quality gate + quarantine"
+    - "NaN on Bronze, learning on Silver"
+
+youtube:
+  title: "Data Cleansing & Data Quality at Scale with PySpark: The Silver Layer | ML From Scratch Ep 4 (PyTorch & TensorFlow)"
+  hook: "Garbage in, garbage out. In episode 4 we turn 2 million dirty RetailPulse order lines into trusted Silver tables with PySpark and Delta Lake: de-duplication, type fixes, null handling, currency and time-zone normalisation, IQR and z-score outliers, PII masking, and a data quality gate with quarantine. Then we prove in PyTorch and TensorFlow why one missing price turns training into NaN."
+  tags: ["data cleaning", "data quality", "pyspark tutorial", "delta lake", "silver layer", "medallion architecture", "outlier detection iqr", "pii masking", "pytorch tutorial", "tensorflow tutorial", "machine learning course", "data engineering for ml"]
+  hashtags: ["#MachineLearning", "#PySpark", "#DataQuality", "#PyTorch", "#TensorFlow", "#DataEngineering"]
+  pinned_comment: "Episode 4 of 20 is live! What is the dirtiest data problem you have ever had to clean? Tell me below. All the code is linked in the description."

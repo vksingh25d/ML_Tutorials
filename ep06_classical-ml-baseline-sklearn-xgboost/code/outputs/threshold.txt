@@ -1,0 +1,5 @@
+Best threshold on validation: 0.60
+Contact nobody    contact   0%  recall   0%  cost $15,809 per 1k
+Contact everyone  contact 100%  recall 100%  cost $20,000 per 1k
+Default 0.50      contact  34%  recall  51%  cost $14,580 per 1k
+Tuned 0.60        contact  19%  recall  35%  cost $14,041 per 1k

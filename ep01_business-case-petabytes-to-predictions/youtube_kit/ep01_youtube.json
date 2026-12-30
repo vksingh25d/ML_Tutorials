@@ -1,0 +1,92 @@
+{
+  "title": "Machine Learning From Scratch: The Business Case, From Petabytes to Predictions | PyTorch & TensorFlow Ep 1",
+  "description": "Start machine learning from zero with one real-world business case. In episode 1 we meet RetailPulse, a global retailer with 2.1 petabytes of data, map the full journey from raw data to predictions, and run our first PyTorch and TensorFlow code on a 2-million-row sample.\n\nEpisode 1 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Meet RetailPulse, our business case\n- Understand the data and its problems\n- See the full journey, raw data to predictions\n- Run your first PyTorch and TensorFlow code\n\nWHY IT MATTERS\n- Machine learning starts with a business problem\n- One connected story makes every topic easier\n- You leave with a working setup and real data\n\nCHAPTERS\n0:00 Intro\n0:11 Overview & Purpose\n1:13 The business case\n1:45 The data\n2:26 Business questions\n3:06 Architecture\n3:53 ML in plain English\n4:35 ML workflow\n4:58 PyTorch vs TensorFlow\n5:30 Hands-on setup\n6:10 First tensors\n7:07 Load RetailPulse data\n7:54 Results\n8:17 Series roadmap\n9:09 Recap\n9:45 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep01_business-case-petabytes-to-predictions/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#MachineLearning #PyTorch #TensorFlow #Python #DataScience #AI",
+  "tags": [
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "machine learning course",
+    "ml for beginners",
+    "pytorch vs tensorflow",
+    "medallion architecture",
+    "bronze silver gold",
+    "petabyte data",
+    "end to end machine learning project",
+    "tensors explained",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:11",
+      "Overview & Purpose"
+    ],
+    [
+      "1:13",
+      "The business case"
+    ],
+    [
+      "1:45",
+      "The data"
+    ],
+    [
+      "2:26",
+      "Business questions"
+    ],
+    [
+      "3:06",
+      "Architecture"
+    ],
+    [
+      "3:53",
+      "ML in plain English"
+    ],
+    [
+      "4:35",
+      "ML workflow"
+    ],
+    [
+      "4:58",
+      "PyTorch vs TensorFlow"
+    ],
+    [
+      "5:30",
+      "Hands-on setup"
+    ],
+    [
+      "6:10",
+      "First tensors"
+    ],
+    [
+      "7:07",
+      "Load RetailPulse data"
+    ],
+    [
+      "7:54",
+      "Results"
+    ],
+    [
+      "8:17",
+      "Series roadmap"
+    ],
+    [
+      "9:09",
+      "Recap"
+    ],
+    [
+      "9:45",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 609.87
+}

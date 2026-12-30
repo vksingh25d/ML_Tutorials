@@ -1,0 +1,8 @@
+Test customers 48,458   churn rate 0.396
+ROC-AUC   0.6840
+PR-AUC    0.6435
+Precision 0.642
+Recall    0.459
+F1        0.535
+TP 8,812  FP 4,909  FN 10,379  TN 24,358
+Top 10% riskiest: 85.0% churn  (lift 2.15x)

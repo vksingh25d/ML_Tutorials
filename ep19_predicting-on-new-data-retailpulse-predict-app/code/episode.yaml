@@ -1,0 +1,385 @@
+episode: 19
+title: "Predicting on New Data: the RetailPulse Predict App"
+short_title: "Predict on New Data: the App"
+subtitle: "New data in, answers out: batch, real time, text and images in PyTorch + TensorFlow"
+slug: predicting-on-new-data-retailpulse-predict-app
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode nineteen: Predicting on New Data, the RetailPulse Predict App."
+
+overview:
+  title: "What you will learn today"
+  say: "In episode eighteen we tracked, registered and served our models with MLOps. Today, they finally meet data they have never seen. Here is the overview."
+  points:
+    - {text: "Pick up the Production models from episode 18", sub: "Churn, review sentiment and product vision, in both frameworks", icon: inventory, color: cyan, say: "First, we pick up the three Production models from the episode eighteen registry: churn, review sentiment and product vision, in PyTorch and in TensorFlow."}
+    - {text: "Land and validate a brand-new week of data", sub: "A data contract and a quarantine, before any model runs", icon: verified, color: violet, say: "Second, a brand new week of RetailPulse data lands, and we check it against a data contract before any model is allowed to see it."}
+    - {text: "Predict in batch and in real time", sub: "Same Silver and Gold code, then a FastAPI service", icon: bolt, color: pink, say: "Third, we predict two ways: a nightly batch job for every customer, and a real time API that answers in milliseconds."}
+    - {text: "Score text and images, ship a dashboard, watch drift", sub: "The RetailPulse Predict app the business will use", icon: dashboard, color: green, say: "And finally, we score new reviews and product photos, put everything in a dashboard, and check whether the world has drifted away from our training data."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why does predicting on new data deserve a whole episode?"
+  points:
+    - {text: "A model only creates value when it predicts on new data", sub: "Training is the cost, prediction is the payoff", icon: savings, color: green, say: "Because a model only creates value when it predicts on new data. Training is the cost. Prediction is the payoff."}
+    - {text: "Most production failures are data failures", sub: "Bad rows and different code break good models", icon: report, color: pink, say: "Because most production failures are not model failures. They are data failures: dirty rows, or cleaning code that differs from training."}
+    - {text: "You leave with a working app, end to end", sub: "Raw data in, business answers out", icon: rocket_launch, color: cyan, say: "And because you will leave with a working application, end to end, from raw files to answers the business can act on."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From MLOps to Predictions"
+    sub: "What episode 18 handed us"
+    color: cyan
+    chapter: "From MLOps to predictions"
+    say: "Let's start with what we already have."
+
+  - type: table
+    kicker: "The model registry"
+    title: "Three Production models, two frameworks each"
+    chapter: "From MLOps to predictions"
+    color: cyan
+    columns: ["Model", "Answers", "PyTorch", "Keras"]
+    column_colors: [muted, text, torch, tf]
+    say: "Episode eighteen left three models in the Production stage of our registry. Because other episodes run in parallel, I rebuilt them here from the shared data contracts, with seed forty two, so the numbers match the series."
+    rows:
+      - {cells: ["churn_mlp  v3", "B1. Which customers will churn?", "AUC 0.671", "AUC 0.671"], say: "The churn network, version three, trained on forty eight thousand active customers, with a thirty nine and a half percent churn rate. Both frameworks reach an AUC of zero point six seven one."}
+      - {cells: ["review_sentiment  v2", "B3. What do reviews say?", "acc 1.000", "acc 1.000"], say: "The review sentiment model, version two, is perfect on its test set."}
+      - {cells: ["product_vision  v2", "B4. Is this product damaged?", "acc 0.998", "acc 0.999"], say: "And the product vision model, version two, spots damaged products with almost ninety nine point nine percent accuracy. But all of these numbers are on old data. Today's question is: do they still hold on new data?"}
+
+  - type: diagram
+    kicker: "The prediction pipeline"
+    title: "New data in, answers out"
+    chapter: "From MLOps to predictions"
+    color: green
+    say: "Here is the pipeline we will build today. It is the same medallion journey from episode one, now running forwards on fresh data."
+    nodes:
+      - {label: "Landing", sub: "A new week arrives", icon: move_to_inbox, color: muted, say: "A new week of data lands."}
+      - {label: "Validate", sub: "Contract + quarantine", icon: verified_user, color: red, say: "We validate it, and quarantine bad rows."}
+      - {label: "Silver", sub: "SAME cleaning code", icon: cleaning_services, color: silver, say: "We clean it with exactly the same Silver code we trained with."}
+      - {label: "Gold", sub: "SAME feature code", icon: workspace_premium, color: gold, say: "We build Gold features with exactly the same feature code."}
+      - {label: "Predict", sub: "Batch + real-time API", icon: online_prediction, color: violet, say: "We predict, in batch and in real time."}
+      - {label: "Act + monitor", sub: "Dashboard, drift", icon: monitor_heart, color: green, say: "And the business acts on the results, while we monitor for drift."}
+    caption: "Training-serving skew: the #1 silent killer of production models"
+    caption_say: "Notice the word same, twice. If the code that prepares new data is even slightly different from the code that prepared training data, the model quietly gives wrong answers. That is called training serving skew, and the cure is one shared module for both."
+
+  - type: cards
+    kicker: "Four new words"
+    title: "The vocabulary of prediction"
+    chapter: "From MLOps to predictions"
+    color: violet
+    columns: 2
+    say: "Before the code, four words you will hear all through this episode."
+    items:
+      - {text: "Inference", sub: "Using a trained model to predict. No learning happens", icon: psychology, color: cyan, say: "Inference means using a trained model to make predictions. The weights are frozen. Nothing is learned."}
+      - {text: "Batch prediction", sub: "Score everyone on a schedule, store the results", icon: schedule, color: violet, say: "Batch prediction scores everyone at once, for example every night, and stores the results in a table."}
+      - {text: "Real-time prediction", sub: "One request in, one answer out, in milliseconds", icon: bolt, color: pink, say: "Real time prediction answers one request at a time, in milliseconds, for example while a customer is on the website."}
+      - {text: "Data contract", sub: "The schema and rules new data must obey", icon: gavel, color: yellow, say: "And a data contract is the list of rules new data must obey before we trust it: columns, types and allowed values."}
+
+  - type: section
+    number: "02"
+    title: "A New Week Lands"
+    sub: "1 to 7 January 2025"
+    color: violet
+    chapter: "New data lands"
+    say: "Now, the new data."
+
+  - type: table
+    kicker: "data/landing/2025-01-07"
+    title: "What arrived this week, and the traps inside"
+    chapter: "New data lands"
+    color: violet
+    columns: ["File", "Size", "What is new", "Trap inside"]
+    column_colors: [cyan, yellow, text, red]
+    say: "Our landing generator writes one week of brand new RetailPulse data, the week after our training data ends. And just like real life, it hides some traps."
+    rows:
+      - {cells: ["transactions.parquet", "25,250 rows", "A week of orders", "Duplicates, yen, future dates"], say: "Twenty five thousand transactions, with retry duplicates, a currency we have never seen, Japanese yen, and timestamps from the future."}
+      - {cells: ["customers.parquet", "1,500", "Brand-new customers", "No purchase history yet"], say: "One and a half thousand brand new customers, who did not exist when we trained."}
+      - {cells: ["clickstream.json", "60,000 events", "Web and app sessions", "Behaviour can shift"], say: "Sixty thousand click events."}
+      - {cells: ["reviews.json", "1,250", "Free text, new wording", "Phrases never seen before"], say: "Twelve hundred and fifty reviews, written with new phrases. That is unstructured text."}
+      - {cells: ["images/", "240 photos", "New product photos", "Some are damaged"], say: "And two hundred and forty new product photos, unstructured images, and some of those products are damaged."}
+
+  - type: code
+    kicker: "Step 1 · Validate"
+    title: "Gate 1: a data contract, then quarantine"
+    chapter: "Validate and quarantine"
+    color: red
+    file: code/validate.py
+    output_file: outputs/validate.txt
+    steps:
+      - {lines: "8-14", say: "Gate one. We read the new transactions, and compare their columns with the schema of our Bronze table. That schema is our contract."}
+      - {lines: "16-23", say: "Then four rules. Each one returns true or false for every row: a currency we can convert, a customer id, a timestamp inside this week, and no negative price."}
+      - {lines: "24-26", say: "We count the failures per rule, and a row is good only if it passes all of them."}
+      - {lines: "28-33", say: "Unstructured data gets checks too: no empty reviews, and every photo at the sixty four by sixty four size our vision model expects."}
+      - {lines: "35-43", say: "Bad rows are not deleted. They go to a quarantine file, so a data engineer can fix and replay them later. Only good rows move on."}
+      - {output: true, say: "The schema matches. A hundred and two rows have an unknown currency, fifty have no customer, and fifty are dated in the future. Twenty five thousand and forty eight rows pass, and two hundred and two, under one percent, are quarantined. Negative quantities are not on this list on purpose: they are returns, and Silver already knows how to handle them."}
+
+  - type: section
+    number: "03"
+    title: "Batch Predictions"
+    sub: "Same Silver and Gold code, every customer scored"
+    color: pink
+    chapter: "Same code, new data"
+    say: "Next, batch predictions."
+
+  - type: code
+    kicker: "Step 2 · Reuse"
+    title: "One module for training and prediction"
+    chapter: "Same code, new data"
+    color: gold
+    file: code/pipeline.py
+    steps:
+      - {lines: "1-15", say: "This is the shared pipeline module from episodes four and five. Training imported it, and today prediction imports exactly the same file. It defines the currency rates and the eight Gold features."}
+      - {lines: "18-30", say: "Silver for transactions: drop duplicates, fill missing prices from the product catalogue, turn negative quantities into returns, fix time zones, and convert everything to US dollars."}
+      - {lines: "47-58", say: "Gold features are computed as of a cutoff date. Recency, average basket and return rate come from the full history."}
+      - {lines: "59-69", say: "Frequency and spend use the last ninety days, sessions the last thirty, plus tenure since signup."}
+      - {lines: "70-84", say: "Review sentiment joins in from the text model. And, from the shared lifecycle step in episode ten, we keep only active customers, with a purchase in the last year."}
+
+  - type: code_compare
+    kicker: "Step 3 · Load the models"
+    title: "Same three questions, two frameworks"
+    chapter: "Load models in both frameworks"
+    left: {file: code/predict_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/predict_keras.py, label: "TensorFlow / Keras", color: tf}
+    steps:
+      - {side: left, lines: "8-21", say: "In PyTorch, we rebuild each network class and load its saved weights from the registry. Then model dot eval switches to inference mode, so layers like dropout stop being random."}
+      - {side: right, lines: "7-12", say: "In Keras, load model restores the whole model in one line. And the preprocessing, normalization and text vectorization, is saved inside the model itself."}
+      - {side: left, lines: "24-28", say: "That is why the PyTorch churn function must apply the same mean and standard deviation that training used. No grad turns off gradient tracking: faster, and less memory."}
+      - {side: right, lines: "15-17", say: "Keras just calls predict on the raw features."}
+      - {side: both, lines: "31-39", say: "Reviews and images follow the same pattern. One small difference: PyTorch wants image channels first, so we permute the array, while Keras takes channels last."}
+
+  - type: code
+    kicker: "Step 4 · Batch scoring"
+    title: "Score every active customer, overnight"
+    chapter: "Batch predictions"
+    color: pink
+    file: code/batch_predict.py
+    output_file: outputs/batch_predict.txt
+    steps:
+      - {lines: "1-12", say: "This is the nightly batch job. The cutoff date is the seventh of January twenty twenty five."}
+      - {lines: "14-29", say: "We append the new week to our Silver history, by passing the new rows through the same Silver functions. New customers, new clicks and new reviews join in the same way."}
+      - {lines: "30-32", say: "Here is a nice trick. The text model turns review text into a sentiment score, and that score becomes a structured feature for the churn model. Unstructured data feeding structured data."}
+      - {lines: "34-37", say: "One call builds the Gold features, then both frameworks score every customer, and we average them. Averaging two models is a simple ensemble."}
+      - {lines: "38-44", say: "We cut the risk into low, medium and high bands, add the country, and save a Gold table of scores for the app."}
+      - {output: true, say: "Forty four thousand and fourteen active customers scored, and PyTorch and Keras agree on ninety nine point seven percent of them. Almost five thousand are high risk. And the top of the list makes sense: customers whose last purchase was almost a year ago."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "The batch job, in numbers"
+    chapter: "Batch predictions"
+    color: yellow
+    say: "So here is what one night of batch scoring gives the business."
+    items:
+      - {value: "44,014", label: "Customers scored", sub: "Including the 1,500 new ones", icon: groups, color: cyan, say: "Forty four thousand customers scored, new ones included."}
+      - {value: "99.7", unit: "%", label: "Framework agreement", sub: "PyTorch vs Keras", icon: handshake, color: green, say: "Ninety nine point seven percent agreement between the frameworks."}
+      - {value: "4,999", label: "High churn risk", sub: "Risk 0.7 or above", icon: warning, color: red, say: "Four thousand nine hundred and ninety nine customers at high risk, for the retention team to call."}
+      - {value: "202", label: "Rows quarantined", sub: "Never reached a model", icon: block, color: orange, say: "And two hundred and two bad rows that never reached a model."}
+
+  - type: section
+    number: "04"
+    title: "Unstructured Data"
+    sub: "New review text and new product photos"
+    color: orange
+    chapter: "Text: new reviews"
+    say: "Now, unstructured data, starting with text."
+
+  - type: code
+    kicker: "Step 5 · Text"
+    title: "Score new reviews, route the unsure ones"
+    chapter: "Text: new reviews"
+    color: violet
+    file: code/predict_reviews.py
+    output_file: outputs/predict_reviews.txt
+    layout: stack
+    steps:
+      - {lines: "7-10", say: "We load twelve hundred and fifty brand new reviews, and score them with both sentiment models."}
+      - {lines: "11-15", say: "Above one half is positive. But a probability near one half means the model is unsure, so those reviews are routed to a human instead of being trusted. This is called confidence routing, or human in the loop."}
+      - {lines: "18-23", say: "We print each phrase with its scores, how many reviews went each way, and the accuracy on the automatic ones, checked against star ratings the model never saw."}
+      - {output: true, say: "None of these exact phrases appeared in training, and the models still get them right: arrived damaged and late is negative, love the colour, great value is positive. Okay product, nothing special sits near the middle, so ninety seven reviews go to a person. The other eleven hundred and fifty three are handled automatically, with one hundred percent accuracy."}
+
+  - type: code
+    kicker: "Step 6 · Images"
+    title: "Hold damaged products before they go live"
+    chapter: "Images: new product photos"
+    color: orange
+    file: code/predict_images.py
+    output_file: outputs/predict_images.txt
+    layout: stack
+    steps:
+      - {lines: "10-17", say: "Next, images. Each new photo is opened, turned into a grid of numbers between zero and one, and stacked into one batch."}
+      - {lines: "18-22", say: "Both vision models give a defect probability. Above one half, the product is held for quality control instead of being published to the website."}
+      - {lines: "24-34", say: "A week later the warehouse checks the real products, so we can measure how well we did."}
+      - {output: true, say: "Two hundred and forty photos scored, and twelve held. All twelve real defects were caught, with zero false alarms, and the frameworks agree on every photo."}
+
+  - type: image
+    kicker: "Actual predictions"
+    title: "Held for QC vs published"
+    chapter: "Images: new product photos"
+    color: orange
+    image: assets/image_predictions.png
+    say: "Here are the actual photos. The top row is held, the bottom row is published."
+    notes:
+      - {text: "Scratches, cracks and dents score near 1.00", icon: report, color: red, say: "Scratches, cracks and dents all score close to one."}
+      - {text: "Clean products score near 0.00", icon: check_circle, color: green, say: "Clean products score close to zero."}
+      - {text: "12 of 12 real defects caught, 0 false alarms", icon: verified, color: yellow, say: "Every real defect was caught, before a customer ever saw it."}
+
+  - type: section
+    number: "05"
+    title: "Real-Time Predictions"
+    sub: "A FastAPI service that answers in milliseconds"
+    color: green
+    chapter: "Real-time API"
+    say: "Batch is great for overnight jobs. But the website needs answers right now."
+
+  - type: code
+    kicker: "Step 7 · Serve"
+    title: "A prediction API with FastAPI"
+    chapter: "Real-time API"
+    color: green
+    file: code/api.py
+    output_file: outputs/uvicorn.txt
+    run: "uvicorn api:app --port 8000"
+    layout: stack
+    steps:
+      - {lines: "12-23", say: "FastAPI turns Python functions into a web API. The Customer class is the Gold feature contract again, and Field adds rules, like no negative values. FastAPI rejects bad requests before they reach the model."}
+      - {lines: "30-40", say: "A health endpoint, so monitoring can check the service is alive. Then the churn endpoint: one customer in, a probability and a risk band out."}
+      - {lines: "43-50", say: "The review endpoint returns the sentiment, the confidence, and the same human review routing as the batch job."}
+      - {lines: "53-61", say: "And the image endpoint accepts an uploaded photo, resizes it, and says hold or publish."}
+      - {output: true, say: "We start it with uvicorn, and the API is live on port eight thousand. The models load once, at startup, not on every request."}
+
+  - type: code
+    kicker: "Step 8 · Call it"
+    title: "Call the live API like the website will"
+    chapter: "Real-time API"
+    color: green
+    file: code/call_api.py
+    output_file: outputs/call_api.txt
+    layout: stack
+    steps:
+      - {lines: "9-26", say: "Two test customers. A loyal one who bought six days ago, and a fading one, with no orders for five months and unhappy reviews."}
+      - {lines: "28-44", say: "We call every endpoint: health, churn for both customers, a review, and a damaged product photo."}
+      - {lines: "45-46", say: "Then we deliberately send bad input, a negative recency."}
+      - {lines: "48-54", say: "And we time two hundred calls."}
+      - {output: true, say: "The loyal customer is low risk, the fading one is medium. The review is negative, and the damaged product is held. The bad input is rejected with a clear four twenty two error. And the median answer takes about eight milliseconds."}
+
+  - type: section
+    number: "06"
+    title: "The RetailPulse Predict App"
+    sub: "A dashboard the business can use"
+    color: cyan
+    chapter: "The Predict app"
+    say: "Now let's put it all in front of the business."
+
+  - type: code
+    kicker: "Step 9 · The app"
+    title: "A Streamlit dashboard in 100 lines"
+    chapter: "The Predict app"
+    color: cyan
+    file: code/app.py
+    run: "streamlit run app.py"
+    steps:
+      - {lines: "7-12", say: "Streamlit builds a web app from a Python script. The app reads the Gold tables the batch jobs wrote. It never retrains anything."}
+      - {lines: "14-26", say: "A title, the model versions in use, and five headline numbers."}
+      - {lines: "28-46", say: "The churn tab shows high risk customers by country, and the top ten to call this week."}
+      - {lines: "47-70", say: "The reviews tab shows the human review queue, and the photos tab shows every product held for quality control."}
+      - {lines: "71-100", say: "And the live tab sends a form to our FastAPI service, so a manager can ask what if questions in real time."}
+
+  - type: image
+    kicker: "The running app"
+    title: "RetailPulse Predict: churn risk"
+    chapter: "The Predict app"
+    color: cyan
+    image: assets/dash_churn.png
+    say: "Here is the running app, with this week's real numbers."
+    notes:
+      - {text: "Headline KPIs from the batch tables", icon: insights, color: cyan, say: "The headline numbers come straight from the batch tables."}
+      - {text: "High-risk customers by country", icon: public, color: violet, say: "The chart shows where high risk customers live."}
+      - {text: "A call list for the retention team", icon: call, color: green, say: "And the table is a call list the retention team can use tomorrow morning."}
+
+  - type: image
+    kicker: "The running app"
+    title: "Product photos held for QC"
+    chapter: "The Predict app"
+    color: orange
+    image: assets/dash_photos.png
+    say: "The photos tab shows the twelve products held before going live, each with its defect probability."
+
+  - type: image
+    kicker: "The running app"
+    title: "Live predict: ask the API"
+    chapter: "The Predict app"
+    color: green
+    image: assets/dash_live.png
+    say: "And on the live tab, a manager moves the sliders, and the API answers instantly."
+    notes:
+      - {text: "30 days since last purchase, 2 orders", icon: tune, color: cyan, say: "Thirty days since the last purchase, two orders, two hundred and fifty dollars spent."}
+      - {text: "Churn probability 0.265: low risk", icon: thumb_up, color: green, say: "The answer: a churn probability of zero point two six five. Low risk."}
+
+  - type: section
+    number: "07"
+    title: "Is the World Still the Same?"
+    sub: "Monitoring drift on new data"
+    color: yellow
+    chapter: "Drift monitoring"
+    say: "One last question. Is this new week still like the data we trained on?"
+
+  - type: code
+    kicker: "Step 10 · Monitor"
+    title: "Population Stability Index, per feature"
+    chapter: "Drift monitoring"
+    color: yellow
+    file: code/drift.py
+    output_file: outputs/drift.txt
+    steps:
+      - {lines: "7-8", say: "We compare the Gold features we trained on with the Gold features from today's batch."}
+      - {lines: "11-17", say: "The Population Stability Index cuts a feature into ten buckets, and measures how much the share of customers in each bucket has moved. Zero means identical."}
+      - {lines: "20-25", say: "The usual rule of thumb: below zero point one is fine, up to zero point two five is worth watching, and above that the population has really changed."}
+      - {output: true, say: "Most features are stable. But recency and web sessions have drifted a lot, and tenure is worth watching. The average predicted risk is also lower than the churn rate at training time. This is exactly the signal the episode eighteen pipeline uses to trigger retraining, so the models keep up with the world."}
+
+  - type: cards
+    kicker: "Latest trends"
+    title: "How modern teams run prediction in production"
+    chapter: "Production patterns"
+    color: violet
+    columns: 2
+    say: "To finish, four patterns modern teams use when models meet new data."
+    items:
+      - {text: "Shadow and canary releases", sub: "New model scores in parallel before it takes traffic", icon: alt_route, color: cyan, say: "Shadow and canary releases: a new model scores live traffic quietly, next to the old one, before it takes over."}
+      - {text: "Feature stores", sub: "One feature definition, online and offline", icon: storage, color: gold, say: "Feature stores: one definition of each feature, used by both batch and real time, so there is no training serving skew."}
+      - {text: "Human in the loop", sub: "The review queue becomes new training labels", icon: how_to_reg, color: green, say: "Human in the loop: every review a person checks becomes a new labelled example."}
+      - {text: "Drift-triggered retraining", sub: "Monitoring closes the loop back to training", icon: autorenew, color: pink, say: "And drift triggered retraining, so monitoring closes the loop back to training automatically."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Loaded the Production models in PyTorch and Keras", say: "We loaded the Production models in PyTorch and in Keras."}
+      - {text: "Validated a new week: 202 rows quarantined", say: "We validated a brand new week of data, and quarantined two hundred and two bad rows."}
+      - {text: "Batch-scored 44,014 customers with the same Gold code", say: "We batch scored forty four thousand customers, with the same Silver and Gold code we trained with."}
+      - {text: "Scored new reviews and photos, with confidence routing", say: "We scored new reviews and product photos, and routed unsure cases to people."}
+      - {text: "Served real-time predictions with FastAPI and Streamlit", say: "We served real time predictions with FastAPI, and built the RetailPulse Predict dashboard."}
+      - {text: "Found drift that should trigger retraining", say: "And we found drift that should trigger retraining."}
+    handoff: "A working RetailPulse Predict app, from new data to business answers"
+    handoff_say: "You now have a complete, working prediction app, from raw new data to answers the business can use. In episode twenty, the capstone, we step back and look at the latest trends in machine learning, and your roadmap from here."
+
+thumbnail:
+  lines: ["PREDICT ON", "*NEW DATA*"]
+  chips: [["EP 19 · THE APP", [61, 220, 151]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Your model is trained. Now what?"
+    - "In episode nineteen, a brand new week of retail data lands, with traps inside."
+    - "We validate it, score forty four thousand customers, and read new reviews and product photos."
+    - "Then we serve it all in real time with FastAPI and a Streamlit app."
+    - "Watch the full episode, and subscribe for the whole series!"
+  points:
+    - "Validate new data with a contract"
+    - "Batch + real-time predictions"
+    - "Text and image inference"
+    - "A full Streamlit + FastAPI app"
+
+youtube:
+  title: "Predicting on New Data: Build an ML Prediction App with PyTorch, TensorFlow, FastAPI & Streamlit | Ep 19"
+  hook: "Training is the cost, prediction is the payoff. In episode 19 a brand-new week of RetailPulse data lands: we validate it against a data contract, quarantine bad rows, reuse the exact Silver and Gold code, batch-score 44,014 customers in PyTorch and Keras, classify new review text and product photos, serve real-time predictions with FastAPI, build a Streamlit dashboard, and catch data drift."
+  tags: ["machine learning inference", "pytorch tutorial", "tensorflow tutorial", "fastapi machine learning", "streamlit dashboard", "batch vs real time prediction", "model deployment", "data drift psi", "training serving skew", "end to end machine learning project"]
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#FastAPI", "#Streamlit", "#MLOps"]
+  pinned_comment: "Episode 19 of 20 is live! Would you score your customers in batch, in real time, or both? Tell me below. All the code is linked in the description."

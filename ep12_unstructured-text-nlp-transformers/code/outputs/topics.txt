@@ -1,0 +1,7 @@
+topic 0  1,570 chats   order, size, email, damaged
+topic 1    864 chats   card, order, discount, checkout
+topic 2  1,107 chats   days, order, update, address
+topic 3    852 chats   refund, order, returned, twice
+topic 4    306 chats   delete, data, account, email
+topic 5    301 chats   working, password, reset, account
+match with true intents (purity): 0.79

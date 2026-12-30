@@ -1,0 +1,3 @@
+epsilon-greedy arm share [  3%  16%  76%   3%   2%]  lost $8,670
+Thompson       arm share [  1%  10%  85%   4%   0%]  lost $4,689
+Truth $/visit: 70%=$2.24 80%=$2.56 90%=$2.75 100%=$2.37 110%=$1.33

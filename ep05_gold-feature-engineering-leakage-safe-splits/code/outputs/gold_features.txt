@@ -1,0 +1,7 @@
+customers at cutoff 2023-10-01: 49,217
+ customer_id  recency_days  frequency_90d  monetary_90d  avg_basket  return_rate  sessions_30d  tenure_days
+           1            36              4        431.56      114.69          0.0             0          264
+           3            13              4        687.53       96.91          0.0             0          591
+           6            87              1         34.02       87.24          0.0             0          509
+           8            83              1         41.96      178.98          0.0             0         1453
+          10            48              2         41.26       72.03          0.0             0          680

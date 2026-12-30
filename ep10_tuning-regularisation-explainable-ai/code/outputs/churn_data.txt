@@ -1,0 +1,3 @@
+train X=(49242, 8)  churn rate=40.8%
+val   X=(48917, 8)  churn rate=40.3%
+test  X=(48562, 8)  churn rate=39.8%

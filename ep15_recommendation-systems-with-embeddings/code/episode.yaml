@@ -1,0 +1,408 @@
+episode: 15
+title: "Recommendation Systems with Embeddings"
+short_title: "Recommendations with Embeddings"
+subtitle: "From clicks to top picks, in PyTorch + TensorFlow"
+slug: recommendation-systems-with-embeddings
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "In episode five we built leakage-safe time splits, and in episode fourteen we learned to squeeze customers into small vectors, called embeddings, without any labels."
+  - "Today, in episode fifteen, we put both together: Recommendation Systems with Embeddings."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Turn clicks into implicit feedback", sub: "Views, add-to-carts and purchases, no star ratings", icon: touch_app, color: cyan, say: "First, you will turn raw product clicks into implicit feedback, the signal behind almost every real recommender."}
+    - {text: "Matrix factorisation: shoppers and SKUs as vectors", sub: "Your first embedding recommender, trained with BPR", icon: grid_on, color: violet, say: "Second, you will build matrix factorisation, where every shopper and every product becomes a short list of numbers, an embedding."}
+    - {text: "Two-tower retrieval in PyTorch and TensorFlow", sub: "In-batch negatives, and recommendations for brand-new shoppers", icon: call_split, color: pink, say: "Third, you will build the modern two-tower model, in both PyTorch and TensorFlow, including recommendations for shoppers we have never seen before."}
+    - {text: "Rank, then measure with Recall@K and NDCG", sub: "An honest offline test on the last quarter of 2024", icon: leaderboard, color: green, say: "And finally, you will add a ranking stage, and measure everything honestly with two metrics, Recall at K and NDCG."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why should you care about recommendations?"
+  points:
+    - {text: "It answers business question B5", sub: "What should we recommend to each shopper?", icon: recommend, color: green, say: "Because it answers business question B5 from episode one: what should we recommend to each shopper? Every product carousel, every similar items row, and every marketing email depends on it."}
+    - {text: "It connects the series", sub: "Episode 5 splits + Episode 14 embeddings", icon: hub, color: cyan, say: "Because it connects what you already know: the time-based splits from episode five, and the embedding idea from episode fourteen."}
+    - {text: "Its models go to production", sub: "recsys_two_tower is served in Ep 18 and used by the app in Ep 19", icon: rocket_launch, color: violet, say: "And because the models we train today are handed off. In episode eighteen we serve them, and in episode nineteen the RetailPulse app uses them on brand new shoppers."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "The Recommendation Problem"
+    sub: "B5: what should we show each shopper?"
+    color: cyan
+    chapter: "The business problem"
+    say: "Let's begin with the business problem."
+
+  - type: cards
+    kicker: "Business question B5"
+    title: "Why RetailPulse needs a recommender"
+    chapter: "The business problem"
+    color: cyan
+    columns: 2
+    say: "RetailPulse has a simple problem, at a huge scale."
+    items:
+      - {text: "Too many products, too little screen", sub: "5,000 SKUs in our sample, millions in the full catalogue", icon: view_carousel, color: cyan, say: "There are far too many products, and a phone screen shows maybe ten. A SKU, or stock keeping unit, is simply one product we sell."}
+      - {text: "Every shopper is different", sub: "Country, budget, taste, and tastes change over time", icon: diversity_3, color: violet, say: "Every shopper is different: different country, different budget, different taste. And tastes change: someone who bought books last year may be into sports gear today."}
+      - {text: "Best-sellers are not enough", sub: "Popular for everyone means personal for no one", icon: trending_up, color: pink, say: "Showing everyone the best-sellers is easy, but popular for everyone means personal for no one."}
+      - {text: "Where recommendations appear", sub: "Home page, similar items, emails, the mobile app", icon: apps, color: green, say: "And recommendations appear everywhere: the home page, similar items, emails, and the mobile app."}
+
+  - type: table
+    kicker: "Implicit feedback"
+    title: "Nobody rates products, but clicks still talk"
+    chapter: "Implicit feedback"
+    color: violet
+    columns: ["Event", "What it suggests", "Strength we use", "Careful!"]
+    column_colors: [muted, cyan, yellow, pink]
+    say: "Shoppers almost never give star ratings. That is called explicit feedback, and it's rare. What we do have is implicit feedback: things people do."
+    rows:
+      - {cells: ["view", "Some interest", "1", "Could be a mis-tap"], say: "A view suggests some interest, so we give it a strength of one."}
+      - {cells: ["add_to_cart", "Strong interest", "3", "May never check out"], say: "An add to cart is stronger, so three."}
+      - {cells: ["purchase", "They wanted it", "5", "Could be a gift"], say: "And a purchase is the strongest signal, five."}
+      - {cells: ["no event", "Unknown", "-", "Not the same as dislike"], say: "And here is the key idea. No interaction does not mean the shopper dislikes the product. Usually they just never saw it. Our models must learn from positives only."}
+
+  - type: code
+    kicker: "Step 1 · Data"
+    title: "Build the customer x SKU interactions"
+    chapter: "Build interactions"
+    color: cyan
+    file: code/build_interactions.py
+    output_file: outputs/build_interactions.txt
+    layout: stack
+    steps:
+      - {lines: "1-7", say: "Every other episode is being built in parallel, so we recreate everything we need from the shared contracts. We import the RetailPulse generator from episode one, and a small product clickstream simulator."}
+      - {lines: "9-11", say: "We generate the same seed forty two Bronze sample, load customers and products, and drop the duplicate customers, exactly like the Silver cleaning in episode four."}
+      - {lines: "13-14", say: "Then we simulate who viewed, carted and bought which product, and when. Each simulated shopper has hidden tastes, a budget, and sometimes a new interest, which is what our models have to discover."}
+      - {lines: "16-17", say: "Here is implicit feedback in one line: a view is worth one, an add to cart three, and a purchase five."}
+      - {lines: "19-22", say: "And the time split from episode five. We never split randomly. We train on everything before July twenty twenty four, validate on the third quarter, and test on the fourth quarter. The model only ever learns from the past."}
+      - {lines: "24-31", say: "Then we count. How many customer and product pairs actually have an interaction, out of all possible pairs? And how concentrated is the demand?"}
+      - {lines: "33-35", say: "Finally we save it all to the Gold layer, as customer SKU interactions."}
+      - {output: true, say: "Two point eight six million events, from a hundred thousand customers, on five thousand products. But look at this: only zero point four three percent of the possible pairs are filled in. Ninety nine point six percent of the matrix is empty. And the top ten percent of products get thirty one percent of all interactions."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "The interaction matrix is huge and nearly empty"
+    chapter: "Build interactions"
+    color: yellow
+    say: "Let's put those numbers on screen, because they explain why recommenders are hard."
+    items:
+      - {value: "2.87", unit: "M", label: "Interaction events", sub: "Views, carts and purchases, 2021-2024", icon: touch_app, color: cyan, say: "Almost three million events,"}
+      - {value: "500", unit: "M", label: "Possible customer-SKU pairs", sub: "100,000 customers x 5,000 SKUs", icon: grid_on, color: violet, say: "five hundred million possible customer product pairs,"}
+      - {value: "0.43", unit: "%", label: "Pairs with any signal", sub: "99.6% of the matrix is empty", icon: blur_on, color: pink, say: "and less than half a percent of them have any signal at all. That is called sparsity."}
+      - {value: "31", unit: "%", label: "Interactions on the top 10% of SKUs", sub: "The long tail", icon: trending_up, color: yellow, say: "And thirty one percent of the interactions land on just ten percent of the products."}
+
+  - type: image
+    kicker: "The long tail"
+    title: "A few hits, and thousands of niche products"
+    chapter: "Build interactions"
+    color: pink
+    image: assets/long_tail.png
+    say: "Here is that same fact as a chart. Products are sorted from most to least popular."
+    notes:
+      - {text: "A short head of best-sellers", icon: local_fire_department, say: "On the left, a short head of best-sellers."}
+      - {text: "A long tail of niche SKUs", icon: show_chart, say: "On the right, a long tail of thousands of niche products."}
+      - {text: "Personal taste lives in the tail", icon: person_search, say: "A good recommender finds the right niche product for each person, which a best-seller list never will."}
+
+  - type: section
+    number: "02"
+    title: "Embeddings & Matrix Factorisation"
+    sub: "Shoppers and products as vectors"
+    color: violet
+    chapter: "Matrix factorisation"
+    say: "So how do we fill in that empty matrix? With embeddings."
+
+  - type: diagram
+    kicker: "The idea"
+    title: "Matrix factorisation in one picture"
+    chapter: "Matrix factorisation"
+    color: violet
+    say: "Matrix factorisation is the classic idea, and it's beautifully simple."
+    nodes:
+      - {label: "Interactions", sub: "100k x 5k, 99.6% empty", icon: grid_on, color: muted, say: "We start with the huge, mostly empty interaction matrix."}
+      - {label: "Shopper vectors", sub: "100k x 32 numbers", icon: person, color: cyan, say: "We give every shopper a vector of thirty two numbers."}
+      - {label: "SKU vectors", sub: "5k x 32 numbers", icon: inventory_2, color: pink, say: "And every product its own vector of thirty two numbers. These vectors are embeddings, just like in episode fourteen."}
+      - {label: "Dot product", sub: "Multiply and add = affinity", icon: functions, color: yellow, say: "To score a shopper and a product, we take the dot product: multiply the two vectors number by number, and add it up. A high score means a good match."}
+      - {label: "Top-K", sub: "Best unseen SKUs", icon: format_list_numbered, color: green, say: "Then we sort all products by score, hide the ones they already have, and show the top K."}
+    caption: "Two small matrices multiplied together approximate the huge one: that is why it is called factorisation"
+    caption_say: "Multiplying the shopper matrix by the product matrix rebuilds a full table of scores, which is why it's called factorisation. Nobody tells the model what the thirty two numbers mean. It learns them from the clicks."
+
+  - type: cards
+    kicker: "BPR loss"
+    title: "Learning from positives only"
+    chapter: "Matrix factorisation"
+    color: pink
+    columns: 2
+    say: "But wait. We only have positives. How can a model learn what someone does not want? The trick is called Bayesian Personalised Ranking, or BPR."
+    items:
+      - {text: "Positive", sub: "A SKU the shopper actually touched", icon: thumb_up, color: green, say: "For each event, we take the product the shopper actually touched."}
+      - {text: "Sampled negative", sub: "A random SKU from the catalogue", icon: shuffle, color: red, say: "We pick a random product from the catalogue. Most random products are not a match."}
+      - {text: "The goal", sub: "score(picked) > score(random)", icon: compare_arrows, color: yellow, say: "And we ask the model for just one thing: score the picked product higher than the random one."}
+      - {text: "The loss", sub: "-log sigmoid(score gap)", icon: functions, color: violet, say: "The loss is minus log sigmoid of the score gap. A big positive gap gives a loss near zero. A wrong order gives a big loss, and gradient descent fixes it."}
+
+  - type: code_compare
+    kicker: "Step 2 · Matrix factorisation"
+    title: "The same recommender in PyTorch and TensorFlow"
+    chapter: "MF in code"
+    left: {file: code/mf_torch.py, label: "PyTorch"}
+    right: {file: code/mf_keras.py, label: "TensorFlow / Keras"}
+    steps:
+      - {side: left, lines: "9-18", say: "In PyTorch, the model is two embedding tables, one row per shopper and one per product, and the forward pass is the dot product."}
+      - {side: left, lines: "25-34", say: "The training loop samples a random negative product, computes the score gap, and minimises the BPR loss, with a little regularisation to keep the vectors small."}
+      - {side: right, lines: "8-16", say: "In Keras we build the same thing: two embedding layers, and the gap between the picked and the random product. The BPR loss is one lambda."}
+      - {side: right, lines: "18-22", say: "A tf dot data pipeline shuffles the events and adds a random negative to every batch, then fit does the training loop for us."}
+      - {side: both, say: "Both end the same way: take the learned vectors, score every product for twenty thousand test shoppers, and evaluate on the fourth quarter."}
+
+  - type: code
+    kicker: "Step 3 · Baseline + metrics run"
+    title: "An honest test: brand-new SKUs in Q4 2024"
+    chapter: "MF results"
+    color: green
+    file: code/popularity.py
+    output_file: outputs/popularity.txt
+    steps:
+      - {lines: "1-5", say: "To compare models fairly, we hold out twenty thousand shoppers, and the products they touched for the very first time in the last quarter of twenty twenty four. On average, that's three point nine new products each."}
+      - {lines: "7-11", say: "The simplest baseline recommends the best-sellers to everyone. And for fun, we also try random."}
+      - {output: true, say: "Random finds almost nothing, zero point two percent. Best-sellers find one point seven percent of those new products in the top ten. That's the bar every model must beat."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "Matrix factorisation beats the best-seller list"
+    chapter: "MF results"
+    color: yellow
+    say: "And here is matrix factorisation, on exactly the same test."
+    items:
+      - {value: "0.002", label: "Random", sub: "Recall@10, the floor", icon: blur_on, color: muted, say: "Random picks, zero point zero zero two."}
+      - {value: "0.017", label: "Best-sellers", sub: "Recall@10, same list for everyone", icon: trending_up, color: muted, say: "Best-sellers, zero point zero one seven."}
+      - {value: "0.029", label: "MF in PyTorch", sub: "Recall@10 · NDCG@10 0.021", icon: grid_on, color: torch, say: "Matrix factorisation in PyTorch, zero point zero two nine."}
+      - {value: "0.034", label: "MF in TensorFlow", sub: "Recall@10 · NDCG@10 0.024", icon: grid_on, color: tf, say: "And in TensorFlow, zero point zero three four. Up to double the best-seller list, learned purely from clicks. The small gap between frameworks comes from different random numbers and regularisation, not from the idea."}
+
+  - type: section
+    number: "03"
+    title: "Two-Tower Retrieval"
+    sub: "The modern recommender, in PyTorch and TensorFlow"
+    color: pink
+    chapter: "Two-tower model"
+    say: "Matrix factorisation has two weaknesses. It only knows IDs, and it knows nothing about a brand new shopper. The two-tower model fixes both."
+
+  - type: cards
+    kicker: "The architecture"
+    title: "Two towers, one shared space"
+    chapter: "Two-tower model"
+    color: pink
+    columns: 2
+    say: "Here is the idea behind the model that big platforms use for candidate retrieval."
+    items:
+      - {text: "User tower", sub: "id + country + loyalty tier + age band -> 32 numbers", icon: person, color: cyan, say: "The user tower takes everything we know about a shopper: their ID, country, loyalty tier and age band, and turns it into thirty two numbers."}
+      - {text: "Item tower", sub: "sku + category + price decile -> 32 numbers", icon: inventory_2, color: pink, say: "The item tower does the same for a product: its ID, category and price band."}
+      - {text: "Same space, dot product", sub: "Close vectors = good match", icon: hub, color: yellow, say: "Both towers output vectors in the same space. A shopper's vector lands close to the products they will like, and the dot product measures how close."}
+      - {text: "Why it scales", sub: "Pre-compute all SKU vectors, then nearest-neighbour search", icon: speed, color: green, say: "And it scales. We pre-compute every product vector once. At request time we run only the user tower, then a fast nearest neighbour search picks the top candidates from millions of products in milliseconds."}
+
+  - type: cards
+    kicker: "Three modern tricks"
+    title: "What makes two-tower training work"
+    chapter: "Two-tower model"
+    color: violet
+    say: "Three modern training tricks make this work."
+    items:
+      - {text: "In-batch negatives", sub: "The other 2,047 SKUs in the batch are the negatives", icon: view_module, color: cyan, say: "One. In-batch negatives. In a batch of two thousand and forty eight events, each shopper's real product is the right answer, and the other two thousand and forty seven products are the wrong answers. It becomes a classification problem with a softmax."}
+      - {text: "logQ correction", sub: "Popular SKUs appear as negatives too often: subtract log(frequency)", icon: balance, color: yellow, say: "Two. The log Q correction. Popular products show up in batches all the time, so they get punished as negatives too often. We subtract the log of each product's frequency to make it fair."}
+      - {text: "ID dropout for cold start", sub: "Hide the customer id 10% of the time", icon: person_add, color: green, say: "Three. ID dropout. Ten percent of the time we hide the customer ID, so the user tower learns to recommend from country, tier and age alone. That's how we serve brand new shoppers, the cold start problem."}
+
+  - type: code
+    kicker: "Step 3 · PyTorch"
+    title: "Two-tower retrieval in PyTorch"
+    chapter: "Two-tower in PyTorch"
+    color: torch
+    file: code/two_tower_torch.py
+    output_file: outputs/two_tower_torch.txt
+    steps:
+      - {lines: "10-20", say: "A tower is a small network. It embeds each feature, glues the embeddings together, passes them through a two layer network, and normalises the output to length one."}
+      - {lines: "23-25", say: "We build the feature tables, and two towers: one for shoppers, one for products."}
+      - {lines: "27-30", say: "Then we count how often each product appears, for the log Q correction, and set up the Adam optimiser."}
+      - {lines: "32-36", say: "In each batch, we hide the customer ID for ten percent of rows, and run both towers."}
+      - {lines: "37-38", say: "This is the heart of it. The batch of shopper vectors times the batch of product vectors gives a two thousand by two thousand table of scores. Dividing by a temperature of zero point zero five sharpens it, we subtract log Q, and the right answer for row one is column one, for row two, column two. Cross entropy does the rest."}
+      - {lines: "44-47", say: "After training, we compute a vector for every shopper and every product, and evaluate exactly like before."}
+      - {lines: "49-53", say: "And we save the handoff artifact for later episodes: recsys two tower torch."}
+      - {output: true, say: "The loss goes down every epoch, and the result: a Recall at ten of four point seven percent. That's sixty percent better than matrix factorisation in PyTorch, and almost three times the best-seller list."}
+
+  - type: code
+    kicker: "Step 4 · TensorFlow"
+    title: "Two-tower retrieval in TensorFlow / Keras"
+    chapter: "Two-tower in TensorFlow"
+    color: tf
+    file: code/two_tower_keras.py
+    output_file: outputs/two_tower_keras.txt
+    steps:
+      - {lines: "10-22", say: "Now TensorFlow. Each tower is a small Keras functional model: an embedding per feature, a dense layer, and unit normalisation."}
+      - {lines: "25-34", say: "The TwoTower model computes the same in-batch score table, with the same temperature and log Q correction. TensorFlow Recommenders packages exactly this loss as its Retrieval task. Today that library still needs the older Keras two, so we write the same loss in a few lines of Keras three."}
+      - {lines: "37-44", say: "We shuffle the time-ordered events and compute the same log Q term. The loss is sparse categorical cross entropy, where the right answer for row i is column i."}
+      - {lines: "47-55", say: "A tf dot data pipeline looks up features, hides the ID ten percent of the time, batches, and fit trains it."}
+      - {lines: "57-64", say: "We compute every vector, evaluate, and save both towers in the Keras format, as recsys two tower tf."}
+      - {output: true, say: "Four epochs later: Recall at ten of zero point zero four six, and N D C G zero point zero three four. Within a hair of PyTorch. One lesson from building this: our first Keras run scored only zero point zero three three, because Keras starts embeddings much smaller than PyTorch does. Starting them the same way closed the gap. Defaults matter."}
+
+  - type: image
+    kicker: "What the embeddings learned"
+    title: "SKU vectors, squashed to two dimensions"
+    chapter: "Two-tower in TensorFlow"
+    color: violet
+    image: assets/item_embeddings.png
+    say: "Let's peek inside. Each dot is one product's thirty two number vector, squashed down to two dimensions, coloured by category."
+    notes:
+      - {text: "Categories form their own regions", icon: scatter_plot, say: "Products of the same category land in their own regions."}
+      - {text: "Category is an input, not a target", icon: psychology, say: "Category is one of the item tower's inputs, but nobody asked the model to separate categories. Training pulled them apart, because shoppers who like one sports product tend to like other sports products."}
+      - {text: "Close vectors = similar items", icon: join_inner, say: "That gives us a similar items feature for free: just find the nearest vectors."}
+
+  - type: section
+    number: "04"
+    title: "Ranking & Offline Evaluation"
+    sub: "Recall@K, NDCG and a second-stage ranker"
+    color: green
+    chapter: "Ranking"
+    say: "Now, how do we know a recommendation list is good? And can we make the order even better?"
+
+  - type: code
+    kicker: "Step 5 · Metrics"
+    title: "Recall@K and NDCG, by hand"
+    chapter: "Metrics"
+    color: green
+    file: code/metrics.py
+    output_file: outputs/metrics.txt
+    steps:
+      - {lines: "4-6", say: "Two metrics. Recall at K asks: of the products this shopper really engaged with next, what share did we find in our top K?"}
+      - {lines: "7-11", say: "NDCG, normalised discounted cumulative gain, also cares about position. A hit at rank one is worth one, at rank two about zero point six three, at rank ten only zero point two nine. Then we divide by the best possible score, so a perfect list gets one."}
+      - {lines: "15-20", say: "A tiny example. A shopper engaged with products forty two and seven. One list has them at the top, another has them at ranks four and five."}
+      - {output: true, say: "Both lists find both products, so Recall at five is one point zero for both. But NDCG is one point zero for the first list, and only zero point five for the second. Position matters, because shoppers rarely scroll."}
+
+  - type: diagram
+    kicker: "Two stages"
+    title: "Retrieve fast, then rank carefully"
+    chapter: "Ranking"
+    color: green
+    say: "Real systems use two stages."
+    nodes:
+      - {label: "All SKUs", sub: "5,000 here, millions at scale", icon: inventory, color: muted, say: "Start from the whole catalogue."}
+      - {label: "Retrieval", sub: "Two-tower top 50", icon: call_split, color: pink, say: "The two-tower model retrieves the top fifty candidates, very fast."}
+      - {label: "Ranking", sub: "5 features, small network", icon: sort, color: yellow, say: "A ranker then looks at each candidate more carefully, with extra features."}
+      - {label: "Filter", sub: "Hide what they already have", icon: filter_alt, color: blue, say: "We filter out what the shopper already has."}
+      - {label: "Top 10", sub: "What the shopper sees", icon: smartphone, color: green, say: "And show the top ten."}
+    caption: "Retrieval optimises recall over millions of SKUs · ranking optimises order over a few hundred"
+    caption_say: "Retrieval is about not missing good products. Ranking is about putting the best ones first."
+
+  - type: table
+    kicker: "Ranking features"
+    title: "What the ranker sees for every candidate"
+    chapter: "Ranking"
+    color: yellow
+    columns: ["Feature", "Meaning", "Why it helps"]
+    column_colors: [cyan, muted, green]
+    say: "For every shopper and candidate pair, we compute five features, all from data before the cut-off date, so there is no leakage."
+    rows:
+      - {cells: ["two_tower_score", "Retrieval dot product", "Our best single signal"], say: "The two-tower score itself."}
+      - {cells: ["sku_popularity", "log of past interactions", "Hits are safer bets"], say: "How popular the product is."}
+      - {cells: ["category_share", "Share of history in this category", "Long-term taste"], say: "How much of the shopper's history is in this category."}
+      - {cells: ["category_share_90d", "Same, last 90 days only", "Catches new interests"], say: "The same, but only for the last ninety days, which catches a new interest."}
+      - {cells: ["price_gap", "Distance from usual spend", "Budget fit"], say: "And how far the price is from what this shopper usually spends."}
+
+  - type: code
+    kicker: "Step 6 · Ranking"
+    title: "A ranker in PyTorch and TensorFlow"
+    chapter: "Ranking"
+    color: yellow
+    file: code/ranker.py
+    output_file: outputs/ranker.txt
+    steps:
+      - {lines: "8-11", say: "The ranker learns on the third quarter: did this shopper engage with this candidate? And it's tested on the fourth quarter. We standardise the five features."}
+      - {lines: "14-21", say: "To report, we re-order each shopper's fifty candidates by the ranker's score, and compute Recall and NDCG at ten. First, the plain retrieval order."}
+      - {lines: "23-36", say: "The PyTorch ranker is a tiny network, five inputs, thirty two hidden units, one output, trained with binary cross entropy."}
+      - {lines: "38-46", say: "And the same network in Keras, with fit. Both are saved for serving."}
+      - {output: true, say: "Retrieval alone finds four point seven percent in the top ten. After re-ranking, five point zero percent in both frameworks, and N D C G climbs from zero point zero three five to zero point zero three eight. A small but real gain, from just five cheap features. In production, rankers use hundreds."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Every stage earns its place"
+    chapter: "Results"
+    color: green
+    image: assets/results.png
+    say: "Here is the full ladder, read straight from the captured outputs."
+    notes:
+      - {text: "Best-sellers 0.017 vs two-tower 0.047: 2.8× more found", icon: trending_up, say: "From best-sellers to two towers, Recall at ten nearly triples, from zero point zero one seven to zero point zero four seven."}
+      - {text: "PyTorch 0.047 vs TensorFlow 0.046: same idea, same answer", icon: call_split, say: "PyTorch and TensorFlow two towers land within one thousandth of each other."}
+      - {text: "Ranker adds the last lift: Recall 0.050, NDCG 0.038", icon: sort, say: "And the ranker adds the final lift, to zero point zero five zero, with N D C G at zero point zero three eight."}
+
+  - type: code
+    kicker: "Step 7 · Predict"
+    title: "Top picks for real and brand-new shoppers"
+    chapter: "Predictions"
+    color: cyan
+    file: code/recommend.py
+    output_file: outputs/recommend.txt
+    layout: stack
+    steps:
+      - {lines: "1-8", say: "Finally, let's use the handed off TensorFlow embeddings, like the RetailPulse app will."}
+      - {lines: "11-20", say: "Two helpers: one prints products, and one scores every product for a vector and hides what the shopper already has."}
+      - {lines: "23-29", say: "First, a returning shopper. We use their history up to September, and mark any pick they really engaged with in the fourth quarter."}
+      - {lines: "31-34", say: "Second, a brand new gold tier shopper in Japan, in their thirties. No ID, no history. We run only the saved user tower."}
+      - {lines: "36-38", say: "And third, similar items: the products closest to one product in embedding space."}
+      - {output: true, say: "Customer thirty two reads books, and all five picks are books, including one they really engaged with in the fourth quarter. The brand new shopper in Japan gets a broad, popular mix, because with no history the tower leans on country, tier and age. And the products nearest that first pick are other books at similar prices. Similar products sit close together in embedding space."}
+
+  - type: table
+    kicker: "From laptop to petabytes"
+    title: "What changes at RetailPulse scale"
+    chapter: "At scale"
+    color: blue
+    columns: ["", "Today, on a laptop", "At 1.2 PB of clickstream"]
+    column_colors: [muted, cyan, green]
+    say: "Everything today ran on one laptop. Here is what changes at full RetailPulse scale."
+    rows:
+      - {cells: ["Data", "2.9M events in pandas", "Billions of events in PySpark + Delta"], say: "The interactions are built with PySpark, from the Bronze and Silver layers of episodes three and four."}
+      - {cells: ["Training", "One CPU, minutes", "GPUs, sharded embedding tables"], say: "Training runs on GPUs, with huge embedding tables split across machines, the ideas from episode nine."}
+      - {cells: ["Retrieval", "Exact dot product, 5k SKUs", "Approximate nearest neighbours (FAISS, ScaNN)"], say: "Retrieval uses an approximate nearest neighbour index, like FAISS or ScaNN, to search millions of vectors in milliseconds."}
+      - {cells: ["Evaluation", "Offline Recall@K, NDCG", "Then an online A/B test"], say: "And offline metrics are only the first gate. The final judge is an online A B test with real shoppers."}
+
+  - type: cards
+    kicker: "Latest trends"
+    title: "Where recommenders are heading"
+    chapter: "Trends"
+    color: violet
+    columns: 2
+    say: "And here is where recommender systems are heading right now."
+    items:
+      - {text: "Sequence models", sub: "Transformers read the order of clicks (SASRec, BERT4Rec)", icon: timeline, color: cyan, say: "Sequence models, using the transformers from episode twelve, read the order of a shopper's clicks, not just the set."}
+      - {text: "Multimodal embeddings", sub: "Product text + images, from Ep 12 and 13", icon: image, color: pink, say: "Multimodal embeddings use review text and product images, so even a brand new product can be recommended on day one."}
+      - {text: "Generative retrieval", sub: "Models that generate the next item's ID", icon: auto_awesome, color: yellow, say: "Generative retrieval trains a model to directly generate the ID of the next product, like a language model generates the next word."}
+      - {text: "LLM assistants", sub: "Conversational shopping, explained picks", icon: smart_toy, color: green, say: "And large language model assistants can chat with a shopper and explain why each product was picked. We build with LLMs in episode seventeen."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Implicit feedback: views 1, carts 3, purchases 5", say: "We turned clicks into implicit feedback, and learned that no click is not a dislike."}
+      - {text: "A 2.87M-event Gold table, 99.6% sparse, split by time", say: "We built a Gold interaction table, almost entirely empty, split by time like in episode five."}
+      - {text: "Matrix factorisation with BPR in PyTorch + TensorFlow", say: "We trained matrix factorisation with the BPR loss, in both frameworks."}
+      - {text: "Two-tower retrieval: in-batch negatives, logQ, cold start", say: "We built two-tower retrieval with in-batch negatives, log Q correction, and cold start for new shoppers."}
+      - {text: "Recall@10: 0.017 best-sellers, 0.047 two-tower, 0.050 ranked", say: "And we measured it honestly: Recall at ten went from zero point zero one seven for best-sellers, to zero point zero four seven with two towers, to zero point zero five zero after ranking."}
+    handoff: "recsys_two_tower_torch.pt, recsys_two_tower_tf_{user,item}.keras + embeddings"
+    handoff_say: "Our handoff is the recsys two tower models, in PyTorch and TensorFlow, with their embeddings. Episode eighteen will serve them, and the app in episode nineteen will use them. Next, in episode sixteen, we switch to a new question: what price should RetailPulse set? That's reinforcement learning."
+
+thumbnail:
+  lines: ["RECOMMEND WITH", "*EMBEDDINGS*"]
+  chips: [["EP 15 · RECSYS", [52, 211, 153]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "How does an online store know what to show you?"
+    - "It turns every shopper and every product into a short list of numbers, called an embedding."
+    - "A two-tower model puts shoppers right next to the products they'll like."
+    - "We build it in PyTorch and TensorFlow, and it nearly triples the best-seller list."
+    - "Episode fifteen is live. Subscribe for the full series!"
+  points:
+    - "Clicks become implicit feedback"
+    - "Shoppers + products become embeddings"
+    - "Two-tower retrieval in PyTorch + TensorFlow"
+    - "Measured with Recall@K and NDCG"
+
+youtube:
+  title: "Recommendation Systems with Embeddings: Two-Tower Models in PyTorch & TensorFlow | ML From Scratch Ep 15"
+  hook: "How do Amazon-style \"you may also like\" rows actually work? In episode 15 we build RetailPulse's recommender from scratch: implicit feedback from 2.87 million clicks, matrix factorisation with BPR, a two-tower retrieval model with in-batch negatives and cold start, a second-stage ranker, and honest offline Recall@K and NDCG, all in both PyTorch and TensorFlow."
+  tags: ["recommendation system", "recommender systems tutorial", "two tower model", "matrix factorization", "embeddings explained", "pytorch tutorial", "tensorflow recommenders", "recall@k ndcg", "implicit feedback", "machine learning course"]
+  hashtags: ["#MachineLearning", "#RecommenderSystems", "#PyTorch", "#TensorFlow", "#Embeddings", "#DataScience"]
+  pinned_comment: "Episode 15 of 20 is live! What is the best (or worst) product recommendation you've ever received? Tell me below. Code is linked in the description."

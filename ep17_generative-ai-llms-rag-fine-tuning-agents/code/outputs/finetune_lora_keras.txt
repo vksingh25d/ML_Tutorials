@@ -1,0 +1,4 @@
+Trainable: 2,801,664 of 496,809,856
+epoch 1  loss 2.278
+epoch 2  loss 1.765
+AFTER:  Terra Organic Coffee Beans (SKU 2941) is a medium roast, 1 kg fair trade coffee. It's a great choice for those looking for a high-quality, fair-trade option. This product has received 2.8/5 customer ratings and has 32% positive reviews.

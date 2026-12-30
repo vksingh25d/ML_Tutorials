@@ -1,0 +1,7 @@
+currencies after: ['USD']
+no FX rate:       0
+no store tz:      0
+-- one order line, before -> after --
+price    54.05 GBP ->   68.64 USD
+local  2021-01-01 02:55  (Asia/Tokyo)
+utc    2020-12-31 17:55  (UTC)

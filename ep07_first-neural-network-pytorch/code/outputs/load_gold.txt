@@ -1,0 +1,15 @@
+gold.customer_features: (146248, 12)
+        size   mean
+split              
+train  49064  0.407
+val    48726  0.399
+test   48458  0.396
+                    mean     std      max
+recency_days       90.97   89.96   365.00
+frequency_90d       1.16    1.19     9.00
+monetary_90d       92.33  148.07  2450.09
+avg_basket         79.63   27.53   744.68
+return_rate         0.00    0.01     0.25
+sessions_30d        0.09    0.30     4.00
+tenure_days       941.51  544.33  1978.00
+review_sentiment    0.08    0.46     1.00

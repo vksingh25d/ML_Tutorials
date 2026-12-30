@@ -1,0 +1,10 @@
+epoch  1  loss 0.6270  val_auc 0.6789
+epoch  2  loss 0.6106  val_auc 0.6803
+epoch  3  loss 0.6086  val_auc 0.6812
+epoch  4  loss 0.6075  val_auc 0.6822
+epoch  5  loss 0.6076  val_auc 0.6818
+epoch  6  loss 0.6067  val_auc 0.6815
+epoch  7  loss 0.6068  val_auc 0.6821
+epoch  8  loss 0.6058  val_auc 0.6816
+epoch  9  loss 0.6059  val_auc 0.6813
+best val_auc 0.6822  (10s)

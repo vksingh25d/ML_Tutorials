@@ -1,0 +1,8 @@
+# Episode videos and Shorts are published on YouTube, not stored here
+*.mp4
+
+__pycache__/
+*.pyc
+.venv*/
+.ipynb_checkpoints/
+.DS_Store

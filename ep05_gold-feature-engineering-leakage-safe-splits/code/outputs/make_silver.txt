@@ -1,0 +1,6 @@
+silver.customers        100,000 rows
+silver.products           5,000 rows
+silver.stores               200 rows
+silver.transactions   1,249,233 rows
+silver.clickstream      323,774 rows
+silver.reviews          100,000 rows

@@ -1,0 +1,1207 @@
+1
+00:00:01,000 --> 00:00:05,497
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,497 --> 00:00:06,097
+I'm Vikas.
+
+3
+00:00:06,547 --> 00:00:09,601
+In episode five we built leakage-safe time splits,
+
+4
+00:00:09,601 --> 00:00:14,182
+and in episode fourteen we learned to squeeze customers into small vectors,
+
+5
+00:00:14,182 --> 00:00:16,503
+called embeddings, without any labels.
+
+6
+00:00:16,953 --> 00:00:20,026
+Today, in episode fifteen, we put both together:
+
+7
+00:00:20,026 --> 00:00:22,524
+Recommendation Systems with Embeddings.
+
+8
+00:00:24,333 --> 00:00:26,176
+Here is the overview of this episode.
+
+9
+00:00:26,626 --> 00:00:30,556
+First, you will turn raw product clicks into implicit feedback,
+
+10
+00:00:30,556 --> 00:00:33,551
+the signal behind almost every real recommender.
+
+11
+00:00:34,001 --> 00:00:36,576
+Second, you will build matrix factorisation,
+
+12
+00:00:36,576 --> 00:00:41,491
+where every shopper and every product becomes a short list of numbers, an embedding.
+
+13
+00:00:41,941 --> 00:00:46,840
+Third, you will build the modern two-tower model, in both PyTorch and TensorFlow,
+
+14
+00:00:46,840 --> 00:00:50,771
+including recommendations for shoppers we have never seen before.
+
+15
+00:00:51,221 --> 00:00:53,975
+And finally, you will add a ranking stage,
+
+16
+00:00:53,975 --> 00:00:58,629
+and measure everything honestly with two metrics, Recall at K and NDCG.
+
+17
+00:01:00,133 --> 00:01:03,661
+And here is the purpose. Why should you care about recommendations?
+
+18
+00:01:04,111 --> 00:01:07,666
+Because it answers business question B5 from episode one:
+
+19
+00:01:07,666 --> 00:01:11,719
+what should we recommend to each shopper? Every product carousel,
+
+20
+00:01:11,719 --> 00:01:15,773
+every similar items row, and every marketing email depends on it.
+
+21
+00:01:16,223 --> 00:01:21,052
+Because it connects what you already know: the time-based splits from episode five,
+
+22
+00:01:21,052 --> 00:01:23,670
+and the embedding idea from episode fourteen.
+
+23
+00:01:24,120 --> 00:01:27,410
+And because the models we train today are handed off.
+
+24
+00:01:27,410 --> 00:01:29,521
+In episode eighteen we serve them,
+
+25
+00:01:29,521 --> 00:01:34,239
+and in episode nineteen the RetailPulse app uses them on brand new shoppers.
+
+26
+00:01:35,766 --> 00:01:37,566
+Let's begin with the business problem.
+
+27
+00:01:39,066 --> 00:01:42,002
+RetailPulse has a simple problem, at a huge scale.
+
+28
+00:01:42,452 --> 00:01:47,386
+There are far too many products, and a phone screen shows maybe ten. A SKU,
+
+29
+00:01:47,386 --> 00:01:50,873
+or stock keeping unit, is simply one product we sell.
+
+30
+00:01:51,323 --> 00:01:55,770
+Every shopper is different: different country, different budget, different taste.
+
+31
+00:01:55,770 --> 00:02:00,382
+And tastes change: someone who bought books last year may be into sports gear today.
+
+32
+00:02:00,832 --> 00:02:03,366
+Showing everyone the best-sellers is easy,
+
+33
+00:02:03,366 --> 00:02:06,442
+but popular for everyone means personal for no one.
+
+34
+00:02:06,892 --> 00:02:11,418
+And recommendations appear everywhere: the home page, similar items, emails,
+
+35
+00:02:11,418 --> 00:02:12,550
+and the mobile app.
+
+36
+00:02:14,066 --> 00:02:18,497
+Shoppers almost never give star ratings. That is called explicit feedback,
+
+37
+00:02:18,497 --> 00:02:22,689
+and it's rare. What we do have is implicit feedback: things people do.
+
+38
+00:02:23,139 --> 00:02:26,499
+A view suggests some interest, so we give it a strength of one.
+
+39
+00:02:26,949 --> 00:02:28,820
+An add to cart is stronger, so three.
+
+40
+00:02:29,270 --> 00:02:31,621
+And a purchase is the strongest signal, five.
+
+41
+00:02:32,071 --> 00:02:33,576
+And here is the key idea.
+
+42
+00:02:33,576 --> 00:02:37,306
+No interaction does not mean the shopper dislikes the product.
+
+43
+00:02:37,306 --> 00:02:41,759
+Usually they just never saw it. Our models must learn from positives only.
+
+44
+00:02:43,266 --> 00:02:46,153
+Every other episode is being built in parallel,
+
+45
+00:02:46,153 --> 00:02:49,839
+so we recreate everything we need from the shared contracts.
+
+46
+00:02:49,839 --> 00:02:53,095
+We import the RetailPulse generator from episode one,
+
+47
+00:02:53,095 --> 00:02:55,675
+and a small product clickstream simulator.
+
+48
+00:02:56,125 --> 00:03:01,112
+We generate the same seed forty two Bronze sample, load customers and products,
+
+49
+00:03:01,112 --> 00:03:06,351
+and drop the duplicate customers, exactly like the Silver cleaning in episode four.
+
+50
+00:03:06,801 --> 00:03:10,942
+Then we simulate who viewed, carted and bought which product, and when.
+
+51
+00:03:10,942 --> 00:03:15,666
+Each simulated shopper has hidden tastes, a budget, and sometimes a new interest,
+
+52
+00:03:15,666 --> 00:03:18,116
+which is what our models have to discover.
+
+53
+00:03:18,566 --> 00:03:23,690
+Here is implicit feedback in one line: a view is worth one, an add to cart three,
+
+54
+00:03:23,690 --> 00:03:24,956
+and a purchase five.
+
+55
+00:03:25,406 --> 00:03:29,160
+And the time split from episode five. We never split randomly.
+
+56
+00:03:29,160 --> 00:03:32,430
+We train on everything before July twenty twenty four,
+
+57
+00:03:32,430 --> 00:03:36,185
+validate on the third quarter, and test on the fourth quarter.
+
+58
+00:03:36,185 --> 00:03:38,668
+The model only ever learns from the past.
+
+59
+00:03:39,118 --> 00:03:43,892
+Then we count. How many customer and product pairs actually have an interaction,
+
+60
+00:03:43,892 --> 00:03:47,591
+out of all possible pairs? And how concentrated is the demand?
+
+61
+00:03:48,041 --> 00:03:52,611
+Finally we save it all to the Gold layer, as customer SKU interactions.
+
+62
+00:03:53,061 --> 00:03:57,039
+Two point eight six million events, from a hundred thousand customers,
+
+63
+00:03:57,039 --> 00:03:59,539
+on five thousand products. But look at this:
+
+64
+00:03:59,539 --> 00:04:03,574
+only zero point four three percent of the possible pairs are filled in.
+
+65
+00:04:03,574 --> 00:04:06,586
+Ninety nine point six percent of the matrix is empty.
+
+66
+00:04:06,586 --> 00:04:11,075
+And the top ten percent of products get thirty one percent of all interactions.
+
+67
+00:04:12,599 --> 00:04:17,161
+Let's put those numbers on screen, because they explain why recommenders are hard.
+
+68
+00:04:17,611 --> 00:04:18,982
+Almost three million events,
+
+69
+00:04:19,432 --> 00:04:22,505
+five hundred million possible customer product pairs,
+
+70
+00:04:22,955 --> 00:04:26,257
+and less than half a percent of them have any signal at all.
+
+71
+00:04:26,257 --> 00:04:27,578
+That is called sparsity.
+
+72
+00:04:28,028 --> 00:04:32,633
+And thirty one percent of the interactions land on just ten percent of the products.
+
+73
+00:04:34,133 --> 00:04:39,084
+Here is that same fact as a chart. Products are sorted from most to least popular.
+
+74
+00:04:39,534 --> 00:04:41,541
+On the left, a short head of best-sellers.
+
+75
+00:04:41,991 --> 00:04:44,966
+On the right, a long tail of thousands of niche products.
+
+76
+00:04:45,416 --> 00:04:49,055
+A good recommender finds the right niche product for each person,
+
+77
+00:04:49,055 --> 00:04:51,070
+which a best-seller list never will.
+
+78
+00:04:52,599 --> 00:04:55,851
+So how do we fill in that empty matrix? With embeddings.
+
+79
+00:04:57,366 --> 00:05:01,628
+Matrix factorisation is the classic idea, and it's beautifully simple.
+
+80
+00:05:02,078 --> 00:05:05,327
+We start with the huge, mostly empty interaction matrix.
+
+81
+00:05:05,777 --> 00:05:08,684
+We give every shopper a vector of thirty two numbers.
+
+82
+00:05:09,134 --> 00:05:12,641
+And every product its own vector of thirty two numbers.
+
+83
+00:05:12,641 --> 00:05:16,467
+These vectors are embeddings, just like in episode fourteen.
+
+84
+00:05:16,917 --> 00:05:20,513
+To score a shopper and a product, we take the dot product:
+
+85
+00:05:20,513 --> 00:05:24,047
+multiply the two vectors number by number, and add it up.
+
+86
+00:05:24,047 --> 00:05:26,030
+A high score means a good match.
+
+87
+00:05:26,480 --> 00:05:30,409
+Then we sort all products by score, hide the ones they already have,
+
+88
+00:05:30,409 --> 00:05:31,506
+and show the top K.
+
+89
+00:05:31,956 --> 00:05:36,662
+Multiplying the shopper matrix by the product matrix rebuilds a full table of
+
+90
+00:05:36,662 --> 00:05:39,535
+scores, which is why it's called factorisation.
+
+91
+00:05:39,535 --> 00:05:42,957
+Nobody tells the model what the thirty two numbers mean.
+
+92
+00:05:42,957 --> 00:05:44,852
+It learns them from the clicks.
+
+93
+00:05:46,366 --> 00:05:51,537
+But wait. We only have positives. How can a model learn what someone does not want?
+
+94
+00:05:51,537 --> 00:05:55,150
+The trick is called Bayesian Personalised Ranking, or BPR.
+
+95
+00:05:55,600 --> 00:05:58,781
+For each event, we take the product the shopper actually touched.
+
+96
+00:05:59,231 --> 00:06:04,137
+We pick a random product from the catalogue. Most random products are not a match.
+
+97
+00:06:04,587 --> 00:06:06,857
+And we ask the model for just one thing:
+
+98
+00:06:06,857 --> 00:06:09,808
+score the picked product higher than the random one.
+
+99
+00:06:10,258 --> 00:06:13,374
+The loss is minus log sigmoid of the score gap.
+
+100
+00:06:13,374 --> 00:06:18,281
+A big positive gap gives a loss near zero. A wrong order gives a big loss,
+
+101
+00:06:18,281 --> 00:06:20,271
+and gradient descent fixes it.
+
+102
+00:06:21,799 --> 00:06:24,588
+In PyTorch, the model is two embedding tables,
+
+103
+00:06:24,588 --> 00:06:29,498
+one row per shopper and one per product, and the forward pass is the dot product.
+
+104
+00:06:29,948 --> 00:06:34,434
+The training loop samples a random negative product, computes the score gap,
+
+105
+00:06:34,434 --> 00:06:39,332
+and minimises the BPR loss, with a little regularisation to keep the vectors small.
+
+106
+00:06:39,782 --> 00:06:43,179
+In Keras we build the same thing: two embedding layers,
+
+107
+00:06:43,179 --> 00:06:48,243
+and the gap between the picked and the random product. The BPR loss is one lambda.
+
+108
+00:06:48,693 --> 00:06:53,617
+A tf dot data pipeline shuffles the events and adds a random negative to every
+
+109
+00:06:53,617 --> 00:06:56,522
+batch, then fit does the training loop for us.
+
+110
+00:06:56,972 --> 00:06:59,685
+Both end the same way: take the learned vectors,
+
+111
+00:06:59,685 --> 00:07:02,737
+score every product for twenty thousand test shoppers,
+
+112
+00:07:02,737 --> 00:07:04,715
+and evaluate on the fourth quarter.
+
+113
+00:07:06,233 --> 00:07:09,842
+To compare models fairly, we hold out twenty thousand shoppers,
+
+114
+00:07:09,842 --> 00:07:14,596
+and the products they touched for the very first time in the last quarter of twenty
+
+115
+00:07:14,596 --> 00:07:18,434
+twenty four. On average, that's three point nine new products each.
+
+116
+00:07:18,884 --> 00:07:23,678
+The simplest baseline recommends the best-sellers to everyone. And for fun,
+
+117
+00:07:23,678 --> 00:07:24,893
+we also try random.
+
+118
+00:07:25,343 --> 00:07:28,678
+Random finds almost nothing, zero point two percent.
+
+119
+00:07:28,678 --> 00:07:33,745
+Best-sellers find one point seven percent of those new products in the top ten.
+
+120
+00:07:33,745 --> 00:07:36,119
+That's the bar every model must beat.
+
+121
+00:07:37,633 --> 00:07:41,353
+And here is matrix factorisation, on exactly the same test.
+
+122
+00:07:41,803 --> 00:07:43,908
+Random picks, zero point zero zero two.
+
+123
+00:07:44,358 --> 00:07:46,500
+Best-sellers, zero point zero one seven.
+
+124
+00:07:46,950 --> 00:07:50,872
+Matrix factorisation in PyTorch, zero point zero two nine.
+
+125
+00:07:51,322 --> 00:07:56,367
+And in TensorFlow, zero point zero three four. Up to double the best-seller list,
+
+126
+00:07:56,367 --> 00:07:58,049
+learned purely from clicks.
+
+127
+00:07:58,049 --> 00:08:02,534
+The small gap between frameworks comes from different random numbers and
+
+128
+00:08:02,534 --> 00:08:04,651
+regularisation, not from the idea.
+
+129
+00:08:06,166 --> 00:08:10,066
+Matrix factorisation has two weaknesses. It only knows IDs,
+
+130
+00:08:10,066 --> 00:08:15,289
+and it knows nothing about a brand new shopper. The two-tower model fixes both.
+
+131
+00:08:16,799 --> 00:08:21,607
+Here is the idea behind the model that big platforms use for candidate retrieval.
+
+132
+00:08:22,057 --> 00:08:26,749
+The user tower takes everything we know about a shopper: their ID, country,
+
+133
+00:08:26,749 --> 00:08:30,752
+loyalty tier and age band, and turns it into thirty two numbers.
+
+134
+00:08:31,202 --> 00:08:36,169
+The item tower does the same for a product: its ID, category and price band.
+
+135
+00:08:36,619 --> 00:08:39,327
+Both towers output vectors in the same space.
+
+136
+00:08:39,327 --> 00:08:43,057
+A shopper's vector lands close to the products they will like,
+
+137
+00:08:43,057 --> 00:08:45,404
+and the dot product measures how close.
+
+138
+00:08:45,854 --> 00:08:49,348
+And it scales. We pre-compute every product vector once.
+
+139
+00:08:49,348 --> 00:08:52,031
+At request time we run only the user tower,
+
+140
+00:08:52,031 --> 00:08:56,897
+then a fast nearest neighbour search picks the top candidates from millions of
+
+141
+00:08:56,897 --> 00:08:58,457
+products in milliseconds.
+
+142
+00:08:59,966 --> 00:09:02,087
+Three modern training tricks make this work.
+
+143
+00:09:02,537 --> 00:09:06,959
+One. In-batch negatives. In a batch of two thousand and forty eight events,
+
+144
+00:09:06,959 --> 00:09:09,788
+each shopper's real product is the right answer,
+
+145
+00:09:09,788 --> 00:09:14,151
+and the other two thousand and forty seven products are the wrong answers.
+
+146
+00:09:14,151 --> 00:09:17,158
+It becomes a classification problem with a softmax.
+
+147
+00:09:17,608 --> 00:09:22,430
+Two. The log Q correction. Popular products show up in batches all the time,
+
+148
+00:09:22,430 --> 00:09:25,222
+so they get punished as negatives too often.
+
+149
+00:09:25,222 --> 00:09:29,282
+We subtract the log of each product's frequency to make it fair.
+
+150
+00:09:29,732 --> 00:09:33,993
+Three. ID dropout. Ten percent of the time we hide the customer ID,
+
+151
+00:09:33,993 --> 00:09:38,508
+so the user tower learns to recommend from country, tier and age alone.
+
+152
+00:09:38,508 --> 00:09:42,514
+That's how we serve brand new shoppers, the cold start problem.
+
+153
+00:09:44,033 --> 00:09:49,010
+A tower is a small network. It embeds each feature, glues the embeddings together,
+
+154
+00:09:49,010 --> 00:09:53,927
+passes them through a two layer network, and normalises the output to length one.
+
+155
+00:09:54,377 --> 00:09:58,889
+We build the feature tables, and two towers: one for shoppers, one for products.
+
+156
+00:09:59,339 --> 00:10:03,650
+Then we count how often each product appears, for the log Q correction,
+
+157
+00:10:03,650 --> 00:10:05,471
+and set up the Adam optimiser.
+
+158
+00:10:05,921 --> 00:10:11,028
+In each batch, we hide the customer ID for ten percent of rows, and run both towers.
+
+159
+00:10:11,478 --> 00:10:12,900
+This is the heart of it.
+
+160
+00:10:12,900 --> 00:10:17,344
+The batch of shopper vectors times the batch of product vectors gives a two
+
+161
+00:10:17,344 --> 00:10:19,774
+thousand by two thousand table of scores.
+
+162
+00:10:19,774 --> 00:10:24,573
+Dividing by a temperature of zero point zero five sharpens it, we subtract log Q,
+
+163
+00:10:24,573 --> 00:10:28,839
+and the right answer for row one is column one, for row two, column two.
+
+164
+00:10:28,839 --> 00:10:30,498
+Cross entropy does the rest.
+
+165
+00:10:30,948 --> 00:10:35,353
+After training, we compute a vector for every shopper and every product,
+
+166
+00:10:35,353 --> 00:10:37,372
+and evaluate exactly like before.
+
+167
+00:10:37,822 --> 00:10:42,874
+And we save the handoff artifact for later episodes: recsys two tower torch.
+
+168
+00:10:43,324 --> 00:10:46,355
+The loss goes down every epoch, and the result:
+
+169
+00:10:46,355 --> 00:10:49,192
+a Recall at ten of four point seven percent.
+
+170
+00:10:49,192 --> 00:10:53,384
+That's sixty percent better than matrix factorisation in PyTorch,
+
+171
+00:10:53,384 --> 00:10:56,222
+and almost three times the best-seller list.
+
+172
+00:10:57,733 --> 00:11:01,676
+Now TensorFlow. Each tower is a small Keras functional model:
+
+173
+00:11:01,676 --> 00:11:05,814
+an embedding per feature, a dense layer, and unit normalisation.
+
+174
+00:11:06,264 --> 00:11:09,817
+The TwoTower model computes the same in-batch score table,
+
+175
+00:11:09,817 --> 00:11:12,696
+with the same temperature and log Q correction.
+
+176
+00:11:12,696 --> 00:11:17,168
+TensorFlow Recommenders packages exactly this loss as its Retrieval task.
+
+177
+00:11:17,168 --> 00:11:20,292
+Today that library still needs the older Keras two,
+
+178
+00:11:20,292 --> 00:11:23,723
+so we write the same loss in a few lines of Keras three.
+
+179
+00:11:24,173 --> 00:11:28,511
+We shuffle the time-ordered events and compute the same log Q term.
+
+180
+00:11:28,511 --> 00:11:31,425
+The loss is sparse categorical cross entropy,
+
+181
+00:11:31,425 --> 00:11:34,339
+where the right answer for row i is column i.
+
+182
+00:11:34,789 --> 00:11:40,138
+A tf dot data pipeline looks up features, hides the ID ten percent of the time,
+
+183
+00:11:40,138 --> 00:11:41,966
+batches, and fit trains it.
+
+184
+00:11:42,416 --> 00:11:47,811
+We compute every vector, evaluate, and save both towers in the Keras format,
+
+185
+00:11:47,811 --> 00:11:49,444
+as recsys two tower tf.
+
+186
+00:11:49,894 --> 00:11:53,288
+Four epochs later: Recall at ten of zero point zero four six,
+
+187
+00:11:53,288 --> 00:11:56,906
+and N D C G zero point zero three four. Within a hair of PyTorch.
+
+188
+00:11:56,906 --> 00:11:58,575
+One lesson from building this:
+
+189
+00:11:58,575 --> 00:12:01,914
+our first Keras run scored only zero point zero three three,
+
+190
+00:12:01,914 --> 00:12:05,419
+because Keras starts embeddings much smaller than PyTorch does.
+
+191
+00:12:05,419 --> 00:12:08,703
+Starting them the same way closed the gap. Defaults matter.
+
+192
+00:12:10,233 --> 00:12:14,507
+Let's peek inside. Each dot is one product's thirty two number vector,
+
+193
+00:12:14,507 --> 00:12:17,805
+squashed down to two dimensions, coloured by category.
+
+194
+00:12:18,255 --> 00:12:21,326
+Products of the same category land in their own regions.
+
+195
+00:12:21,776 --> 00:12:24,280
+Category is one of the item tower's inputs,
+
+196
+00:12:24,280 --> 00:12:28,821
+but nobody asked the model to separate categories. Training pulled them apart,
+
+197
+00:12:28,821 --> 00:12:33,479
+because shoppers who like one sports product tend to like other sports products.
+
+198
+00:12:33,929 --> 00:12:38,528
+That gives us a similar items feature for free: just find the nearest vectors.
+
+199
+00:12:40,033 --> 00:12:42,929
+Now, how do we know a recommendation list is good?
+
+200
+00:12:42,929 --> 00:12:45,131
+And can we make the order even better?
+
+201
+00:12:46,633 --> 00:12:48,590
+Two metrics. Recall at K asks:
+
+202
+00:12:48,590 --> 00:12:52,112
+of the products this shopper really engaged with next,
+
+203
+00:12:52,112 --> 00:12:54,460
+what share did we find in our top K?
+
+204
+00:12:54,910 --> 00:12:59,750
+NDCG, normalised discounted cumulative gain, also cares about position.
+
+205
+00:12:59,750 --> 00:13:04,589
+A hit at rank one is worth one, at rank two about zero point six three,
+
+206
+00:13:04,589 --> 00:13:10,042
+at rank ten only zero point two nine. Then we divide by the best possible score,
+
+207
+00:13:10,042 --> 00:13:11,882
+so a perfect list gets one.
+
+208
+00:13:12,332 --> 00:13:16,844
+A tiny example. A shopper engaged with products forty two and seven.
+
+209
+00:13:16,844 --> 00:13:21,490
+One list has them at the top, another has them at ranks four and five.
+
+210
+00:13:21,940 --> 00:13:27,158
+Both lists find both products, so Recall at five is one point zero for both.
+
+211
+00:13:27,158 --> 00:13:30,316
+But NDCG is one point zero for the first list,
+
+212
+00:13:30,316 --> 00:13:34,299
+and only zero point five for the second. Position matters,
+
+213
+00:13:34,299 --> 00:13:36,427
+because shoppers rarely scroll.
+
+214
+00:13:37,933 --> 00:13:39,667
+Real systems use two stages.
+
+215
+00:13:40,117 --> 00:13:41,519
+Start from the whole catalogue.
+
+216
+00:13:41,969 --> 00:13:45,803
+The two-tower model retrieves the top fifty candidates, very fast.
+
+217
+00:13:46,253 --> 00:13:50,372
+A ranker then looks at each candidate more carefully, with extra features.
+
+218
+00:13:50,822 --> 00:13:53,038
+We filter out what the shopper already has.
+
+219
+00:13:53,488 --> 00:13:54,631
+And show the top ten.
+
+220
+00:13:55,081 --> 00:13:57,756
+Retrieval is about not missing good products.
+
+221
+00:13:57,756 --> 00:14:00,431
+Ranking is about putting the best ones first.
+
+222
+00:14:01,933 --> 00:14:05,534
+For every shopper and candidate pair, we compute five features,
+
+223
+00:14:05,534 --> 00:14:09,078
+all from data before the cut-off date, so there is no leakage.
+
+224
+00:14:09,528 --> 00:14:10,933
+The two-tower score itself.
+
+225
+00:14:11,383 --> 00:14:12,922
+How popular the product is.
+
+226
+00:14:13,372 --> 00:14:16,170
+How much of the shopper's history is in this category.
+
+227
+00:14:16,620 --> 00:14:20,727
+The same, but only for the last ninety days, which catches a new interest.
+
+228
+00:14:21,177 --> 00:14:24,378
+And how far the price is from what this shopper usually spends.
+
+229
+00:14:25,899 --> 00:14:30,541
+The ranker learns on the third quarter: did this shopper engage with this candidate?
+
+230
+00:14:30,541 --> 00:14:34,520
+And it's tested on the fourth quarter. We standardise the five features.
+
+231
+00:14:34,970 --> 00:14:40,240
+To report, we re-order each shopper's fifty candidates by the ranker's score,
+
+232
+00:14:40,240 --> 00:14:44,963
+and compute Recall and NDCG at ten. First, the plain retrieval order.
+
+233
+00:14:45,413 --> 00:14:50,339
+The PyTorch ranker is a tiny network, five inputs, thirty two hidden units,
+
+234
+00:14:50,339 --> 00:14:53,360
+one output, trained with binary cross entropy.
+
+235
+00:14:53,810 --> 00:14:57,731
+And the same network in Keras, with fit. Both are saved for serving.
+
+236
+00:14:58,181 --> 00:15:03,081
+Retrieval alone finds four point seven percent in the top ten. After re-ranking,
+
+237
+00:15:03,081 --> 00:15:05,715
+five point zero percent in both frameworks,
+
+238
+00:15:05,715 --> 00:15:10,738
+and N D C G climbs from zero point zero three five to zero point zero three eight.
+
+239
+00:15:10,738 --> 00:15:14,904
+A small but real gain, from just five cheap features. In production,
+
+240
+00:15:14,904 --> 00:15:16,190
+rankers use hundreds.
+
+241
+00:15:17,699 --> 00:15:21,060
+Here is the full ladder, read straight from the captured outputs.
+
+242
+00:15:21,510 --> 00:15:25,549
+From best-sellers to two towers, Recall at ten nearly triples,
+
+243
+00:15:25,549 --> 00:15:29,524
+from zero point zero one seven to zero point zero four seven.
+
+244
+00:15:29,974 --> 00:15:34,402
+PyTorch and TensorFlow two towers land within one thousandth of each other.
+
+245
+00:15:34,852 --> 00:15:39,263
+And the ranker adds the final lift, to zero point zero five zero,
+
+246
+00:15:39,263 --> 00:15:42,248
+with N D C G at zero point zero three eight.
+
+247
+00:15:43,766 --> 00:15:47,135
+Finally, let's use the handed off TensorFlow embeddings,
+
+248
+00:15:47,135 --> 00:15:48,940
+like the RetailPulse app will.
+
+249
+00:15:49,390 --> 00:15:51,306
+Two helpers: one prints products,
+
+250
+00:15:51,306 --> 00:15:56,009
+and one scores every product for a vector and hides what the shopper already has.
+
+251
+00:15:56,459 --> 00:16:00,173
+First, a returning shopper. We use their history up to September,
+
+252
+00:16:00,173 --> 00:16:03,887
+and mark any pick they really engaged with in the fourth quarter.
+
+253
+00:16:04,337 --> 00:16:09,379
+Second, a brand new gold tier shopper in Japan, in their thirties. No ID,
+
+254
+00:16:09,379 --> 00:16:12,487
+no history. We run only the saved user tower.
+
+255
+00:16:12,937 --> 00:16:17,853
+And third, similar items: the products closest to one product in embedding space.
+
+256
+00:16:18,303 --> 00:16:21,579
+Customer thirty two reads books, and all five picks are books,
+
+257
+00:16:21,579 --> 00:16:24,803
+including one they really engaged with in the fourth quarter.
+
+258
+00:16:24,803 --> 00:16:27,815
+The brand new shopper in Japan gets a broad, popular mix,
+
+259
+00:16:27,815 --> 00:16:31,250
+because with no history the tower leans on country, tier and age.
+
+260
+00:16:31,250 --> 00:16:35,214
+And the products nearest that first pick are other books at similar prices.
+
+261
+00:16:35,214 --> 00:16:38,120
+Similar products sit close together in embedding space.
+
+262
+00:16:39,633 --> 00:16:45,041
+Everything today ran on one laptop. Here is what changes at full RetailPulse scale.
+
+263
+00:16:45,491 --> 00:16:47,915
+The interactions are built with PySpark,
+
+264
+00:16:47,915 --> 00:16:51,612
+from the Bronze and Silver layers of episodes three and four.
+
+265
+00:16:52,062 --> 00:16:57,107
+Training runs on GPUs, with huge embedding tables split across machines,
+
+266
+00:16:57,107 --> 00:16:59,069
+the ideas from episode nine.
+
+267
+00:16:59,519 --> 00:17:04,914
+Retrieval uses an approximate nearest neighbour index, like FAISS or ScaNN,
+
+268
+00:17:04,914 --> 00:17:08,223
+to search millions of vectors in milliseconds.
+
+269
+00:17:08,673 --> 00:17:11,732
+And offline metrics are only the first gate.
+
+270
+00:17:11,732 --> 00:17:15,695
+The final judge is an online A B test with real shoppers.
+
+271
+00:17:17,199 --> 00:17:20,325
+And here is where recommender systems are heading right now.
+
+272
+00:17:20,775 --> 00:17:24,299
+Sequence models, using the transformers from episode twelve,
+
+273
+00:17:24,299 --> 00:17:27,530
+read the order of a shopper's clicks, not just the set.
+
+274
+00:17:27,980 --> 00:17:31,739
+Multimodal embeddings use review text and product images,
+
+275
+00:17:31,739 --> 00:17:35,565
+so even a brand new product can be recommended on day one.
+
+276
+00:17:36,015 --> 00:17:41,174
+Generative retrieval trains a model to directly generate the ID of the next product,
+
+277
+00:17:41,174 --> 00:17:43,998
+like a language model generates the next word.
+
+278
+00:17:44,448 --> 00:17:49,829
+And large language model assistants can chat with a shopper and explain why each
+
+279
+00:17:49,829 --> 00:17:53,864
+product was picked. We build with LLMs in episode seventeen.
+
+280
+00:17:55,366 --> 00:17:57,142
+Let's recap what we covered today.
+
+281
+00:17:57,592 --> 00:18:02,468
+We turned clicks into implicit feedback, and learned that no click is not a dislike.
+
+282
+00:18:02,918 --> 00:18:06,851
+We built a Gold interaction table, almost entirely empty,
+
+283
+00:18:06,851 --> 00:18:09,265
+split by time like in episode five.
+
+284
+00:18:09,715 --> 00:18:14,113
+We trained matrix factorisation with the BPR loss, in both frameworks.
+
+285
+00:18:14,563 --> 00:18:18,935
+We built two-tower retrieval with in-batch negatives, log Q correction,
+
+286
+00:18:18,935 --> 00:18:20,906
+and cold start for new shoppers.
+
+287
+00:18:21,356 --> 00:18:23,204
+And we measured it honestly:
+
+288
+00:18:23,204 --> 00:18:27,626
+Recall at ten went from zero point zero one seven for best-sellers,
+
+289
+00:18:27,626 --> 00:18:30,662
+to zero point zero four seven with two towers,
+
+290
+00:18:30,662 --> 00:18:33,500
+to zero point zero five zero after ranking.
+
+291
+00:18:33,950 --> 00:18:38,134
+Our handoff is the recsys two tower models, in PyTorch and TensorFlow,
+
+292
+00:18:38,134 --> 00:18:41,482
+with their embeddings. Episode eighteen will serve them,
+
+293
+00:18:41,482 --> 00:18:45,786
+and the app in episode nineteen will use them. Next, in episode sixteen,
+
+294
+00:18:45,786 --> 00:18:49,552
+we switch to a new question: what price should RetailPulse set?
+
+295
+00:18:49,552 --> 00:18:51,345
+That's reinforcement learning.
+
+296
+00:18:52,866 --> 00:18:56,357
+Thanks for watching! If this episode helped you, hit the like button.
+
+297
+00:18:56,807 --> 00:18:59,182
+Subscribe to the channel and tap the bell,
+
+298
+00:18:59,182 --> 00:19:02,688
+so you never miss an episode of Machine Learning From Scratch.
+
+299
+00:19:03,138 --> 00:19:05,497
+Tell me in the comments what you want to build,
+
+300
+00:19:05,497 --> 00:19:09,162
+and share this video with a friend who is starting with machine learning.
+
+301
+00:19:09,612 --> 00:19:13,390
+All the code from today is linked in the description. Keep learning,
+
+302
+00:19:13,390 --> 00:19:15,336
+and I will see you in the next one.

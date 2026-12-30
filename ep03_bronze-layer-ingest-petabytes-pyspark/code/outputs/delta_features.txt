@@ -1,0 +1,11 @@
+Rejected: DELTA_METADATA_MISMATCH
+OPTIMIZE: 2 files -> 1
++-------+---------+---------+------+
+|version|operation|     mode|  rows|
++-------+---------+---------+------+
+|      0|    WRITE|Overwrite|500000|
+|      1|    WRITE|   Append|     3|
+|      2| OPTIMIZE|     NULL|  NULL|
++-------+---------+---------+------+
+
+version 0: 500,000 rows | now: 500,003

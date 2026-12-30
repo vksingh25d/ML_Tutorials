@@ -1,0 +1,6 @@
+model     ROC-AUC  PR-AUC     F1    Acc
+PyTorch    0.6833  0.6416  0.537  0.681
+Keras      0.6832  0.6419  0.538  0.680
+XGBoost    0.6802  0.6402  0.537  0.680
+Torch vs Keras: same decision 97.8%, corr 0.995
+Params: 2689 vs 2689

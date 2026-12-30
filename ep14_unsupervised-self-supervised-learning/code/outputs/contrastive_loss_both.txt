@@ -1,0 +1,3 @@
+PyTorch InfoNCE: 3.0545
+TF      InfoNCE: 3.0545
+Matched pair (z1 vs z1): 0.0968

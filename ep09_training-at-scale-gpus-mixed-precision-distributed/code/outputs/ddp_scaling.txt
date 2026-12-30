@@ -1,0 +1,3 @@
+world=1: 54,080 rows/s, val AUC 0.681
+world=2: 61,083 rows/s, val AUC 0.679
+world=4: 94,223 rows/s, val AUC 0.679

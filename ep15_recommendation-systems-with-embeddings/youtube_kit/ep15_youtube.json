@@ -1,0 +1,104 @@
+{
+  "title": "Recommendation Systems with Embeddings: Two-Tower Models in PyTorch & TensorFlow | ML From Scratch Ep 15",
+  "description": "How do Amazon-style \"you may also like\" rows actually work? In episode 15 we build RetailPulse's recommender from scratch: implicit feedback from 2.87 million clicks, matrix factorisation with BPR, a two-tower retrieval model with in-batch negatives and cold start, a second-stage ranker, and honest offline Recall@K and NDCG, all in both PyTorch and TensorFlow.\n\nEpisode 15 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Turn clicks into implicit feedback\n- Matrix factorisation: shoppers and SKUs as vectors\n- Two-tower retrieval in PyTorch and TensorFlow\n- Rank, then measure with Recall@K and NDCG\n\nWHY IT MATTERS\n- It answers business question B5\n- It connects the series\n- Its models go to production\n\nCHAPTERS\n0:00 Intro\n0:23 Overview & Purpose\n1:35 The business problem\n2:13 Implicit feedback\n2:42 Build interactions\n4:51 Matrix factorisation\n6:21 MF in code\n7:05 MF results\n8:05 Two-tower model\n9:43 Two-tower in PyTorch\n10:57 Two-tower in TensorFlow\n12:46 Metrics\n13:37 Ranking\n15:17 Results\n15:43 Predictions\n16:39 At scale\n17:16 Trends\n17:54 Recap\n18:52 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep15_recommendation-systems-with-embeddings/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#MachineLearning #RecommenderSystems #PyTorch #TensorFlow #Embeddings #DataScience",
+  "tags": [
+    "recommendation system",
+    "recommender systems tutorial",
+    "two tower model",
+    "matrix factorization",
+    "embeddings explained",
+    "pytorch tutorial",
+    "tensorflow recommenders",
+    "recall@k ndcg",
+    "implicit feedback",
+    "machine learning course",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:23",
+      "Overview & Purpose"
+    ],
+    [
+      "1:35",
+      "The business problem"
+    ],
+    [
+      "2:13",
+      "Implicit feedback"
+    ],
+    [
+      "2:42",
+      "Build interactions"
+    ],
+    [
+      "4:51",
+      "Matrix factorisation"
+    ],
+    [
+      "6:21",
+      "MF in code"
+    ],
+    [
+      "7:05",
+      "MF results"
+    ],
+    [
+      "8:05",
+      "Two-tower model"
+    ],
+    [
+      "9:43",
+      "Two-tower in PyTorch"
+    ],
+    [
+      "10:57",
+      "Two-tower in TensorFlow"
+    ],
+    [
+      "12:46",
+      "Metrics"
+    ],
+    [
+      "13:37",
+      "Ranking"
+    ],
+    [
+      "15:17",
+      "Results"
+    ],
+    [
+      "15:43",
+      "Predictions"
+    ],
+    [
+      "16:39",
+      "At scale"
+    ],
+    [
+      "17:16",
+      "Trends"
+    ],
+    [
+      "17:54",
+      "Recap"
+    ],
+    [
+      "18:52",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 1156.97
+}

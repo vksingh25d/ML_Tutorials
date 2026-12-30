@@ -1,0 +1,27 @@
+{
+  "churn_mlp": {
+    "version": 3,
+    "stage": "Production",
+    "trained_as_of": "2024-06-30",
+    "auc": {
+      "torch": 0.671,
+      "keras": 0.671
+    }
+  },
+  "review_sentiment": {
+    "version": 2,
+    "stage": "Production",
+    "accuracy": {
+      "torch": 1.0,
+      "keras": 1.0
+    }
+  },
+  "product_vision": {
+    "version": 2,
+    "stage": "Production",
+    "accuracy": {
+      "torch": 0.998,
+      "keras": 0.999
+    }
+  }
+}

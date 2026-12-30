@@ -1,0 +1,10 @@
+ customer_id  sku_id       event            event_ts
+       82896     825 add_to_cart 2021-01-01 00:06:33
+       41989    3977        view 2021-01-01 00:07:33
+       82050    2113        view 2021-01-01 00:20:23
+       39329    4502 add_to_cart 2021-01-01 00:23:41
+
+events 2,865,058 | customers 100,000 | products 5,000
+split: {'train': 2196212, 'val': 334672, 'test': 334174}
+train customer-SKU pairs 2,127,055 of 500,000,000 cells = 0.43% filled
+top 10% of SKUs get 31% of interactions

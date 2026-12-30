@@ -1,0 +1,9 @@
+Forecast for week of 2024-12-30 (holiday week: True)
+ store_id  sku_id       week  forecast_units
+        7     107 2024-12-30              15
+        7     590 2024-12-30              43
+        7     706 2024-12-30              21
+        7    1056 2024-12-30              19
+        7    1502 2024-12-30              11
+Store-SKU pairs: 1,000   total units: 42,180
+Last week actual total: 70,733

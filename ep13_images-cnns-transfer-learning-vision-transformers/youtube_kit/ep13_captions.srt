@@ -1,0 +1,1335 @@
+1
+00:00:01,000 --> 00:00:05,496
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,496 --> 00:00:06,095
+I'm Vikas.
+
+3
+00:00:06,545 --> 00:00:11,735
+This is episode thirteen: Unstructured Images. CNNs, Transfer Learning,
+
+4
+00:00:11,735 --> 00:00:13,489
+and Vision Transformers.
+
+5
+00:00:15,299 --> 00:00:20,348
+Last time, in episode twelve, our models learned to read customer reviews. Today,
+
+6
+00:00:20,348 --> 00:00:24,585
+they learn to see. We go back to the Silver layer from episode four,
+
+7
+00:00:24,585 --> 00:00:29,446
+and add a new kind of unstructured data: product photos. Here is the overview.
+
+8
+00:00:29,896 --> 00:00:34,053
+First, how a computer sees a photo: as a grid of numbers, a tensor.
+
+9
+00:00:34,503 --> 00:00:39,487
+Second, we turn messy raw photos into a clean Gold table, with Spark and Python.
+
+10
+00:00:39,937 --> 00:00:44,966
+Third, we train three kinds of vision models: a convolutional network from scratch,
+
+11
+00:00:44,966 --> 00:00:49,208
+a pretrained network with transfer learning, and a vision transformer.
+
+12
+00:00:49,208 --> 00:00:51,572
+Each one in PyTorch, and in TensorFlow.
+
+13
+00:00:52,022 --> 00:00:55,742
+And finally, we look inside the model with Grad-CAM heatmaps,
+
+14
+00:00:55,742 --> 00:00:58,120
+and use it on brand new product photos.
+
+15
+00:00:59,633 --> 00:01:03,326
+And here is the purpose. Why does a retailer care about pictures?
+
+16
+00:01:03,776 --> 00:01:06,567
+Because of business question B4. Every week,
+
+17
+00:01:06,567 --> 00:01:11,388
+vendors upload thousands of new product photos. Some show the wrong product,
+
+18
+00:01:11,388 --> 00:01:15,131
+and some show items that are cracked, scratched or stained.
+
+19
+00:01:15,131 --> 00:01:17,922
+Each one leads to returns and angry reviews.
+
+20
+00:01:18,372 --> 00:01:22,663
+Sixty million photos are far too many for people to check by hand.
+
+21
+00:01:22,663 --> 00:01:26,629
+A vision model can check every single upload in milliseconds.
+
+22
+00:01:27,079 --> 00:01:29,973
+And convolutional networks, transfer learning,
+
+23
+00:01:29,973 --> 00:01:35,260
+and vision transformers are the three ideas behind almost every vision system today,
+
+24
+00:01:35,260 --> 00:01:37,777
+from phone cameras to self driving cars.
+
+25
+00:01:39,299 --> 00:01:42,402
+Let's start with the data. What is an image, to a computer?
+
+26
+00:01:43,933 --> 00:01:47,005
+At RetailPulse, product photos come from vendors,
+
+27
+00:01:47,005 --> 00:01:49,262
+photo studios and warehouse cameras.
+
+28
+00:01:49,712 --> 00:01:51,366
+There are about sixty million of them,
+
+29
+00:01:51,816 --> 00:01:55,398
+taking up about a hundred and fifty terabytes of JPEG files.
+
+30
+00:01:55,848 --> 00:01:56,676
+On our laptop,
+
+31
+00:01:56,676 --> 00:02:01,350
+the RetailPulse generator creates a sample of twelve thousand three hundred and
+
+32
+00:02:01,350 --> 00:02:04,781
+sixty photos, with the same layout, and the same problems.
+
+33
+00:02:05,231 --> 00:02:08,236
+Each photo shows one product from eight categories,
+
+34
+00:02:08,236 --> 00:02:11,890
+and warehouse inspectors have labelled which ones are damaged.
+
+35
+00:02:13,399 --> 00:02:17,217
+Here is what our models will see. The top row shows healthy products,
+
+36
+00:02:17,217 --> 00:02:21,367
+one from each category. The bottom row shows damaged ones: a cracked phone,
+
+37
+00:02:21,367 --> 00:02:24,963
+a scratched shirt, a dented mug, a stained bottle, a chipped can.
+
+38
+00:02:24,963 --> 00:02:28,172
+Some damage is obvious, and some is tiny. For every photo,
+
+39
+00:02:28,172 --> 00:02:32,543
+our models must answer two questions: which product is this, and is it damaged?
+
+40
+00:02:34,066 --> 00:02:39,625
+Let's open one photo in Python. We import NumPy, pandas, PyTorch, TensorFlow,
+
+41
+00:02:39,625 --> 00:02:43,306
+and Pillow, the standard Python library for images.
+
+42
+00:02:43,756 --> 00:02:48,217
+We read the Gold table, which we will build in a minute, and open the first photo.
+
+43
+00:02:48,667 --> 00:02:53,502
+NumPy turns it into an array: height, width, and three colour channels, red,
+
+44
+00:02:53,502 --> 00:02:58,845
+green and blue. Each pixel is three numbers from zero to two hundred and fifty five.
+
+45
+00:02:59,295 --> 00:03:04,432
+Now an important difference. PyTorch wants channels first: colour, height, width.
+
+46
+00:03:04,432 --> 00:03:07,857
+TensorFlow keeps channels last: height, width, colour.
+
+47
+00:03:07,857 --> 00:03:10,711
+We also divide by two hundred and fifty five,
+
+48
+00:03:10,711 --> 00:03:13,375
+so every number sits between zero and one.
+
+49
+00:03:13,825 --> 00:03:15,364
+Finally, let's count the numbers.
+
+50
+00:03:15,814 --> 00:03:17,211
+Here is the real output.
+
+51
+00:03:17,211 --> 00:03:20,936
+A hundred and twenty eight by a hundred and twenty eight pixels,
+
+52
+00:03:20,936 --> 00:03:25,418
+with three channels. That is forty nine thousand numbers for one small photo.
+
+53
+00:03:25,418 --> 00:03:29,027
+For sixty million photos, it is almost three trillion numbers.
+
+54
+00:03:29,027 --> 00:03:32,636
+That is why images need special models, and special pipelines.
+
+55
+00:03:34,166 --> 00:03:37,725
+Next, let's turn these raw files into clean, model ready data.
+
+56
+00:03:39,233 --> 00:03:44,063
+Photos follow the same medallion journey as our tables did in episodes three,
+
+57
+00:03:44,063 --> 00:03:44,942
+four and five.
+
+58
+00:03:45,392 --> 00:03:48,736
+Raw uploads arrive from vendors, studios and warehouses.
+
+59
+00:03:49,186 --> 00:03:52,753
+Bronze keeps every file exactly as it arrived, using Spark.
+
+60
+00:03:53,203 --> 00:03:57,384
+Then we validate. Every file must decode, and be big enough to be useful.
+
+61
+00:03:57,834 --> 00:04:02,909
+We remove exact duplicates, using a fingerprint of the bytes, called an M D 5 hash.
+
+62
+00:04:03,359 --> 00:04:06,473
+We standardise every photo to colour, and to one size.
+
+63
+00:04:06,923 --> 00:04:10,061
+And we write the Gold table: gold dot product images.
+
+64
+00:04:10,511 --> 00:04:14,862
+One more rule, from episode five. We split by product, not by photo.
+
+65
+00:04:14,862 --> 00:04:18,445
+If the same product appeared in training and in testing,
+
+66
+00:04:18,445 --> 00:04:21,771
+the test score would be a lie. That is data leakage.
+
+67
+00:04:23,300 --> 00:04:26,842
+With sixty million files, one laptop is not enough.
+
+68
+00:04:26,842 --> 00:04:30,524
+So Bronze ingestion uses PySpark, from episode three.
+
+69
+00:04:30,974 --> 00:04:36,229
+Spark's binary file reader loads every JPEG as raw bytes, together with its path,
+
+70
+00:04:36,229 --> 00:04:41,289
+size, and timestamp. On a cluster, you only change this path to cloud storage.
+
+71
+00:04:41,739 --> 00:04:44,296
+We extract the image ID from the path,
+
+72
+00:04:44,296 --> 00:04:47,392
+and compute an M D 5 fingerprint of each file.
+
+73
+00:04:47,842 --> 00:04:51,343
+Then we count the files, the total size, and the unique fingerprints.
+
+74
+00:04:51,793 --> 00:04:56,750
+And we save everything as a Bronze table. In production, that is a Delta table.
+
+75
+00:04:57,200 --> 00:05:01,963
+Real output: twelve thousand three hundred and sixty files, thirty one megabytes,
+
+76
+00:05:01,963 --> 00:05:04,608
+but only twelve thousand unique fingerprints.
+
+77
+00:05:04,608 --> 00:05:07,548
+So three hundred and sixty files are exact copies.
+
+78
+00:05:07,548 --> 00:05:10,723
+Spark also split the work into hundreds of partitions.
+
+79
+00:05:10,723 --> 00:05:15,073
+That is exactly how the same code scales to a hundred and fifty terabytes.
+
+80
+00:05:16,600 --> 00:05:19,985
+Now Silver and Gold, in plain Python, on our sample.
+
+81
+00:05:19,985 --> 00:05:23,370
+We load the Bronze labels from warehouse inspection,
+
+82
+00:05:23,370 --> 00:05:26,365
+and the clean product table from episode four.
+
+83
+00:05:26,815 --> 00:05:31,340
+This function opens every photo and fully decodes it. If decoding fails,
+
+84
+00:05:31,340 --> 00:05:35,740
+the file is corrupt. It also returns the fingerprint, the colour mode,
+
+85
+00:05:35,740 --> 00:05:37,123
+and the shortest side.
+
+86
+00:05:37,573 --> 00:05:42,508
+Then four simple rules. Drop corrupt files, tiny thumbnails, exact duplicates,
+
+87
+00:05:42,508 --> 00:05:46,874
+and photos with no inspection label. Black and white photos are kept,
+
+88
+00:05:46,874 --> 00:05:48,393
+but converted to colour.
+
+89
+00:05:48,843 --> 00:05:53,543
+Every surviving photo is resized to a hundred and twenty eight pixels square,
+
+90
+00:05:53,543 --> 00:05:55,313
+and saved in the Gold folder.
+
+91
+00:05:55,763 --> 00:05:59,475
+We join the category from the product table, and split by SKU:
+
+92
+00:05:59,475 --> 00:06:03,367
+seventy percent of products for training, fifteen for validation,
+
+93
+00:06:03,367 --> 00:06:04,805
+and fifteen for testing.
+
+94
+00:06:05,255 --> 00:06:09,405
+Real output. A hundred and twenty five corrupt files, sixty six tiny thumbnails,
+
+95
+00:06:09,405 --> 00:06:13,763
+three hundred and fifty five duplicates, the other five copies were of broken files,
+
+96
+00:06:13,763 --> 00:06:16,461
+and a hundred and twenty three photos with no label.
+
+97
+00:06:16,461 --> 00:06:20,611
+We end with eleven thousand seven hundred and four clean photos of four thousand
+
+98
+00:06:20,611 --> 00:06:24,710
+five hundred and fourteen products. About eighteen percent of them are damaged.
+
+99
+00:06:26,233 --> 00:06:29,270
+Next, we need to feed these photos to a model, in batches.
+
+100
+00:06:30,800 --> 00:06:34,968
+Both frameworks do the same three jobs: read a photo, transform it,
+
+101
+00:06:34,968 --> 00:06:36,834
+and group photos into batches.
+
+102
+00:06:37,284 --> 00:06:41,644
+In PyTorch, torchvision transforms describe what happens to each photo.
+
+103
+00:06:41,644 --> 00:06:44,899
+During training only, we flip it, rotate it a little,
+
+104
+00:06:44,899 --> 00:06:49,260
+and change its brightness and contrast. Then we convert it to a tensor,
+
+105
+00:06:49,260 --> 00:06:50,304
+and normalise it.
+
+106
+00:06:50,754 --> 00:06:55,681
+In Keras, the same augmentations are layers: random flip, random rotation,
+
+107
+00:06:55,681 --> 00:06:58,278
+random brightness, and random contrast.
+
+108
+00:06:58,728 --> 00:07:03,871
+A PyTorch Dataset knows how many photos there are, and how to load photo number i,
+
+109
+00:07:03,871 --> 00:07:07,320
+with its two labels: the category, and the damage flag.
+
+110
+00:07:07,770 --> 00:07:13,543
+In TensorFlow, a tf.data pipeline starts from the list of file paths and labels,
+
+111
+00:07:13,543 --> 00:07:15,130
+and decodes each JPEG.
+
+112
+00:07:15,580 --> 00:07:20,406
+A DataLoader shuffles the training data, and builds batches of sixty four photos,
+
+113
+00:07:20,406 --> 00:07:21,895
+using background workers.
+
+114
+00:07:22,345 --> 00:07:26,141
+tf.data does the same with shuffle, map, batch, and prefetch,
+
+115
+00:07:26,141 --> 00:07:29,875
+which prepares the next batch while the model is still busy.
+
+116
+00:07:31,400 --> 00:07:35,153
+This is data augmentation. Every time the model sees a photo,
+
+117
+00:07:35,153 --> 00:07:37,430
+it sees a slightly different version.
+
+118
+00:07:37,430 --> 00:07:40,507
+That teaches it that a scratch is still a scratch,
+
+119
+00:07:40,507 --> 00:07:45,676
+even when the shirt is rotated or the light changes. It is free extra training data.
+
+120
+00:07:46,126 --> 00:07:47,585
+We flip, and rotate a little,
+
+121
+00:07:48,035 --> 00:07:49,789
+and change brightness and contrast,
+
+122
+00:07:50,239 --> 00:07:54,617
+but only on training data. Validation and test photos stay untouched,
+
+123
+00:07:54,617 --> 00:07:56,267
+so the scores stay honest.
+
+124
+00:07:56,717 --> 00:08:00,779
+Running both pipelines gives one batch of sixty four photos,
+
+125
+00:08:00,779 --> 00:08:04,976
+at ninety six by ninety six pixels: channels first in PyTorch,
+
+126
+00:08:04,976 --> 00:08:07,142
+and channels last in TensorFlow.
+
+127
+00:08:08,666 --> 00:08:13,168
+Now, our first vision model: a convolutional neural network, or CNN.
+
+128
+00:08:14,700 --> 00:08:18,426
+A plain neural network, like the one from episode seven,
+
+129
+00:08:18,426 --> 00:08:23,150
+would treat all twenty seven thousand pixel values as unrelated inputs.
+
+130
+00:08:23,150 --> 00:08:27,209
+A CNN is smarter. It looks at small neighbourhoods of pixels.
+
+131
+00:08:27,659 --> 00:08:31,382
+A filter is a tiny three by three window of learned weights.
+
+132
+00:08:31,382 --> 00:08:35,849
+It slides across the photo, and lights up wherever it finds its pattern.
+
+133
+00:08:36,299 --> 00:08:40,596
+The result is a feature map: a picture of where that pattern appears.
+
+134
+00:08:40,596 --> 00:08:42,838
+Many filters give many feature maps.
+
+135
+00:08:43,288 --> 00:08:46,784
+Pooling shrinks each map and keeps the strongest signals,
+
+136
+00:08:46,784 --> 00:08:48,992
+so the next layer sees a wider area.
+
+137
+00:08:49,442 --> 00:08:53,499
+Stack a few of these blocks, and the network goes from edges, to textures,
+
+138
+00:08:53,499 --> 00:08:56,349
+to whole shapes, like a crack across a phone screen.
+
+139
+00:08:57,866 --> 00:09:00,013
+Here is our CNN, in both frameworks.
+
+140
+00:09:00,463 --> 00:09:03,891
+One block is a convolution with three by three filters,
+
+141
+00:09:03,891 --> 00:09:09,064
+batch normalisation to keep the numbers stable, a ReLU activation, and max pooling,
+
+142
+00:09:09,064 --> 00:09:10,435
+which halves the size.
+
+143
+00:09:10,885 --> 00:09:15,859
+In Keras, it is the same four layers: Conv 2 D, batch normalisation, ReLU,
+
+144
+00:09:15,859 --> 00:09:19,555
+and max pooling. And we stack four blocks the same way.
+
+145
+00:09:20,005 --> 00:09:23,048
+Four blocks, with sixteen, thirty two, sixty four,
+
+146
+00:09:23,048 --> 00:09:25,422
+and a hundred and twenty eight filters.
+
+147
+00:09:25,422 --> 00:09:29,865
+Then global max pooling keeps the strongest signal anywhere in the photo,
+
+148
+00:09:29,865 --> 00:09:32,665
+which is perfect for spotting a small scratch.
+
+149
+00:09:33,115 --> 00:09:37,417
+And here is a new idea: two heads. One shared body, and two outputs.
+
+150
+00:09:37,417 --> 00:09:41,972
+One head predicts the category, the other predicts the chance of damage.
+
+151
+00:09:41,972 --> 00:09:44,186
+This is called multi task learning.
+
+152
+00:09:44,636 --> 00:09:48,334
+Keras does the same with the functional API: one input,
+
+153
+00:09:48,334 --> 00:09:51,023
+and a dictionary with two named outputs.
+
+154
+00:09:52,533 --> 00:09:55,989
+To train in PyTorch, we write the loop ourselves, once,
+
+155
+00:09:55,989 --> 00:09:58,691
+and reuse it for every PyTorch model today.
+
+156
+00:09:58,691 --> 00:10:03,845
+Train mode switches on things like batch norm updates, only while we are learning.
+
+157
+00:10:04,295 --> 00:10:08,402
+For each batch, the model returns two outputs, and we add two losses:
+
+158
+00:10:08,402 --> 00:10:12,450
+cross entropy for the category, and binary cross entropy for damage.
+
+159
+00:10:12,900 --> 00:10:18,070
+Then the three lines you know from episode seven: zero the gradients, backpropagate,
+
+160
+00:10:18,070 --> 00:10:19,732
+and take an optimiser step.
+
+161
+00:10:20,182 --> 00:10:25,755
+The fit function runs the epochs. After each one, it checks the validation photos:
+
+162
+00:10:25,755 --> 00:10:31,464
+category accuracy, and damage A U C. Remember, an A U C of one is a perfect ranking,
+
+163
+00:10:31,464 --> 00:10:33,843
+and zero point five is a coin flip.
+
+164
+00:10:34,293 --> 00:10:36,794
+Here is the real output: eight epochs on a CPU.
+
+165
+00:10:36,794 --> 00:10:38,923
+On test photos the model has never seen,
+
+166
+00:10:38,923 --> 00:10:41,691
+category accuracy is ninety nine point nine percent.
+
+167
+00:10:41,691 --> 00:10:44,565
+Telling a phone from a shoe is easy. Damage is harder:
+
+168
+00:10:44,565 --> 00:10:46,428
+an A U C of zero point eight eight.
+
+169
+00:10:46,428 --> 00:10:50,420
+At a fifty percent threshold it catches sixty one percent of damaged items,
+
+170
+00:10:50,420 --> 00:10:53,880
+and when it says damaged, it is right ninety percent of the time.
+
+171
+00:10:55,399 --> 00:10:58,131
+In Keras, we build the same model, with the same seed.
+
+172
+00:10:58,581 --> 00:11:01,307
+Compile takes one loss per output, by name:
+
+173
+00:11:01,307 --> 00:11:04,477
+sparse categorical cross entropy for the category,
+
+174
+00:11:04,477 --> 00:11:08,599
+and binary cross entropy for damage. Plus a metric for each head.
+
+175
+00:11:09,049 --> 00:11:12,892
+Then fit runs the whole training loop for us, for eight epochs.
+
+176
+00:11:12,892 --> 00:11:17,406
+A small callback prints one line per epoch, in the same format as PyTorch.
+
+177
+00:11:17,856 --> 00:11:22,123
+Keras reaches the same ninety nine point nine percent category accuracy,
+
+178
+00:11:22,123 --> 00:11:26,685
+and a damage A U C of zero point eight three. Recall is lower, forty percent,
+
+179
+00:11:26,685 --> 00:11:31,544
+because random start points and default settings differ. Two frameworks, one idea,
+
+180
+00:11:31,544 --> 00:11:36,403
+about one hundred thousand parameters each. Now, can borrowed knowledge do better?
+
+181
+00:11:37,933 --> 00:11:42,316
+Our CNN learned everything from zero, from about eight thousand photos.
+
+182
+00:11:42,316 --> 00:11:46,699
+But what if we could start from a model that has already seen millions?
+
+183
+00:11:48,199 --> 00:11:49,446
+That is transfer learning.
+
+184
+00:11:49,896 --> 00:11:53,962
+Models like ResNet and EfficientNet were trained on ImageNet:
+
+185
+00:11:53,962 --> 00:11:57,429
+one point two million photos, in a thousand classes.
+
+186
+00:11:57,429 --> 00:12:00,962
+Their layers already know edges, textures and shapes.
+
+187
+00:12:01,412 --> 00:12:05,349
+We remove their old thousand class head, and attach our own two heads.
+
+188
+00:12:05,799 --> 00:12:09,996
+Stage one: we freeze the pretrained backbone, so its weights cannot change,
+
+189
+00:12:09,996 --> 00:12:11,619
+and train only the new heads.
+
+190
+00:12:12,069 --> 00:12:14,246
+Stage two: we unfreeze the top layers,
+
+191
+00:12:14,246 --> 00:12:17,568
+and fine tune them with a learning rate ten times smaller,
+
+192
+00:12:17,568 --> 00:12:20,375
+so we adjust the knowledge without destroying it.
+
+193
+00:12:21,899 --> 00:12:26,688
+We use two famous pretrained families: ResNet eighteen from torchvision,
+
+194
+00:12:26,688 --> 00:12:29,880
+and EfficientNet B zero from Keras applications.
+
+195
+00:12:30,330 --> 00:12:35,693
+In PyTorch, our ProductResNet class loads ResNet eighteen with its ImageNet weights,
+
+196
+00:12:35,693 --> 00:12:38,502
+and swaps the final layer for our two heads.
+
+197
+00:12:38,952 --> 00:12:43,284
+In Keras, EfficientNet B zero comes from keras dot applications,
+
+198
+00:12:43,284 --> 00:12:45,180
+again without its top layer.
+
+199
+00:12:45,630 --> 00:12:50,294
+Stage one in PyTorch: set requires grad to false on every backbone weight,
+
+200
+00:12:50,294 --> 00:12:53,131
+and give the optimiser only the head weights.
+
+201
+00:12:53,581 --> 00:12:58,337
+In Keras, it is one line: base dot trainable equals false. Then compile,
+
+202
+00:12:58,337 --> 00:12:59,790
+and fit for one epoch.
+
+203
+00:13:00,240 --> 00:13:03,748
+Stage two: unfreeze the last residual block, layer four,
+
+204
+00:13:03,748 --> 00:13:07,381
+and fine tune with a learning rate of one in ten thousand.
+
+205
+00:13:07,831 --> 00:13:12,960
+In Keras, we unfreeze the top thirty layers, but keep batch normalisation frozen.
+
+206
+00:13:12,960 --> 00:13:16,316
+That is a common trick that keeps fine tuning stable.
+
+207
+00:13:17,833 --> 00:13:22,917
+Here is the ProductResNet class. torchvision downloads the pretrained weights,
+
+208
+00:13:22,917 --> 00:13:25,590
+and nn dot Identity removes the old head.
+
+209
+00:13:26,040 --> 00:13:30,880
+The forward pass follows the same pattern as our CNN: one body, two heads.
+
+210
+00:13:31,330 --> 00:13:34,506
+Here is the PyTorch result. Epoch one trains only the new heads,
+
+211
+00:13:34,506 --> 00:13:36,491
+and damage A U C is zero point six five.
+
+212
+00:13:36,491 --> 00:13:40,212
+Unfreezing the top layers lifts it to zero point eight eight on validation.
+
+213
+00:13:40,212 --> 00:13:43,090
+On the test photos: one hundred percent category accuracy,
+
+214
+00:13:43,090 --> 00:13:46,613
+and a damage A U C of zero point eight six, just below our scratch CNN.
+
+215
+00:13:46,613 --> 00:13:48,151
+Transfer learning is not magic:
+
+216
+00:13:48,151 --> 00:13:51,079
+ImageNet photos look very different from our product shots,
+
+217
+00:13:51,079 --> 00:13:52,369
+and three epochs is short.
+
+218
+00:13:53,899 --> 00:13:58,539
+And the Keras version: EfficientNet B zero, global average pooling, dropout,
+
+219
+00:13:58,539 --> 00:13:59,638
+and our two heads.
+
+220
+00:14:00,088 --> 00:14:02,207
+EfficientNet in Keras does better.
+
+221
+00:14:02,207 --> 00:14:05,322
+After one frozen epoch and two fine tuning epochs,
+
+222
+00:14:05,322 --> 00:14:09,497
+the test damage A U C reaches zero point nine one, the best so far,
+
+223
+00:14:09,497 --> 00:14:12,177
+with one hundred percent category accuracy.
+
+224
+00:14:12,177 --> 00:14:17,162
+A model that learned from a million photos, adapted to our shop in three epochs.
+
+225
+00:14:18,666 --> 00:14:22,811
+Now the newest of the three ideas: the vision transformer, or ViT.
+
+226
+00:14:24,333 --> 00:14:29,163
+In episode twelve, a transformer read a review as a sequence of words.
+
+227
+00:14:29,163 --> 00:14:32,475
+A vision transformer reads a photo the same way.
+
+228
+00:14:32,925 --> 00:14:33,797
+Take a photo,
+
+229
+00:14:34,247 --> 00:14:38,808
+and cut it into thirty six squares, called patches. Each patch is like a word.
+
+230
+00:14:39,258 --> 00:14:43,011
+Each patch becomes a vector of a hundred and twenty eight numbers,
+
+231
+00:14:43,011 --> 00:14:46,936
+plus a position vector, so the model knows where the patch came from.
+
+232
+00:14:47,386 --> 00:14:51,620
+Then self attention, four times. Every patch looks at every other patch,
+
+233
+00:14:51,620 --> 00:14:53,384
+and decides which ones matter.
+
+234
+00:14:53,384 --> 00:14:56,795
+A crack on the left can relate to the screen on the right.
+
+235
+00:14:57,245 --> 00:14:59,565
+We average all the patches into one summary,
+
+236
+00:15:00,015 --> 00:15:01,647
+and feed our familiar two heads.
+
+237
+00:15:03,166 --> 00:15:06,835
+Here is a tiny ViT, small enough to train on a laptop.
+
+238
+00:15:07,285 --> 00:15:07,986
+In PyTorch,
+
+239
+00:15:07,986 --> 00:15:13,083
+a convolution with a sixteen by sixteen kernel and a stride of sixteen is a neat
+
+240
+00:15:13,083 --> 00:15:17,989
+trick. It cuts the photo into patches, and embeds each one, in a single line.
+
+241
+00:15:17,989 --> 00:15:20,920
+The position vectors are learnable parameters.
+
+242
+00:15:21,370 --> 00:15:25,956
+PyTorch has a ready made transformer encoder layer. We stack four of them.
+
+243
+00:15:26,406 --> 00:15:29,317
+Keras gives us multi head attention as a layer,
+
+244
+00:15:29,317 --> 00:15:33,527
+so we write one encoder block ourselves: layer norm, self attention,
+
+245
+00:15:33,527 --> 00:15:37,367
+and a small feed forward network, each with a skip connection.
+
+246
+00:15:37,817 --> 00:15:42,211
+Then the model: patches, positions, four blocks, pooling, and the same two heads.
+
+247
+00:15:42,661 --> 00:15:47,974
+Back in PyTorch, the forward pass reads just like the diagram: patches, positions,
+
+248
+00:15:47,974 --> 00:15:49,011
+attention, pool.
+
+249
+00:15:50,533 --> 00:15:53,842
+We train it with the same loop and the same data, for ten epochs.
+
+250
+00:15:54,292 --> 00:15:57,029
+Here is the honest result. The ViT learns the categories:
+
+251
+00:15:57,029 --> 00:16:00,678
+ninety eight percent on test photos. But damage? An A U C of zero point six,
+
+252
+00:16:00,678 --> 00:16:04,183
+barely better than a coin flip, and it almost never flags a damaged item.
+
+253
+00:16:04,183 --> 00:16:07,544
+A transformer has no built-in idea that nearby pixels belong together.
+
+254
+00:16:07,544 --> 00:16:10,905
+It must learn that from data, and eight thousand photos is not enough.
+
+255
+00:16:10,905 --> 00:16:14,746
+That is why real Vision Transformers are pretrained on millions of images first,
+
+256
+00:16:14,746 --> 00:16:16,571
+then fine tuned, just like our ResNet.
+
+257
+00:16:18,100 --> 00:16:20,482
+Six models trained. Time for the results.
+
+258
+00:16:22,000 --> 00:16:26,747
+Here are all six models, scored on test products that none of them saw in training.
+
+259
+00:16:27,197 --> 00:16:31,016
+The winner is EfficientNet B zero, fine tuned in Keras,
+
+260
+00:16:31,016 --> 00:16:34,003
+with a damage A U C of zero point nine one.
+
+261
+00:16:34,453 --> 00:16:39,197
+Our tiny scratch CNN in PyTorch comes second, at zero point eight eight,
+
+262
+00:16:39,197 --> 00:16:43,413
+with the best recall, and about one hundredth of the parameters.
+
+263
+00:16:43,863 --> 00:16:46,587
+ResNet eighteen and the Keras CNN follow,
+
+264
+00:16:46,587 --> 00:16:52,102
+at zero point eight six and zero point eight three. Every model nails the category.
+
+265
+00:16:52,102 --> 00:16:53,962
+Damage is where they differ.
+
+266
+00:16:54,412 --> 00:17:00,002
+And the tiny ViTs come last: good at categories, nearly blind to damage. The lesson:
+
+267
+00:17:00,002 --> 00:17:04,328
+on small data, use convolutions, and borrow pretrained knowledge.
+
+268
+00:17:05,833 --> 00:17:10,129
+A good score is not enough. We want to know why the model says damaged.
+
+269
+00:17:10,129 --> 00:17:12,367
+Grad-CAM answers that with a heatmap.
+
+270
+00:17:12,817 --> 00:17:13,535
+In PyTorch,
+
+271
+00:17:13,535 --> 00:17:18,888
+a forward hook saves the last convolutional feature maps of our fine tuned ResNet.
+
+272
+00:17:19,338 --> 00:17:23,924
+In Keras, we build a second model that outputs those maps, and the damage score,
+
+273
+00:17:23,924 --> 00:17:24,440
+together.
+
+274
+00:17:24,890 --> 00:17:29,645
+Then autograd gives the gradient of the damage score with respect to every map.
+
+275
+00:17:29,645 --> 00:17:32,593
+Averaging it gives each map an importance weight,
+
+276
+00:17:32,593 --> 00:17:34,760
+and the weighted sum is the heatmap.
+
+277
+00:17:35,210 --> 00:17:39,852
+TensorFlow does the same with gradient tape. Same math, same kind of heatmap.
+
+278
+00:17:41,366 --> 00:17:45,208
+Top row: six damaged test photos. Below them, the heatmaps from each framework.
+
+279
+00:17:45,208 --> 00:17:49,245
+Red means those pixels pushed the damage score up. Both models look at the product,
+
+280
+00:17:49,245 --> 00:17:52,747
+not the background, and on the ball, the toy blocks and the grocery can,
+
+281
+00:17:52,747 --> 00:17:54,157
+the heat sits over the crack.
+
+282
+00:17:54,157 --> 00:17:57,708
+The maps are blurry because the last layer is only a three by three grid.
+
+283
+00:17:57,708 --> 00:18:01,210
+And on the beauty bottle, both models stare at the cap, not the scratch:
+
+284
+00:18:01,210 --> 00:18:03,496
+a clue that we need more damaged bottle photos.
+
+285
+00:18:03,496 --> 00:18:05,927
+That is why we explain a model before we trust it.
+
+286
+00:18:07,433 --> 00:18:10,316
+Finally, the real job. Eight brand new uploads,
+
+287
+00:18:10,316 --> 00:18:14,793
+for products the models have never seen. One of them is listed as a book,
+
+288
+00:18:14,793 --> 00:18:16,510
+but the photo shows a phone.
+
+289
+00:18:16,960 --> 00:18:20,112
+We load the fine tuned PyTorch model, and score the batch.
+
+290
+00:18:20,562 --> 00:18:22,113
+We load the Keras model too.
+
+291
+00:18:22,563 --> 00:18:27,633
+Then a simple business rule. If the average damage probability is above one half,
+
+292
+00:18:27,633 --> 00:18:31,890
+hold the item. If the predicted category does not match the listing,
+
+293
+00:18:31,890 --> 00:18:34,143
+fix the listing. Otherwise, publish.
+
+294
+00:18:34,593 --> 00:18:36,145
+And here are the real decisions.
+
+295
+00:18:36,145 --> 00:18:38,860
+The stained shirt and the cracked grocery item are held.
+
+296
+00:18:38,860 --> 00:18:42,740
+The book listing with a phone photo is flagged to fix. Five items are published.
+
+297
+00:18:42,740 --> 00:18:44,873
+One mistake: the last book has a small chip,
+
+298
+00:18:44,873 --> 00:18:48,025
+and both models scored it below ten percent, so it was published.
+
+299
+00:18:48,025 --> 00:18:49,965
+Seven out of eight right. In production,
+
+300
+00:18:49,965 --> 00:18:52,389
+we would lower the threshold to catch more damage,
+
+301
+00:18:52,389 --> 00:18:54,620
+and send borderline items to a human reviewer.
+
+302
+00:18:56,133 --> 00:19:00,032
+Everything we did today scales up, with tools from other episodes.
+
+303
+00:19:00,482 --> 00:19:05,134
+Store photos in large shard files, like WebDataset or TFRecord,
+
+304
+00:19:05,134 --> 00:19:08,678
+so G P Us never wait for millions of tiny files.
+
+305
+00:19:09,128 --> 00:19:13,516
+Train on G P Us, with mixed precision and distributed data parallel,
+
+306
+00:19:13,516 --> 00:19:14,678
+from episode nine.
+
+307
+00:19:15,128 --> 00:19:19,317
+Score the whole catalogue in batch, with a Spark pandas function, every night.
+
+308
+00:19:19,767 --> 00:19:24,637
+And serve new uploads in real time, with drift monitoring, in episode eighteen.
+
+309
+00:19:26,166 --> 00:19:28,992
+And here is where computer vision is heading right now.
+
+310
+00:19:29,442 --> 00:19:33,044
+Foundation backbones like DINO version two, and ConvNeXt,
+
+311
+00:19:33,044 --> 00:19:38,098
+trained on hundreds of millions of images, make transfer learning even stronger.
+
+312
+00:19:38,548 --> 00:19:43,408
+Vision language models like CLIP can label photos with no training at all.
+
+313
+00:19:43,408 --> 00:19:45,904
+We will use them in episode seventeen.
+
+314
+00:19:46,354 --> 00:19:49,905
+Detection models like YOLO draw a box around the damage,
+
+315
+00:19:49,905 --> 00:19:53,012
+and Segment Anything outlines it, pixel by pixel.
+
+316
+00:19:53,462 --> 00:19:58,760
+And edge AI runs small, quantised models directly on warehouse cameras and phones.
+
+317
+00:20:00,266 --> 00:20:02,042
+Let's recap what we covered today.
+
+318
+00:20:02,492 --> 00:20:07,507
+Photos are tensors, channels first in PyTorch, and channels last in TensorFlow.
+
+319
+00:20:07,957 --> 00:20:12,453
+We built a clean Gold image table with Spark and Python, split by product.
+
+320
+00:20:12,903 --> 00:20:16,522
+We trained a two headed CNN from scratch, in both frameworks.
+
+321
+00:20:16,972 --> 00:20:21,687
+We fine tuned ResNet eighteen and EfficientNet B zero with transfer learning.
+
+322
+00:20:22,137 --> 00:20:26,640
+We built a vision transformer, and used Grad-CAM to see where the models look.
+
+323
+00:20:27,090 --> 00:20:31,239
+And we scored brand new uploads, with a clear business action for each one.
+
+324
+00:20:31,689 --> 00:20:36,849
+You now have a Gold image table, and two product vision models. In episode fourteen,
+
+325
+00:20:36,849 --> 00:20:41,272
+we switch to unsupervised learning: finding customer segments and fraud,
+
+326
+00:20:41,272 --> 00:20:44,160
+with no labels at all. And in episode nineteen,
+
+327
+00:20:44,160 --> 00:20:47,600
+these vision models go into the RetailPulse Predict app.
+
+328
+00:20:49,133 --> 00:20:52,624
+Thanks for watching! If this episode helped you, hit the like button.
+
+329
+00:20:53,074 --> 00:20:55,450
+Subscribe to the channel and tap the bell,
+
+330
+00:20:55,450 --> 00:20:58,958
+so you never miss an episode of Machine Learning From Scratch.
+
+331
+00:20:59,408 --> 00:21:01,767
+Tell me in the comments what you want to build,
+
+332
+00:21:01,767 --> 00:21:05,431
+and share this video with a friend who is starting with machine learning.
+
+333
+00:21:05,881 --> 00:21:09,660
+All the code from today is linked in the description. Keep learning,
+
+334
+00:21:09,660 --> 00:21:11,605
+and I will see you in the next one.

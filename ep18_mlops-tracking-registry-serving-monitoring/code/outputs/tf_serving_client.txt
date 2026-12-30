@@ -1,0 +1,2 @@
+model status: AVAILABLE
+TF Serving predictions: [0.328, 0.415, 0.359]

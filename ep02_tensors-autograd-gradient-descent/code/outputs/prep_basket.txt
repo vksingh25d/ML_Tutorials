@@ -1,0 +1,7 @@
+Clean USD lines: 1,094,250
+Baskets:         536,822
+      items    value
+mean   5.27   179.50
+std    3.35   173.32
+max   20.00  2902.50
+Correlation items~value: 0.658

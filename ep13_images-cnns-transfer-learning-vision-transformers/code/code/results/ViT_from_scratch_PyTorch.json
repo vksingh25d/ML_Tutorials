@@ -1,0 +1,10 @@
+{
+  "model": "ViT from scratch",
+  "framework": "PyTorch",
+  "params": 634377,
+  "train_min": 21.1,
+  "category_acc": 0.980435997764114,
+  "defect_auc": 0.6039092575216816,
+  "defect_recall": 0.003246753246753247,
+  "defect_precision": 1.0
+}

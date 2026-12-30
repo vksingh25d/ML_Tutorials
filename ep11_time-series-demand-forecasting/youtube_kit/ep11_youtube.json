@@ -1,0 +1,102 @@
+{
+  "title": "Time-Series Demand Forecasting with LSTM, TCN & Transformers | PyTorch & TensorFlow Ep 11",
+  "description": "How many units will each store sell next week? In episode 11 of Machine Learning From Scratch we turn RetailPulse's Gold sales table into 1,000 weekly time series, build lags and leakage-safe splits, and train LSTM, GRU, Temporal CNN and Transformer forecasters side by side in PyTorch and TensorFlow, measured with MAPE and WAPE on real outputs.\n\nEpisode 11 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Turn the Gold table into time series\n- Build lags, rolling windows and safe splits\n- Train LSTM, GRU, TCN and a Transformer\n- Measure with MAPE and WAPE, then forecast\n\nWHY IT MATTERS\n- It answers business question B2\n- Time changes the rules of machine learning\n- Demand models feed pricing and production\n\nCHAPTERS\n0:00 Intro\n0:21 Overview & Purpose\n1:31 The forecasting problem\n2:11 Time-series basics\n3:16 Gold to time series\n4:18 Lags and rolling windows\n5:07 Sliding windows\n6:07 Leakage-safe splits\n7:14 Metrics and baselines\n8:41 LSTM forecaster\n10:25 LSTM results\n11:39 GRU, TCN and Transformer\n13:29 Results leaderboard\n14:48 Forecast plots\n15:24 Forecast next week\n16:25 Horizons and production\n17:06 Recap\n17:58 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep11_time-series-demand-forecasting/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#MachineLearning #PyTorch #TensorFlow #TimeSeries #Forecasting #DataScience",
+  "tags": [
+    "time series forecasting",
+    "demand forecasting",
+    "lstm pytorch",
+    "lstm tensorflow",
+    "temporal convolutional network",
+    "transformer time series",
+    "mape wape",
+    "data leakage",
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "machine learning course",
+    "retail forecasting",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:21",
+      "Overview & Purpose"
+    ],
+    [
+      "1:31",
+      "The forecasting problem"
+    ],
+    [
+      "2:11",
+      "Time-series basics"
+    ],
+    [
+      "3:16",
+      "Gold to time series"
+    ],
+    [
+      "4:18",
+      "Lags and rolling windows"
+    ],
+    [
+      "5:07",
+      "Sliding windows"
+    ],
+    [
+      "6:07",
+      "Leakage-safe splits"
+    ],
+    [
+      "7:14",
+      "Metrics and baselines"
+    ],
+    [
+      "8:41",
+      "LSTM forecaster"
+    ],
+    [
+      "10:25",
+      "LSTM results"
+    ],
+    [
+      "11:39",
+      "GRU, TCN and Transformer"
+    ],
+    [
+      "13:29",
+      "Results leaderboard"
+    ],
+    [
+      "14:48",
+      "Forecast plots"
+    ],
+    [
+      "15:24",
+      "Forecast next week"
+    ],
+    [
+      "16:25",
+      "Horizons and production"
+    ],
+    [
+      "17:06",
+      "Recap"
+    ],
+    [
+      "17:58",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 1103.37
+}

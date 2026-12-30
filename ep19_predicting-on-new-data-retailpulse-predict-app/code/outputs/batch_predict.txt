@@ -1,0 +1,12 @@
+Scored 44,014 active customers as of 2025-01-07
+PyTorch and Keras agree on 99.7% of them
+risk_band
+low       36750
+medium     2265
+high       4999
+Avg basket of high-risk group: $80
+ customer_id  recency_days  p_torch  p_keras
+       83443           365     0.96     0.95
+       88660           364     0.96     0.95
+       45414           360     0.96     0.95
+        4492           364     0.96     0.95

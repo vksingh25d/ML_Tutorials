@@ -1,0 +1,348 @@
+episode: 16
+title: "Reinforcement Learning: Dynamic Pricing"
+short_title: "RL Dynamic Pricing"
+subtitle: "Bandits, MDPs and PPO in PyTorch + TensorFlow, with safety built in"
+slug: reinforcement-learning-dynamic-pricing
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode sixteen: Reinforcement Learning, Dynamic Pricing."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Why pricing is a decision, not a forecast", sub: "From episode 11's demand forecast to business question B7", icon: sell, color: yellow, say: "First, you will see why setting a price is a decision problem, not just a forecast, and how it answers RetailPulse business question B7."}
+    - {text: "Bandits: epsilon-greedy and Thompson sampling", sub: "Learn the best price by trying prices", icon: casino, color: cyan, say: "Second, we will use multi-armed bandits, epsilon greedy and Thompson sampling, to learn the best price by experimenting."}
+    - {text: "MDPs and a pricing environment", sub: "States, actions, rewards, a whole holiday season", icon: account_tree, color: violet, say: "Third, we will model a whole holiday season as a Markov decision process, and code it as a pricing environment."}
+    - {text: "PPO in PyTorch and TensorFlow, with safety rules", sub: "Train, compare, and keep prices fair and stable", icon: health_and_safety, color: green, say: "And finally, we will train a PPO pricing policy in both PyTorch and TensorFlow, with safety constraints built in, and measure the result on unseen seasons."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why should a retailer use reinforcement learning for prices?"
+  points:
+    - {text: "Every price changes what happens next", sub: "Today's price sets tomorrow's stock", icon: timeline, color: pink, say: "Because every price you set changes what happens next. Today's price decides how much stock is left tomorrow."}
+    - {text: "History never tested other prices", sub: "So we must learn by acting, safely", icon: science, color: cyan, say: "Because your sales history usually never tried other prices, so the only way to learn is to act, and to do it safely."}
+    - {text: "Small price gains are big money", sub: "A few percent of revenue, every season", icon: savings, color: green, say: "And because a few percent more revenue, on every season and every category, is a lot of money for a retailer."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From Forecast to Decision"
+    sub: "Business question B7: what price maximises revenue?"
+    color: yellow
+    chapter: "From forecast to decision"
+    say: "Let's start where episode eleven ended, with our demand forecast."
+
+  - type: cards
+    kicker: "Why reinforcement learning"
+    title: "A forecast predicts. A price decides."
+    chapter: "From forecast to decision"
+    color: yellow
+    columns: 2
+    say: "In episode eleven we forecast how many units each store will sell. But a forecast only predicts the future. A price changes it."
+    items:
+      - {text: "Forecast: how much will we sell?", sub: "Episode 11, supervised learning", icon: trending_up, color: cyan, say: "A forecast answers, how much will we sell, if nothing changes. That is supervised learning."}
+      - {text: "Pricing: what should we do?", sub: "B7, reinforcement learning", icon: sell, color: yellow, say: "Pricing asks a different question: what should we do? That is business question B7, and it needs reinforcement learning."}
+      - {text: "Decisions are sequential", sub: "Discount now, and you sell out before Christmas", icon: timeline, color: pink, say: "Pricing decisions are sequential. Discount too much in October, and you have nothing left to sell at Christmas."}
+      - {text: "Learn from rewards, not labels", sub: "Reward = revenue the price earned", icon: emoji_events, color: green, say: "And there are no labels telling us the right price. The agent learns from rewards: the revenue each price actually earned."}
+
+  - type: code
+    kicker: "Step 1 · Data"
+    title: "Rebuild Gold weekly sales for pricing"
+    chapter: "Gold data for pricing"
+    color: gold
+    file: code/gold_weekly.py
+    output_file: outputs/gold_weekly.txt
+    layout: stack
+    steps:
+      - {lines: "1-9", say: "Every episode starts from the shared data. We regenerate the RetailPulse Bronze sample with the same generator and seed forty two, and load transactions and products."}
+      - {lines: "10", say: "We apply the Silver cleaning rules from episode four: no negative quantities, no missing prices, and no duplicates."}
+      - {lines: "12-19", say: "Then we rebuild the Gold table that episode eleven forecasts: units and price per store, per product, per week, with a holiday flag for Black Friday and Christmas weeks."}
+      - {lines: "21-28", say: "For pricing, we take one view of it: all Electronics sales, added up across stores, one row per week."}
+      - {lines: "30-35", say: "Finally we print the size of the data, the average weekly units and list price, and one important question: how many different prices did each product ever sell at?"}
+      - {output: true, say: "Almost two million Gold rows. Electronics sells about three thousand two hundred units a week, at an average list price of thirty two dollars. And look at the last line: every product only ever sold at one price. The history cannot tell us what a different price would do. We have to experiment."}
+
+  - type: diagram
+    kicker: "The reinforcement learning loop"
+    title: "An agent learns prices by acting"
+    chapter: "The RL loop"
+    color: cyan
+    say: "So here is the idea of reinforcement learning, in one loop."
+    nodes:
+      - {label: "State", sub: "Stock, weeks left, holiday", icon: inventory_2, color: cyan, say: "The agent looks at the state: how much stock is left, how many weeks remain, and whether it is a holiday week."}
+      - {label: "Agent", sub: "The pricing policy", icon: smart_toy, color: violet, say: "The agent is the pricing policy, a neural network."}
+      - {label: "Action", sub: "Set this week's price", icon: sell, color: yellow, say: "It takes an action: it sets this week's price."}
+      - {label: "Environment", sub: "Shoppers react, stock falls", icon: storefront, color: pink, say: "The environment, our shoppers, react to that price, and stock goes down."}
+      - {label: "Reward", sub: "Revenue earned", icon: payments, color: green, say: "And the agent gets a reward, the revenue it earned. Then the loop repeats, and the agent slowly learns which prices pay off."}
+    caption: "Learn by trial and error  ·  maximise total reward, not just this week's"
+    caption_say: "The goal is not the best price for one week. It is the most revenue over the whole season."
+
+  - type: section
+    number: "02"
+    title: "Bandits: Find the Best Price"
+    sub: "Epsilon-greedy and Thompson sampling"
+    color: cyan
+    chapter: "Multi-armed bandits"
+    say: "Let's begin with the simplest kind of reinforcement learning: the multi-armed bandit."
+
+  - type: cards
+    kicker: "Multi-armed bandits"
+    title: "Explore or exploit?"
+    chapter: "Multi-armed bandits"
+    color: cyan
+    columns: 2
+    say: "Picture a row of slot machines, one for each price. Every shopper who visits, you pull one arm, and see if they buy."
+    items:
+      - {text: "Arms = 5 price levels", sub: "70%, 80%, 90%, 100%, 110% of list", icon: tune, color: cyan, say: "Our arms are five price levels, from seventy percent to one hundred and ten percent of the list price."}
+      - {text: "Explore vs exploit", sub: "Try new prices or use the best so far?", icon: compare_arrows, color: violet, say: "The big trade off is explore versus exploit. Do you try other prices to learn more, or use the best price you know so far?"}
+      - {text: "Epsilon-greedy", sub: "Explore at random 10% of the time", icon: casino, color: pink, say: "Epsilon greedy is the simple answer: ten percent of the time pick a random price, otherwise pick the best one so far."}
+      - {text: "Thompson sampling", sub: "Sample a belief, act on it", icon: auto_graph, color: green, say: "Thompson sampling is smarter. It keeps a belief about each price, samples from it, and explores only where it is still unsure."}
+
+  - type: code
+    kicker: "Step 2 · Bandits"
+    title: "Epsilon-greedy vs Thompson sampling"
+    chapter: "Bandits in code"
+    color: cyan
+    file: code/bandits.py
+    output_file: outputs/bandits.txt
+    layout: stack
+    steps:
+      - {lines: "1-9", say: "We simulate online shoppers. The true chance that a shopper buys at each price is hidden from the agent. We run one hundred thousand visits, and repeat the experiment twenty times so luck does not decide the winner."}
+      - {lines: "12-20", say: "For every visit, the strategy chooses a price, we see if the shopper bought, and we record the regret: the revenue we lost compared to always using the best price."}
+      - {lines: "23-26", say: "Epsilon greedy: with probability ten percent explore a random price. Otherwise exploit, by picking the price with the best revenue per visit so far."}
+      - {lines: "29-31", say: "Thompson sampling: draw a plausible buy rate for each price from a Beta distribution, using wins and tries, and pick the price that looks best in that draw. Uncertain prices sometimes look great, so they get tried, and proven losers fade away."}
+      - {lines: "34-42", say: "We run both strategies, print how often each price was chosen, and the total revenue lost while learning. Then we reveal the hidden truth."}
+      - {output: true, say: "Both strategies find the right answer: ninety percent of list price earns the most, two dollars seventy five per visit, against two thirty seven at list. But Thompson sampling chose it eighty five percent of the time, and lost only four thousand seven hundred dollars while learning, about half of epsilon greedy's eight thousand seven hundred."}
+
+  - type: image
+    kicker: "Actual result"
+    title: "Thompson sampling stops wasting money"
+    chapter: "Bandit results"
+    color: cyan
+    image: code/charts/bandit_regret.png
+    say: "Here is the regret over time, from that real run."
+    notes:
+      - {text: "Epsilon-greedy keeps paying for random exploration forever", icon: trending_up, color: pink, say: "Epsilon greedy keeps exploring at random forever, so its lost revenue grows in a straight line."}
+      - {text: "Thompson explores only while unsure, then the curve flattens", icon: trending_flat, color: cyan, say: "Thompson sampling explores only while it is unsure, so its curve bends and flattens."}
+      - {text: "Bandit answer: 90% of list price", icon: sell, color: yellow, say: "But a bandit has one blind spot. It finds one best price, and ignores stock and time. That is what we fix next."}
+
+  - type: section
+    number: "03"
+    title: "MDPs: Price a Whole Season"
+    sub: "States, actions, rewards and a pricing environment"
+    color: violet
+    chapter: "Markov decision processes"
+    say: "To plan across a whole season, we need a Markov decision process."
+
+  - type: table
+    kicker: "Markov decision process"
+    title: "The holiday season as an MDP"
+    chapter: "Markov decision processes"
+    color: violet
+    columns: ["MDP part", "What it means", "RetailPulse pricing"]
+    column_colors: [muted, violet, yellow]
+    say: "An MDP has five parts. Here is what each one means for RetailPulse."
+    rows:
+      - {cells: ["State", "What the agent sees", "Weeks left, stock, forecast, holiday, price"], say: "The state is what the agent sees: weeks left, stock left, the episode eleven forecast, holiday flags, and the current price."}
+      - {cells: ["Action", "What the agent does", "Pick 1 of 5 price levels"], say: "The action is what it does: pick one of five price levels."}
+      - {cells: ["Reward", "Score for the action", "Revenue earned this week"], say: "The reward is the revenue that week."}
+      - {cells: ["Transition", "How the world changes", "Shoppers buy, stock falls"], say: "The transition is how the world changes: shoppers buy, and stock goes down."}
+      - {cells: ["Episode", "One full game", "12 weeks: ISO weeks 41 to 52"], say: "And one episode is one holiday season: twelve weeks, from October to the end of December."}
+
+  - type: code
+    kicker: "Step 3 · Environment"
+    title: "A pricing environment for one season"
+    chapter: "Pricing environment"
+    color: violet
+    file: code/pricing_env.py
+    steps:
+      - {lines: "1-11", say: "Here is our environment. Five price levels, a twelve week calendar with Black Friday and Christmas weeks, and a hidden willingness to pay curve. It is the same shopper model the bandit used."}
+      - {lines: "14-21", say: "Base demand and list price come from the Gold table. Holiday weeks sell sixty percent more. We buy twenty five percent more stock than list price demand, so some markdown is needed."}
+      - {lines: "23-29", say: "Each season starts at list price, with full stock, and a random market mood that the agent cannot see. Some seasons are hot, some are slow."}
+      - {lines: "31-39", say: "The state is seven numbers: time left, stock left, stock compared to the forecast from episode eleven, this week and next week's holiday flags, the current price, and how last week sold against expectation."}
+      - {lines: "41-43", say: "The mask is our first safety rule. Prices can only move one level per week, so shoppers never see wild jumps."}
+      - {lines: "45-53", say: "And the step function: shoppers buy, stock falls, and the reward is the revenue earned, as a share of the season's stock value."}
+
+  - type: section
+    number: "04"
+    title: "PPO in PyTorch and TensorFlow"
+    sub: "Proximal Policy Optimization, step by step"
+    color: torch
+    chapter: "PPO explained"
+    say: "Now let's train an agent to play this season well, with PPO."
+
+  - type: cards
+    kicker: "Proximal Policy Optimization"
+    title: "PPO in four ideas"
+    chapter: "PPO explained"
+    color: torch
+    columns: 2
+    say: "PPO is the workhorse of modern reinforcement learning. It is even used to fine tune large language models. It rests on four ideas."
+    items:
+      - {text: "Actor: chooses the price", sub: "Outputs a probability for each price", icon: smart_toy, color: torch, say: "The actor is a network that gives a probability for each price."}
+      - {text: "Critic: predicts future revenue", sub: "A baseline for judging actions", icon: query_stats, color: tf, say: "The critic predicts how much revenue is still to come, from this state."}
+      - {text: "Advantage: better than expected?", sub: "GAE compares reward with the critic", icon: insights, color: cyan, say: "The advantage says whether an action did better or worse than the critic expected."}
+      - {text: "Clipped update: small, safe steps", sub: "Never move the policy too far at once", icon: lock, color: green, say: "And the clipped update keeps every learning step small, so the policy never changes too much at once. That is the proximal in PPO."}
+
+  - type: code
+    kicker: "Step 4 · Shared PPO pieces"
+    title: "Collect a season, then score each action"
+    chapter: "Rollouts and advantages"
+    color: cyan
+    file: code/ppo_common.py
+    steps:
+      - {lines: "5-17", say: "These pieces are plain NumPy, shared by both frameworks. Rollout plays one full season, in two hundred and fifty six parallel stores at once, and records every state, mask, action, log probability, value and reward."}
+      - {lines: "20-27", say: "Then generalized advantage estimation walks backwards through the season, and measures how much better each action turned out than the critic expected."}
+      - {lines: "28-33", say: "We flatten the weeks and stores into one batch, and normalise the advantages so learning is stable."}
+
+  - type: code_compare
+    kicker: "Step 5 · Actor, critic and PPO update"
+    title: "Same PPO, two frameworks"
+    chapter: "PPO in PyTorch vs Keras"
+    color: torch
+    left: {file: code/ppo_torch.py, label: "PyTorch"}
+    right: {file: code/ppo_keras.py, label: "TensorFlow / Keras"}
+    say: "Here is the same PPO agent, in PyTorch on the left, and TensorFlow with Keras on the right."
+    steps:
+      - {side: left, lines: "7-16", say: "In PyTorch, the actor and the critic are small multi layer networks: seven inputs, two hidden layers of sixty four, and five or one outputs."}
+      - {side: right, lines: "12-21", say: "In Keras, the same networks are built with Sequential and Dense layers."}
+      - {side: left, lines: "18-20", say: "Here is safety again. Prices that are not allowed get a logit of minus one billion, so their probability becomes zero. PyTorch uses masked fill."}
+      - {side: right, lines: "23-24", say: "TensorFlow does the same with tf dot where."}
+      - {side: left, lines: "22-28", say: "To act, we sample a price while training, or take the most likely price when we deploy."}
+      - {side: right, lines: "26-33", say: "Keras uses argmax and random categorical, for exactly the same two modes."}
+      - {side: left, lines: "31-45", say: "The PPO update. The ratio compares the new policy with the old one. We clip it to between point eight and one point two, take the smaller objective, add the critic's error and a small entropy bonus, and step the optimizer."}
+      - {side: right, lines: "36-60", say: "In TensorFlow, the same loss is written inside a GradientTape, compiled with tf dot function, and applied over mini batches. Line for line, the two are the same algorithm."}
+
+  - type: code
+    kicker: "Step 6 · Train"
+    title: "Train PPO in both frameworks"
+    chapter: "Training PPO"
+    color: green
+    file: code/train_ppo.py
+    output_file: outputs/train_ppo.txt
+    layout: stack
+    steps:
+      - {lines: "1-11", say: "We import both agents, and read base demand and list price from the Gold table."}
+      - {lines: "14-23", say: "One training iteration plays two hundred and fifty six seasons, computes advantages, updates the policy, and records the average revenue per season in dollars."}
+      - {lines: "26-34", say: "We train the PyTorch agent and the Keras agent for one hundred and fifty iterations each, and save both models."}
+      - {lines: "36-40", say: "And, as an experiment, a third agent with no price step limit, so we can measure what safety costs."}
+      - {output: true, say: "Watch the revenue climb. The PyTorch agent starts at one point three three million dollars per season, playing random prices, and reaches about one point six million. Keras learns the same way. And it all trains in under a minute on a laptop CPU."}
+
+  - type: image
+    kicker: "Actual result"
+    title: "Both frameworks learn the same policy"
+    chapter: "Training PPO"
+    color: green
+    image: code/charts/ppo_learning.png
+    say: "Here are the learning curves from that run."
+    notes:
+      - {text: "Fast climb in the first 30 iterations", icon: rocket_launch, color: green, say: "Both agents improve fast in the first thirty iterations."}
+      - {text: "PyTorch and Keras land at about $1.6M", icon: compare_arrows, color: tf, say: "And both settle at about one point six million dollars per season. Same algorithm, same result."}
+      - {text: "Training uses random exploration, so the curve is noisy", icon: casino, color: cyan, say: "The curve is noisy because the agent still explores while training, and every batch has different market moods."}
+
+  - type: section
+    number: "05"
+    title: "Safety and Results"
+    sub: "Guardrails, then a test on unseen seasons"
+    color: green
+    chapter: "Safety constraints"
+    say: "Before any pricing agent touches real customers, it needs guardrails."
+
+  - type: cards
+    kicker: "Safety constraints"
+    title: "Guardrails for an AI that sets prices"
+    chapter: "Safety constraints"
+    color: green
+    columns: 2
+    say: "These are the safety rules in our pricing agent."
+    items:
+      - {text: "Price band: 70% to 110% of list", sub: "Protects margin and customer trust", icon: straighten, color: green, say: "A price band. The agent can only choose between seventy and one hundred and ten percent of list, so no loss making prices, and no price gouging."}
+      - {text: "Max one step per week", sub: "Action mask, enforced inside the model", icon: stairs, color: cyan, say: "Prices move at most one step per week. The action mask enforces this inside the model, so it cannot be broken."}
+      - {text: "No personal data in the state", sub: "Same price for every shopper", icon: person_off, color: violet, say: "No personal data in the state. Every shopper sees the same price, so the policy cannot discriminate."}
+      - {text: "Test offline, then human approval", sub: "Simulate first, monitor in production", icon: verified_user, color: yellow, say: "And we test offline on unseen seasons first, with a human approving the policy before it goes live, and monitoring after."}
+
+  - type: code
+    kicker: "Step 7 · Evaluate"
+    title: "Test on 2,000 unseen seasons"
+    chapter: "Results on unseen seasons"
+    color: yellow
+    file: code/evaluate.py
+    output_file: outputs/evaluate.txt
+    layout: stack
+    steps:
+      - {lines: "12-15", say: "We load the saved PyTorch and Keras policies, and the agent with no step limit."}
+      - {lines: "18-24", say: "We compare them with two simple strategies: keep the list price, as RetailPulse does today, or move to the bandit's ninety percent price."}
+      - {lines: "27-36", say: "Each strategy plays two thousand new seasons, with a random seed the agents have never seen, and we measure revenue, how much stock was sold, and big price jumps."}
+      - {lines: "39-49", say: "Then we print the comparison, and the PPO prices for one example season."}
+      - {output: true, say: "Here are the real results. List price earns one point four six million dollars per season. The bandit price adds five point four percent. PPO in PyTorch adds nine point five percent, and Keras nine point two. Both sell ninety two percent of the stock, instead of seventy nine. And the agent without the step limit earns no more, but makes big price jumps. Safety cost us almost nothing."}
+
+  - type: image
+    kicker: "Actual result"
+    title: "PPO beats list price by 9.5%"
+    chapter: "Results on unseen seasons"
+    color: yellow
+    image: code/charts/revenue_compare.png
+    say: "Side by side, on two thousand unseen seasons."
+    notes:
+      - {text: "+$139K per season vs list price", icon: savings, color: green, say: "PPO earns about one hundred and thirty nine thousand dollars more per season, for one category."}
+      - {text: "PyTorch and Keras within 0.3%", icon: compare_arrows, color: tf, say: "PyTorch and Keras are within a third of a percent of each other."}
+      - {text: "Safety limit costs almost nothing", icon: health_and_safety, color: pink, say: "And the safe agent earns the same as the one with no limit."}
+
+  - type: image
+    kicker: "Inside the policy"
+    title: "What did the agent learn?"
+    chapter: "The learned pricing policy"
+    color: violet
+    image: code/charts/policy_season.png
+    say: "So what did the agent actually learn? Here are its prices for one season."
+    notes:
+      - {text: "Weeks 41-49: hold 90% to keep stock moving", icon: sell, color: cyan, say: "It moves to ninety percent of list early, and holds it to keep stock moving."}
+      - {text: "Weeks 50-51: back to list price as stock gets scarce", icon: trending_up, color: green, say: "Near Christmas, when demand is high and stock is getting scarce, it goes back to full price."}
+      - {text: "Week 52: step down again to clear the last units", icon: inventory_2, color: yellow, say: "And in the final week, it steps down again to clear what is left. That is a real markdown strategy, learned from rewards alone."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "Dynamic pricing for RetailPulse"
+    chapter: "Results summary"
+    color: yellow
+    say: "So, here is what reinforcement learning did for RetailPulse Electronics."
+    items:
+      - {value: "+9.5", unit: "%", label: "More revenue per season", sub: "PPO vs list price, 2,000 unseen seasons", icon: trending_up, color: green, say: "Nine and a half percent more revenue per season."}
+      - {value: "92", unit: "%", label: "Stock sold", sub: "vs 79% at list price", icon: inventory_2, color: cyan, say: "Ninety two percent of stock sold, instead of seventy nine."}
+      - {value: "46", unit: "%", label: "Less money lost learning", sub: "Thompson vs epsilon-greedy", icon: casino, color: violet, say: "Thompson sampling lost forty six percent less money while learning than epsilon greedy."}
+      - {value: "0", label: "Safety rule breaks", sub: "Price band + one step per week", icon: verified_user, color: yellow, say: "And zero safety rule breaks, by design."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Pricing is a sequential decision: business question B7", say: "Pricing is a sequential decision problem, and it answers business question B7."}
+      - {text: "Bandits: Thompson sampling beats epsilon-greedy", say: "Bandits learn the best price by experimenting, and Thompson sampling wastes less money than epsilon greedy."}
+      - {text: "MDP + pricing environment built from Gold data", say: "We modelled a holiday season as an MDP, and built a pricing environment from Gold data."}
+      - {text: "PPO in PyTorch and Keras: +9.5% revenue", say: "We trained PPO in PyTorch and in Keras, and gained nine and a half percent revenue on unseen seasons."}
+      - {text: "Safety: price band, step limit, no personal data", say: "And we built in safety: a price band, a step limit, and no personal data."}
+    handoff: "A safe pricing policy, saved in PyTorch and Keras"
+    handoff_say: "You now have a safe pricing policy, saved in both frameworks, ready for MLOps and the prediction app later in the series. In episode seventeen, we move to generative AI: large language models, retrieval, fine tuning and agents."
+
+thumbnail:
+  lines: ["AI THAT SETS", "*PRICES* (+9.5%)"]
+  chips: [["EP 16 · RL", [167, 139, 250]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Can an AI set prices better than a fixed price tag?"
+    - "We trained a reinforcement learning agent, with PPO, on a retail holiday season."
+    - "First, bandits found the best single price. Then PPO learned when to discount, and when not to."
+    - "Result: nine and a half percent more revenue, with safety rules built in. In PyTorch and TensorFlow."
+    - "Episode sixteen is live. Subscribe for the full series!"
+  points:
+    - "Bandits: epsilon-greedy vs Thompson"
+    - "Pricing season as an MDP"
+    - "PPO in PyTorch + TensorFlow"
+    - "+9.5% revenue, safely"
+
+youtube:
+  title: "Reinforcement Learning for Dynamic Pricing: Bandits, MDPs & PPO in PyTorch + TensorFlow | ML From Scratch Ep 16"
+  hook: "Can an AI set better prices than a fixed price tag? In episode 16 we turn RetailPulse's demand forecast into pricing decisions: multi-armed bandits (epsilon-greedy vs Thompson sampling), a holiday-season MDP and pricing environment, and a PPO agent built in both PyTorch and TensorFlow/Keras, with safety constraints. Result on 2,000 unseen seasons: +9.5% revenue."
+  tags: ["reinforcement learning tutorial", "dynamic pricing", "ppo pytorch", "ppo tensorflow", "multi armed bandit", "thompson sampling", "epsilon greedy", "markov decision process", "reinforcement learning python", "pricing optimization", "pytorch tutorial", "tensorflow tutorial", "machine learning course"]
+  hashtags: ["#ReinforcementLearning", "#MachineLearning", "#PyTorch", "#TensorFlow", "#Python", "#DynamicPricing"]
+  pinned_comment: "Episode 16 of 20 is live! Would you let an AI set prices in your business? What guardrail would you add first? Tell me below. Code is linked in the description."

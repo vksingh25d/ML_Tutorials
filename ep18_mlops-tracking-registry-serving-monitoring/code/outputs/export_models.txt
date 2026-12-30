@@ -1,0 +1,5 @@
+exported: ['churn_mlp.onnx', 'churn_mlp_keras.keras', 'churn_mlp_torch.pt', 'tf_serving']
+rows scored          : 53,610
+max |torch - onnx|   : 1.79e-07
+torch  latency       :  434.7 ms
+onnx   latency       :   73.0 ms

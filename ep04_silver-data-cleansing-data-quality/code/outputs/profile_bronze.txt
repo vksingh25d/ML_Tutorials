@@ -1,0 +1,15 @@
+bronze.customers       101,000 rows
+bronze.products          5,000 rows
+bronze.stores              200 rows
+bronze.transactions  2,000,000 rows
+bronze.clickstream     500,000 rows
+bronze.reviews         100,000 rows
+-- one pass over transactions --
+null unit_price:   5000
+negative quantity: 5000
+currencies:        ['EUR', 'GBP', 'INR', 'USD']
+event_ts type:     timestamp_ntz
+-- customers / stores --
+duplicate customers: 1000
+null age:            2023
+stores.store_id type: string

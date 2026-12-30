@@ -1,0 +1,9 @@
+Transactions: 2,000,000 rows
+Customers:    101,000 rows
+ order_id  customer_id  sku_id  store_id            event_ts  quantity currency  unit_price
+   264128        72660    3421        57 2023-10-01 01:59:47         2      USD       27.59
+   504245        15617    3939       126 2023-04-02 00:18:35         4      EUR       18.87
+   340479        98174    3071        43 2024-05-30 08:59:33         1      INR        9.98
+Negative quantities: 5000
+Missing prices:      5000
+Duplicate customers: 1000

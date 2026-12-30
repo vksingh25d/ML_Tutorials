@@ -1,0 +1,4 @@
+mlflow==3.19.0
+keras==3.16.0
+numpy==2.3.5
+tensorflow==2.22.1

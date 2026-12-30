@@ -1,0 +1,5 @@
+Spark rows: 45,407 | partitions: 1
+Shards written: 8
+  part-00000...  0.14 MB
+  part-00001...  0.14 MB
+  part-00002...  0.14 MB

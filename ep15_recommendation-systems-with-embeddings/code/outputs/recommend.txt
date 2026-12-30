@@ -1,0 +1,26 @@
+Customer 32 - last 5 of 5 interactions:
+  SKU 4209  Books        $  19.92
+  SKU 4807  Books        $  11.31
+  SKU 2801  Fashion      $  14.70
+  SKU  586  Books        $  19.04
+  SKU   62  Books        $  39.25
+Top 5 picks (two-tower, TensorFlow):
+  SKU 3879  Books        $  22.94
+  SKU 2874  Books        $  23.93
+  SKU 4897  Books        $  10.00
+  SKU  381  Books        $  14.59   <- engaged in Q4
+  SKU  818  Books        $  10.84
+
+New gold-tier shopper in Japan (cold start):
+  SKU 4536  Sports       $  42.63
+  SKU 2122  Home         $  20.44
+  SKU 4219  Electronics  $  58.50
+  SKU 1006  Beauty       $  30.18
+  SKU 2435  Home         $ 103.78
+
+SKUs closest to SKU 3879:
+  SKU 4165  Books        $  25.14
+  SKU  879  Books        $  22.01
+  SKU 2874  Books        $  23.93
+  SKU 3278  Books        $  25.70
+  SKU 1331  Books        $  26.88

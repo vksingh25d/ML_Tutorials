@@ -1,0 +1,643 @@
+1
+00:00:01,000 --> 00:00:05,720
+Welcome to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas.
+
+2
+00:00:06,170 --> 00:00:10,118
+This is episode one: The Business Case, From Petabytes to Predictions.
+
+3
+00:00:11,933 --> 00:00:13,776
+Here is the overview of this episode.
+
+4
+00:00:14,226 --> 00:00:18,967
+First, you will meet RetailPulse, the company we will build machine learning for,
+
+5
+00:00:18,967 --> 00:00:20,548
+across all twenty episodes.
+
+6
+00:00:20,998 --> 00:00:25,027
+Second, we will look at its data: structured tables, click events,
+
+7
+00:00:25,027 --> 00:00:29,057
+customer reviews and product images, and all the mess inside them.
+
+8
+00:00:29,507 --> 00:00:33,719
+Third, you will see the complete journey we will follow, from raw data,
+
+9
+00:00:33,719 --> 00:00:37,338
+to clean gold data, to models that predict on brand new data.
+
+10
+00:00:37,788 --> 00:00:42,430
+And finally, you will write and run your first PyTorch and TensorFlow code,
+
+11
+00:00:42,430 --> 00:00:45,400
+on a two million row sample of RetailPulse data.
+
+12
+00:00:46,933 --> 00:00:50,141
+And here is the purpose. Why start with a business case,
+
+13
+00:00:50,141 --> 00:00:52,318
+instead of jumping straight into code?
+
+14
+00:00:52,768 --> 00:00:56,602
+Because real machine learning always starts with a business problem,
+
+15
+00:00:56,602 --> 00:00:57,842
+not with an algorithm.
+
+16
+00:00:58,292 --> 00:01:01,656
+Because one connected story makes every topic easier.
+
+17
+00:01:01,656 --> 00:01:05,656
+Each episode builds on the one before, so nothing feels random.
+
+18
+00:01:06,106 --> 00:01:10,885
+And because you will leave this video with a working setup and real data on your
+
+19
+00:01:10,885 --> 00:01:12,737
+machine, ready for episode two.
+
+20
+00:01:14,266 --> 00:01:15,913
+Let's begin with the business case.
+
+21
+00:01:17,433 --> 00:01:21,293
+RetailPulse is a fictional, but realistic, global retailer.
+
+22
+00:01:21,293 --> 00:01:25,285
+It sells in physical stores, on the web, and in a mobile app.
+
+23
+00:01:25,735 --> 00:01:27,809
+It runs two thousand four hundred stores,
+
+24
+00:01:28,259 --> 00:01:30,922
+serves one hundred and eighty million customers,
+
+25
+00:01:31,372 --> 00:01:32,472
+in thirty countries.
+
+26
+00:01:32,922 --> 00:01:36,867
+And it has collected about two point one petabytes of raw data.
+
+27
+00:01:36,867 --> 00:01:41,377
+A petabyte is a thousand terabytes, which is far too big for one laptop.
+
+28
+00:01:41,377 --> 00:01:44,133
+That is exactly why we need the right tools.
+
+29
+00:01:45,633 --> 00:01:47,879
+Let's see where all that data comes from.
+
+30
+00:01:47,879 --> 00:01:51,878
+Every source has a different format and a different machine learning use.
+
+31
+00:01:52,328 --> 00:01:56,282
+Clickstream events from the website and app are the biggest source,
+
+32
+00:01:56,282 --> 00:01:58,524
+about one point two petabytes of JSON.
+
+33
+00:01:58,974 --> 00:02:03,133
+Product and warehouse images add five hundred and twenty terabytes.
+
+34
+00:02:03,133 --> 00:02:06,050
+That is unstructured data, for computer vision.
+
+35
+00:02:06,500 --> 00:02:09,097
+Transactions, from tills and online orders,
+
+36
+00:02:09,097 --> 00:02:12,297
+are a hundred and eighty terabytes of Parquet tables.
+
+37
+00:02:12,747 --> 00:02:17,416
+Then come sensor streams, and customer chats and reviews, which are free text:
+
+38
+00:02:17,416 --> 00:02:19,811
+perfect for natural language processing.
+
+39
+00:02:20,261 --> 00:02:24,338
+Finally, small reference tables, like customers, products and stores,
+
+40
+00:02:24,338 --> 00:02:25,756
+tie everything together.
+
+41
+00:02:27,266 --> 00:02:29,400
+So what does the business actually want?
+
+42
+00:02:29,400 --> 00:02:32,067
+These eight questions will drive the whole series.
+
+43
+00:02:32,517 --> 00:02:35,720
+Which customers are about to leave? That is churn prediction.
+
+44
+00:02:36,170 --> 00:02:39,432
+How much will each store sell next week? That is forecasting.
+
+45
+00:02:39,882 --> 00:02:44,562
+What are customers saying in reviews and chats? That is natural language processing.
+
+46
+00:02:45,012 --> 00:02:48,608
+Is this product in the photo damaged? That is computer vision.
+
+47
+00:02:49,058 --> 00:02:50,813
+What should we recommend to each shopper?
+
+48
+00:02:51,263 --> 00:02:55,348
+Which groups of similar customers exist, and which events look suspicious?
+
+49
+00:02:55,798 --> 00:02:58,705
+What price should we set? That is reinforcement learning.
+
+50
+00:02:59,155 --> 00:03:03,905
+And can an AI assistant answer staff questions from company documents?
+
+51
+00:03:03,905 --> 00:03:05,398
+That is generative AI.
+
+52
+00:03:06,900 --> 00:03:11,231
+To answer those questions, we will build one pipeline, step by step.
+
+53
+00:03:11,231 --> 00:03:15,562
+It follows the medallion architecture used by modern data platforms.
+
+54
+00:03:16,012 --> 00:03:17,818
+Raw data lands from every source.
+
+55
+00:03:18,268 --> 00:03:22,714
+The Bronze layer stores it exactly as it arrived, so we never lose anything.
+
+56
+00:03:23,164 --> 00:03:28,253
+The Silver layer is cleaned: duplicates removed, types fixed, bad values handled.
+
+57
+00:03:28,703 --> 00:03:32,641
+The Gold layer holds business-ready features, the fuel for our models.
+
+58
+00:03:33,091 --> 00:03:36,109
+Then we train models, in both PyTorch and TensorFlow.
+
+59
+00:03:36,558 --> 00:03:40,387
+And finally, we serve them in an app that predicts on brand new data.
+
+60
+00:03:40,837 --> 00:03:45,185
+At petabyte scale this runs on PySpark and Delta Lake. On your laptop,
+
+61
+00:03:45,185 --> 00:03:48,353
+we use a small sample with exactly the same schema,
+
+62
+00:03:48,353 --> 00:03:52,515
+so the code you learn here is the code you would run in production.
+
+63
+00:03:54,033 --> 00:03:57,229
+Now, before we write code, what actually is machine learning?
+
+64
+00:03:58,733 --> 00:04:03,246
+In traditional programming, you write the rules yourself. In machine learning,
+
+65
+00:04:03,246 --> 00:04:06,081
+you show the computer many examples with answers,
+
+66
+00:04:06,081 --> 00:04:08,106
+and it learns the rules on its own.
+
+67
+00:04:08,556 --> 00:04:11,664
+Supervised learning learns from labelled examples,
+
+68
+00:04:11,664 --> 00:04:14,646
+like past customers marked as churned or stayed.
+
+69
+00:04:15,096 --> 00:04:20,285
+Unsupervised learning finds patterns with no labels at all, like customer segments.
+
+70
+00:04:20,735 --> 00:04:25,089
+Reinforcement learning learns by trial and error, collecting rewards,
+
+71
+00:04:25,089 --> 00:04:26,351
+like testing prices.
+
+72
+00:04:26,801 --> 00:04:31,066
+And self-supervised learning, the engine behind large language models,
+
+73
+00:04:31,066 --> 00:04:35,027
+learns from raw text and images by predicting the missing pieces.
+
+74
+00:04:36,533 --> 00:04:39,596
+Every project in this series follows the same six steps.
+
+75
+00:04:40,046 --> 00:04:41,048
+Collect the data.
+
+76
+00:04:41,498 --> 00:04:42,145
+Clean it.
+
+77
+00:04:42,595 --> 00:04:46,372
+Turn it into features, which are just numbers a model understands.
+
+78
+00:04:46,822 --> 00:04:50,647
+Train a model, which means adjusting its numbers to reduce mistakes.
+
+79
+00:04:51,097 --> 00:04:53,944
+Evaluate it honestly, on data it has never seen.
+
+80
+00:04:54,394 --> 00:04:57,272
+And then predict on new data, and keep monitoring it.
+
+81
+00:04:58,800 --> 00:05:02,206
+We will use the two most popular deep learning frameworks,
+
+82
+00:05:02,206 --> 00:05:03,850
+and show every idea in both.
+
+83
+00:05:04,300 --> 00:05:07,236
+PyTorch comes from Meta, and TensorFlow from Google.
+
+84
+00:05:07,686 --> 00:05:12,580
+PyTorch feels like plain Python, and you write the training loop yourself.
+
+85
+00:05:12,580 --> 00:05:16,482
+TensorFlow's Keras API gives you a ready made fit function.
+
+86
+00:05:16,932 --> 00:05:20,279
+PyTorch dominates research and large language models,
+
+87
+00:05:20,279 --> 00:05:24,259
+while TensorFlow is strong in production and on mobile devices.
+
+88
+00:05:24,709 --> 00:05:27,993
+But the core idea is the same. Both are built on tensors,
+
+89
+00:05:27,993 --> 00:05:29,779
+which we will meet in a moment.
+
+90
+00:05:31,300 --> 00:05:32,926
+Enough theory. Let's write some code.
+
+91
+00:05:34,433 --> 00:05:39,966
+First, install PyTorch, TensorFlow and pandas with pip. Then, in a new file,
+
+92
+00:05:39,966 --> 00:05:44,407
+import the libraries. torch is PyTorch, and tf is TensorFlow.
+
+93
+00:05:44,857 --> 00:05:48,024
+We print the Python version, and the version of each framework.
+
+94
+00:05:48,474 --> 00:05:51,741
+Then we ask each framework whether it can see a GPU,
+
+95
+00:05:51,741 --> 00:05:54,757
+a graphics card that makes training much faster.
+
+96
+00:05:55,206 --> 00:06:00,673
+And here is the real output. Python three point twelve, PyTorch two point sixteen,
+
+97
+00:06:00,673 --> 00:06:05,806
+and TensorFlow two point twenty two. No GPU on this machine, and that's fine.
+
+98
+00:06:05,806 --> 00:06:09,606
+Everything in the early episodes runs on a normal laptop.
+
+99
+00:06:11,133 --> 00:06:14,511
+Now, your first tensor. A tensor is just a grid of numbers,
+
+100
+00:06:14,511 --> 00:06:17,833
+like a spreadsheet that can have any number of dimensions.
+
+101
+00:06:18,283 --> 00:06:21,240
+Here is a tiny shopping basket: three order lines,
+
+102
+00:06:21,240 --> 00:06:23,487
+each with a quantity and a unit price.
+
+103
+00:06:23,937 --> 00:06:27,527
+torch dot tensor turns it into a PyTorch tensor,
+
+104
+00:06:27,527 --> 00:06:33,210
+and tf dot constant turns it into a TensorFlow tensor. Same data, same idea.
+
+105
+00:06:33,660 --> 00:06:37,213
+Both have the shape three by two, three rows and two columns,
+
+106
+00:06:37,213 --> 00:06:39,076
+stored as thirty two bit floats.
+
+107
+00:06:39,526 --> 00:06:44,741
+Now we multiply the quantity column by the price column, to get each line's total.
+
+108
+00:06:44,741 --> 00:06:48,430
+Notice the slicing syntax is identical in both frameworks.
+
+109
+00:06:48,880 --> 00:06:51,003
+And we add it up, to get the basket value.
+
+110
+00:06:51,453 --> 00:06:56,259
+Run it, and both frameworks agree: the line totals are thirty nine ninety eight,
+
+111
+00:06:56,259 --> 00:06:58,181
+five forty nine, and thirty six,
+
+112
+00:06:58,181 --> 00:07:03,107
+so the basket is worth eighty one dollars forty seven. Every model in this series,
+
+113
+00:07:03,107 --> 00:07:06,591
+no matter how big, is built from operations like this one.
+
+114
+00:07:08,100 --> 00:07:12,808
+Now let's get real data. Our project includes a RetailPulse data generator.
+
+115
+00:07:12,808 --> 00:07:17,266
+It creates the same tables as the two petabyte estate, at laptop scale,
+
+116
+00:07:17,266 --> 00:07:22,037
+with a fixed random seed of forty two, so you get exactly the numbers I get.
+
+117
+00:07:22,487 --> 00:07:26,244
+We load the transactions and customers into pandas data frames.
+
+118
+00:07:26,694 --> 00:07:29,967
+Print how many rows we have, and the first three transactions.
+
+119
+00:07:30,417 --> 00:07:35,452
+And then we count a few problems on purpose: negative quantities, missing prices,
+
+120
+00:07:35,452 --> 00:07:38,622
+and duplicate customers. Real data is always messy.
+
+121
+00:07:39,072 --> 00:07:44,132
+Two million transactions and a hundred and one thousand customer records. And look:
+
+122
+00:07:44,132 --> 00:07:48,033
+five thousand negative quantities, five thousand missing prices,
+
+123
+00:07:48,033 --> 00:07:52,423
+and a thousand duplicate customers. If we trained a model on this as is,
+
+124
+00:07:52,423 --> 00:07:53,825
+it would learn garbage.
+
+125
+00:07:55,333 --> 00:07:58,236
+So here's what our very first look at the data tells us.
+
+126
+00:07:58,686 --> 00:08:01,259
+Two million transactions loaded in seconds,
+
+127
+00:08:01,259 --> 00:08:05,267
+with the same schema as the full hundred and eighty terabyte table.
+
+128
+00:08:05,717 --> 00:08:07,571
+Five thousand negative quantities.
+
+129
+00:08:08,021 --> 00:08:09,613
+Five thousand missing prices.
+
+130
+00:08:10,063 --> 00:08:12,306
+And a thousand duplicate customers.
+
+131
+00:08:12,306 --> 00:08:16,664
+Fixing all of these is the job of the Silver layer, in episode four.
+
+132
+00:08:18,166 --> 00:08:22,674
+Here is the full roadmap. Twenty episodes, all connected through RetailPulse.
+
+133
+00:08:23,124 --> 00:08:26,994
+We start with foundations: this business case, and then tensors,
+
+134
+00:08:26,994 --> 00:08:28,808
+autograd and gradient descent.
+
+135
+00:08:29,258 --> 00:08:34,411
+Then data engineering at scale, with PySpark: Bronze ingestion, Silver cleansing,
+
+136
+00:08:34,411 --> 00:08:35,556
+and Gold features.
+
+137
+00:08:36,006 --> 00:08:39,519
+Then the core of machine learning: a classical baseline,
+
+138
+00:08:39,519 --> 00:08:44,349
+then the same neural network in PyTorch and in TensorFlow, training at scale,
+
+139
+00:08:44,349 --> 00:08:46,293
+and tuning with explainable AI.
+
+140
+00:08:46,743 --> 00:08:51,238
+Then forecasting, unstructured text and images, unsupervised learning,
+
+141
+00:08:51,238 --> 00:08:55,990
+recommendations, reinforcement learning, and generative AI with retrieval,
+
+142
+00:08:55,990 --> 00:08:57,467
+fine tuning and agents.
+
+143
+00:08:57,917 --> 00:09:02,755
+And we finish in production: MLOps, a prediction app running on brand new data,
+
+144
+00:09:02,755 --> 00:09:05,266
+and the latest trends, with your roadmap.
+
+145
+00:09:05,716 --> 00:09:08,938
+Every episode starts exactly where the previous one ends.
+
+146
+00:09:10,466 --> 00:09:12,239
+Let's recap what we covered today.
+
+147
+00:09:12,689 --> 00:09:16,012
+We met RetailPulse and its two point one petabytes of data.
+
+148
+00:09:16,462 --> 00:09:19,884
+We turned eight business questions into machine learning problems.
+
+149
+00:09:20,334 --> 00:09:24,951
+We mapped the journey from raw data to Bronze, Silver, Gold, models and an app.
+
+150
+00:09:25,401 --> 00:09:28,730
+We created our first tensors in PyTorch and TensorFlow.
+
+151
+00:09:29,180 --> 00:09:32,967
+And we generated a two million row sample, and found its problems.
+
+152
+00:09:33,417 --> 00:09:38,511
+You now have a working setup and the RetailPulse data on disk. In episode two,
+
+153
+00:09:38,511 --> 00:09:40,732
+we'll go inside tensors: autograd,
+
+154
+00:09:40,732 --> 00:09:44,259
+and how gradient descent actually makes a model learn.
+
+155
+00:09:45,766 --> 00:09:49,257
+Thanks for watching! If this episode helped you, hit the like button.
+
+156
+00:09:49,707 --> 00:09:52,083
+Subscribe to the channel and tap the bell,
+
+157
+00:09:52,083 --> 00:09:55,591
+so you never miss an episode of Machine Learning From Scratch.
+
+158
+00:09:56,041 --> 00:09:58,400
+Tell me in the comments what you want to build,
+
+159
+00:09:58,400 --> 00:10:02,064
+and share this video with a friend who is starting with machine learning.
+
+160
+00:10:02,514 --> 00:10:06,291
+All the code from today is linked in the description. Keep learning,
+
+161
+00:10:06,291 --> 00:10:08,235
+and I will see you in the next one.

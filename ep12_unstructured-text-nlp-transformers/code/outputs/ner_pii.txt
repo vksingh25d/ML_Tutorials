@@ -1,0 +1,4 @@
+entities: [('Tom Rossi', 'PER', 1.0), ('Berlin', 'LOC', 1.0)]
+before: Hi, this is Tom Rossi from Berlin. The charger arrived broken, the box was crushed. Call me on [PHONE].
+after:  Hi, this is [PER] from [LOC]. The charger arrived broken, the box was crushed. Call me on [PHONE].
+chats redacted: 300   first names left: 0

@@ -1,0 +1,979 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:11,039
+This is episode fourteen: Unsupervised and Self-Supervised Learning.
+
+4
+00:00:11,039 --> 00:00:12,624
+Learning without labels.
+
+5
+00:00:14,433 --> 00:00:19,715
+Here is the overview. In episode thirteen, our models learned to see product photos.
+
+6
+00:00:19,715 --> 00:00:23,615
+Today we go back to the Gold customer table from episode five,
+
+7
+00:00:23,615 --> 00:00:26,507
+and learn from data that has no labels at all.
+
+8
+00:00:26,957 --> 00:00:27,329
+First,
+
+9
+00:00:27,329 --> 00:00:32,532
+we scale the customer features and look at them in two dimensions with PCA and UMAP.
+
+10
+00:00:32,982 --> 00:00:36,371
+Then we let K-Means discover customer segments on its own.
+
+11
+00:00:36,821 --> 00:00:40,602
+Next, we build an autoencoder in both PyTorch and Keras,
+
+12
+00:00:40,602 --> 00:00:43,437
+and use it to flag suspicious order lines.
+
+13
+00:00:43,887 --> 00:00:48,880
+Then we meet self-supervised learning, the idea behind modern foundation models,
+
+14
+00:00:48,880 --> 00:00:52,250
+and train customer embeddings with a contrastive loss.
+
+15
+00:00:52,700 --> 00:00:55,227
+Finally, we run the same ideas on Spark,
+
+16
+00:00:55,227 --> 00:00:59,143
+so they scale to all one hundred and eighty million customers.
+
+17
+00:01:00,666 --> 00:01:03,381
+And here is the purpose. Why learn without labels?
+
+18
+00:01:03,831 --> 00:01:08,320
+This episode answers business question B six. Which customers look alike,
+
+19
+00:01:08,320 --> 00:01:10,349
+and which orders look fraudulent?
+
+20
+00:01:10,799 --> 00:01:14,993
+Nobody labels one hundred and eighty million customers by hand,
+
+21
+00:01:14,993 --> 00:01:19,919
+and real fraud is confirmed weeks later, if ever. Most data has no labels.
+
+22
+00:01:20,369 --> 00:01:23,210
+Segments tell marketing who to talk to and how.
+
+23
+00:01:23,210 --> 00:01:26,172
+Fraud scores stop losses before the money leaves.
+
+24
+00:01:26,622 --> 00:01:31,238
+And the embeddings we learn today become the starting point for recommendations in
+
+25
+00:01:31,238 --> 00:01:32,138
+episode fifteen.
+
+26
+00:01:33,666 --> 00:01:37,505
+Let's start with the big picture. What does it mean to learn without labels?
+
+27
+00:01:39,033 --> 00:01:40,922
+There are three ways a model can learn.
+
+28
+00:01:41,372 --> 00:01:45,753
+In supervised learning, we give the model the answers. In episode six,
+
+29
+00:01:45,753 --> 00:01:48,194
+every customer came with a churn label.
+
+30
+00:01:48,644 --> 00:01:53,900
+In unsupervised learning, there are no answers. The model finds structure by itself:
+
+31
+00:01:53,900 --> 00:01:57,278
+groups, outliers, and the main directions in the data.
+
+32
+00:01:57,728 --> 00:02:02,965
+In self-supervised learning, the data labels itself. Hide part of the input,
+
+33
+00:02:02,965 --> 00:02:08,270
+and ask the model to predict it. This is how GPT, BERT and CLIP were trained.
+
+34
+00:02:09,799 --> 00:02:13,674
+Here is today's pipeline, built on the Gold layer from episode five.
+
+35
+00:02:14,124 --> 00:02:16,265
+We start from the Gold customer features.
+
+36
+00:02:16,715 --> 00:02:19,184
+We scale them, so every feature counts equally.
+
+37
+00:02:19,634 --> 00:02:21,295
+We look at them in two dimensions.
+
+38
+00:02:21,745 --> 00:02:23,927
+K-Means turns customers into segments.
+
+39
+00:02:24,377 --> 00:02:27,171
+An autoencoder scores every order line for fraud.
+
+40
+00:02:27,621 --> 00:02:30,939
+And contrastive learning turns each customer into an embedding.
+
+41
+00:02:31,389 --> 00:02:34,405
+These three outputs are what we hand to episode fifteen.
+
+42
+00:02:35,933 --> 00:02:37,006
+We import pandas,
+
+43
+00:02:37,006 --> 00:02:41,806
+and a small helper that rebuilds the episode five Gold table from the seeded
+
+44
+00:02:41,806 --> 00:02:44,647
+RetailPulse sample, if it is not on disk yet.
+
+45
+00:02:45,097 --> 00:02:48,630
+We load gold dot customer features. One row per customer.
+
+46
+00:02:49,080 --> 00:02:52,466
+We pick the eight behaviour features, and print the mean,
+
+47
+00:02:52,466 --> 00:02:54,783
+standard deviation and maximum of each.
+
+48
+00:02:55,233 --> 00:02:59,259
+Notice what we do not use. The churn label stays aside. Today,
+
+49
+00:02:59,259 --> 00:03:00,688
+no model sees a label.
+
+50
+00:03:01,138 --> 00:03:04,551
+One hundred thousand customers. And look at the scales.
+
+51
+00:03:04,551 --> 00:03:09,765
+Tenure goes up to two thousand days, while return rate never passes zero point five.
+
+52
+00:03:09,765 --> 00:03:12,930
+That difference matters a lot, as we will see next.
+
+53
+00:03:14,433 --> 00:03:17,290
+Part two. Scaling, and seeing high dimensional data.
+
+54
+00:03:18,799 --> 00:03:20,013
+Why do we scale first?
+
+55
+00:03:20,463 --> 00:03:23,453
+Unsupervised methods compare customers by distance.
+
+56
+00:03:23,903 --> 00:03:27,992
+Without scaling, a feature measured in thousands, like tenure in days,
+
+57
+00:03:27,992 --> 00:03:30,503
+would drown out a feature like return rate.
+
+58
+00:03:30,953 --> 00:03:35,745
+StandardScaler subtracts the mean and divides by the standard deviation.
+
+59
+00:03:35,745 --> 00:03:39,672
+Now every feature has mean zero and standard deviation one.
+
+60
+00:03:41,199 --> 00:03:46,368
+We import NumPy, pandas, UMAP, and PCA and StandardScaler from scikit-learn.
+
+61
+00:03:46,818 --> 00:03:49,383
+We load the eight features and scale them.
+
+62
+00:03:49,383 --> 00:03:52,375
+Every column now has a standard deviation of one.
+
+63
+00:03:52,825 --> 00:03:56,202
+PCA finds the directions where customers differ most.
+
+64
+00:03:56,202 --> 00:03:59,451
+We print how much variance each direction explains,
+
+65
+00:03:59,451 --> 00:04:01,617
+and keep the first two for a plot.
+
+66
+00:04:02,067 --> 00:04:03,255
+UMAP is non-linear.
+
+67
+00:04:03,255 --> 00:04:07,442
+It keeps customers that are close in eight dimensions close in two.
+
+68
+00:04:07,442 --> 00:04:11,192
+We run it on twenty thousand customers, and save both views.
+
+69
+00:04:11,642 --> 00:04:16,822
+The first two PCA components explain only thirty nine percent of the variance.
+
+70
+00:04:16,822 --> 00:04:22,202
+Real customer behaviour is not a straight line, which is exactly why UMAP exists.
+
+71
+00:04:23,733 --> 00:04:26,336
+Here are the same twenty thousand customers,
+
+72
+00:04:26,336 --> 00:04:29,058
+coloured by the segments we are about to find.
+
+73
+00:04:29,508 --> 00:04:34,208
+PCA squeezes everything onto two straight axes, so the groups overlap.
+
+74
+00:04:34,658 --> 00:04:37,474
+UMAP pulls similar customers into clear islands.
+
+75
+00:04:37,924 --> 00:04:42,666
+Use these plots to explore. The real clustering happens in all eight dimensions.
+
+76
+00:04:44,166 --> 00:04:46,572
+Part three. Customer segments with K-Means.
+
+77
+00:04:48,100 --> 00:04:50,446
+K-Means is simple. It repeats four steps.
+
+78
+00:04:50,896 --> 00:04:52,324
+Pick k starting centres.
+
+79
+00:04:52,774 --> 00:04:55,110
+Assign every customer to its nearest centre.
+
+80
+00:04:55,560 --> 00:04:58,133
+Move each centre to the average of its customers.
+
+81
+00:04:58,583 --> 00:05:00,151
+Repeat until nothing changes.
+
+82
+00:05:00,601 --> 00:05:03,504
+The result is one segment label for every customer.
+
+83
+00:05:03,954 --> 00:05:08,170
+Because the start is random, we run it ten times and keep the best result.
+
+84
+00:05:09,700 --> 00:05:11,632
+We load and scale the same eight features.
+
+85
+00:05:12,082 --> 00:05:15,821
+How many segments should there be? We try k from two to seven.
+
+86
+00:05:15,821 --> 00:05:18,474
+Inertia measures how tight the clusters are.
+
+87
+00:05:18,474 --> 00:05:22,634
+Silhouette measures how cleanly they separate, from minus one to one.
+
+88
+00:05:23,084 --> 00:05:27,329
+Five gives the highest silhouette, so we fit K-Means with five segments,
+
+89
+00:05:27,329 --> 00:05:29,747
+and give every customer a segment number.
+
+90
+00:05:30,197 --> 00:05:33,537
+Then we profile each segment with readable column names.
+
+91
+00:05:33,537 --> 00:05:38,369
+We bring the churn label back only to describe the segments, never to build them.
+
+92
+00:05:38,819 --> 00:05:42,293
+And we save gold dot customer segments, our first handoff.
+
+93
+00:05:42,743 --> 00:05:47,218
+Silhouette peaks at five. Segment zero has no orders for six months.
+
+94
+00:05:47,218 --> 00:05:52,221
+Segment one orders three times in ninety days and spends almost four hundred
+
+95
+00:05:52,221 --> 00:05:57,749
+dollars. Segment four browses the app. Segment three is small, so let's look closer.
+
+96
+00:05:59,266 --> 00:06:01,154
+Here is the same k sweep as a chart.
+
+97
+00:06:01,604 --> 00:06:06,301
+Inertia always drops when you add clusters, so on its own it cannot choose k.
+
+98
+00:06:06,751 --> 00:06:09,410
+Silhouette peaks at five, so five segments it is.
+
+99
+00:06:09,860 --> 00:06:15,028
+A score of zero point two means the segments overlap. That is normal for customers,
+
+100
+00:06:15,028 --> 00:06:18,453
+and a good reminder that segments are a simplification.
+
+101
+00:06:19,966 --> 00:06:24,817
+Clusters are just numbers until we name them. Here is how the business can use them.
+
+102
+00:06:25,267 --> 00:06:28,132
+Steady buyers are almost half of all customers.
+
+103
+00:06:28,132 --> 00:06:31,241
+Keep them happy with loyalty points and cross-sell.
+
+104
+00:06:31,691 --> 00:06:36,391
+Lapsed customers have not ordered for about six months. Send a win-back offer.
+
+105
+00:06:36,841 --> 00:06:42,025
+Champions spend almost five times more. Give them early access and VIP service.
+
+106
+00:06:42,475 --> 00:06:44,999
+Browsers are active in the app this month.
+
+107
+00:06:44,999 --> 00:06:48,063
+Perfect for the recommendations of episode fifteen.
+
+108
+00:06:48,513 --> 00:06:51,450
+Returners send back six percent of their lines.
+
+109
+00:06:51,450 --> 00:06:54,511
+Better size and fit guidance can save real money.
+
+110
+00:06:56,033 --> 00:06:58,520
+Part four. Catching fraud with an autoencoder.
+
+111
+00:07:00,033 --> 00:07:04,490
+An autoencoder is a network that learns to copy its input through a narrow
+
+112
+00:07:04,490 --> 00:07:05,152
+bottleneck.
+
+113
+00:07:05,602 --> 00:07:08,221
+The input is one order line with five features.
+
+114
+00:07:08,671 --> 00:07:11,214
+The encoder squeezes it into just two numbers.
+
+115
+00:07:11,664 --> 00:07:14,251
+That tiny code can only hold the common patterns.
+
+116
+00:07:14,701 --> 00:07:17,138
+The decoder tries to rebuild the original line.
+
+117
+00:07:17,588 --> 00:07:20,754
+Normal lines rebuild well. Unusual lines do not,
+
+118
+00:07:20,754 --> 00:07:24,184
+so the reconstruction error becomes our fraud score.
+
+119
+00:07:24,634 --> 00:07:27,892
+We train on all order lines, with no fraud labels.
+
+120
+00:07:27,892 --> 00:07:32,389
+Fraud is so rare that the model simply learns what normal looks like.
+
+121
+00:07:33,900 --> 00:07:39,246
+We read the Silver transactions from episode four. Real fraud labels do not exist,
+
+122
+00:07:39,246 --> 00:07:43,549
+so to measure our detector, we plant one thousand known bad lines.
+
+123
+00:07:43,999 --> 00:07:48,952
+Four patterns, two hundred and fifty each. Bulk resale with huge quantities.
+
+124
+00:07:48,952 --> 00:07:54,360
+Price overrides far below the catalogue price. Card testing, ten lines in one hour.
+
+125
+00:07:54,360 --> 00:07:58,596
+And account takeover, with prices far above the customer's habit.
+
+126
+00:07:59,046 --> 00:08:02,400
+Then five features per line: the log amount, the quantity,
+
+127
+00:08:02,400 --> 00:08:07,199
+the price compared to the catalogue, lines from the same customer in the same hour,
+
+128
+00:08:07,199 --> 00:08:10,438
+and the amount compared to that customer's usual basket.
+
+129
+00:08:10,888 --> 00:08:13,932
+We scale everything and save gold dot fraud features.
+
+130
+00:08:14,382 --> 00:08:17,522
+About two million lines, one thousand of them planted.
+
+131
+00:08:17,522 --> 00:08:19,848
+Each pattern breaks a different feature,
+
+132
+00:08:19,848 --> 00:08:22,639
+while normal lines stay close to their averages.
+
+133
+00:08:24,166 --> 00:08:29,212
+Now the same autoencoder, side by side. PyTorch on the left, Keras on the right.
+
+134
+00:08:29,661 --> 00:08:32,938
+Both load the scaled features. No label column, anywhere.
+
+135
+00:08:33,388 --> 00:08:36,759
+In PyTorch, nn dot Sequential stacks the layers:
+
+136
+00:08:36,759 --> 00:08:42,165
+five to sixteen to two is the encoder, two to sixteen to five is the decoder.
+
+137
+00:08:42,615 --> 00:08:46,971
+Keras uses the same Sequential idea with Dense layers. Same shape,
+
+138
+00:08:46,971 --> 00:08:48,489
+same bottleneck of two.
+
+139
+00:08:48,939 --> 00:08:53,993
+PyTorch trains with an explicit loop. Notice the target is the input itself.
+
+140
+00:08:53,993 --> 00:08:58,449
+We use a Huber loss, so a few extreme lines cannot hijack training.
+
+141
+00:08:58,899 --> 00:09:02,928
+Keras hides the loop. Compile with the Huber loss, then fit X to X.
+
+142
+00:09:03,378 --> 00:09:07,023
+The anomaly score is the mean squared reconstruction error.
+
+143
+00:09:07,023 --> 00:09:09,062
+We save the model and the scores.
+
+144
+00:09:09,512 --> 00:09:14,668
+Keras does exactly the same with model dot predict, and saves a dot keras file.
+
+145
+00:09:16,200 --> 00:09:20,509
+Now, and only now, we use the planted labels, purely to grade the scores.
+
+146
+00:09:20,959 --> 00:09:22,191
+For each framework,
+
+147
+00:09:22,191 --> 00:09:26,923
+an analyst team can review the top zero point zero five percent of lines,
+
+148
+00:09:26,923 --> 00:09:31,915
+about one thousand a day. We measure A U C, precision and recall at that cut.
+
+149
+00:09:32,365 --> 00:09:36,641
+Then we check recall per fraud pattern, and save gold dot fraud scores,
+
+150
+00:09:36,641 --> 00:09:37,785
+our second handoff.
+
+151
+00:09:38,235 --> 00:09:42,218
+Both frameworks catch seventy five percent of the planted fraud,
+
+152
+00:09:42,218 --> 00:09:46,264
+and three out of four flagged lines are real fraud. Card testing,
+
+153
+00:09:46,264 --> 00:09:49,998
+price overrides and account takeovers are caught every time.
+
+154
+00:09:49,998 --> 00:09:52,301
+But bulk resale is missed completely.
+
+155
+00:09:53,833 --> 00:09:55,004
+This chart shows why.
+
+156
+00:09:55,454 --> 00:09:59,778
+Most planted fraud has an error thousands of times higher than normal lines.
+
+157
+00:10:00,228 --> 00:10:03,212
+Bulk resale is big, but internally consistent.
+
+158
+00:10:03,212 --> 00:10:07,430
+A large quantity with a matching large amount is easy to rebuild,
+
+159
+00:10:07,430 --> 00:10:08,663
+so it looks normal.
+
+160
+00:10:09,113 --> 00:10:13,696
+The lesson: an autoencoder finds what is inconsistent, not what is large.
+
+161
+00:10:13,696 --> 00:10:18,278
+In production, pair it with simple business rules and a supervised model.
+
+162
+00:10:19,800 --> 00:10:22,821
+Part five. Self-supervised and contrastive learning.
+
+163
+00:10:24,333 --> 00:10:28,945
+Self-supervised learning invents a task where the data provides its own answer.
+
+164
+00:10:29,395 --> 00:10:33,667
+Predict the next word. That is how GPT style models learn language.
+
+165
+00:10:34,117 --> 00:10:38,508
+Hide words or image patches, and predict them back. That is BERT,
+
+166
+00:10:38,508 --> 00:10:40,130
+and masked autoencoders.
+
+167
+00:10:40,580 --> 00:10:44,207
+Show two views of the same thing, and learn that they match.
+
+168
+00:10:44,207 --> 00:10:45,657
+That is SimCLR and CLIP.
+
+169
+00:10:46,107 --> 00:10:47,370
+For tables like ours,
+
+170
+00:10:47,370 --> 00:10:51,638
+SCARF makes two views of a customer by corrupting some of its features.
+
+171
+00:10:51,638 --> 00:10:53,261
+That is what we build next.
+
+172
+00:10:54,766 --> 00:10:57,553
+Here is how contrastive learning works on customers.
+
+173
+00:10:58,003 --> 00:10:58,955
+Take a customer.
+
+174
+00:10:59,405 --> 00:11:00,830
+Make two damaged copies,
+
+175
+00:11:00,830 --> 00:11:04,926
+by swapping forty percent of the values with other customers' values.
+
+176
+00:11:05,376 --> 00:11:07,377
+Pass both copies through the same encoder.
+
+177
+00:11:07,827 --> 00:11:09,352
+Each becomes sixteen numbers.
+
+178
+00:11:09,802 --> 00:11:13,804
+The loss rewards the two copies of the same customer for being close,
+
+179
+00:11:13,804 --> 00:11:16,820
+and every other customer in the batch for being far.
+
+180
+00:11:18,333 --> 00:11:21,372
+We load the eight scaled features. Again, no labels.
+
+181
+00:11:21,822 --> 00:11:24,975
+The view function corrupts forty percent of the cells,
+
+182
+00:11:24,975 --> 00:11:28,187
+replacing them with values from random other customers.
+
+183
+00:11:28,637 --> 00:11:32,080
+The encoder is a small network that outputs sixteen numbers.
+
+184
+00:11:32,530 --> 00:11:36,729
+Each step takes five hundred and twelve customers, makes two views,
+
+185
+00:11:36,729 --> 00:11:38,609
+and normalises the embeddings.
+
+186
+00:11:38,609 --> 00:11:42,619
+z one times z two transposed gives the similarity of every pair.
+
+187
+00:11:42,619 --> 00:11:47,445
+Cross entropy then asks each view to find its own twin among five hundred and
+
+188
+00:11:47,445 --> 00:11:48,573
+twelve candidates.
+
+189
+00:11:49,023 --> 00:11:52,158
+We save the encoder, and an embedding for every customer.
+
+190
+00:11:52,608 --> 00:11:57,633
+The loss falls from about six point two, which is random guessing, to around five.
+
+191
+00:11:57,633 --> 00:12:01,248
+The encoder has learned what makes a customer recognisable.
+
+192
+00:12:02,766 --> 00:12:04,116
+We load the trained encoder.
+
+193
+00:12:04,566 --> 00:12:08,107
+We take one thousand customers and damage their profiles,
+
+194
+00:12:08,107 --> 00:12:12,456
+replacing about two of the eight fields. Think of stale or wrong data.
+
+195
+00:12:12,906 --> 00:12:17,247
+Then we search all one hundred thousand customers by cosine similarity,
+
+196
+00:12:17,247 --> 00:12:20,304
+and check if the right customer is in the top ten.
+
+197
+00:12:20,754 --> 00:12:24,198
+We compare raw scaled features with the self-supervised embedding.
+
+198
+00:12:24,648 --> 00:12:28,978
+The embedding finds the right customer thirty seven percent of the time,
+
+199
+00:12:28,978 --> 00:12:33,850
+against thirty percent for raw features. A modest gain, learned with zero labels,
+
+200
+00:12:33,850 --> 00:12:37,940
+and exactly the kind of similarity search that recommendations need.
+
+201
+00:12:39,466 --> 00:12:44,387
+Here is the contrastive loss on its own, in PyTorch. Normalise, multiply,
+
+202
+00:12:44,387 --> 00:12:47,151
+divide by the temperature, cross entropy.
+
+203
+00:12:47,601 --> 00:12:51,394
+And the same loss in TensorFlow: l two normalise, matmul,
+
+204
+00:12:51,394 --> 00:12:54,654
+and sparse categorical cross entropy from logits.
+
+205
+00:12:55,104 --> 00:12:57,154
+We feed both the same random embeddings.
+
+206
+00:12:57,604 --> 00:13:00,299
+Both frameworks give exactly the same number.
+
+207
+00:13:00,299 --> 00:13:04,430
+And when the two views match perfectly, the loss drops close to zero.
+
+208
+00:13:05,933 --> 00:13:08,634
+Part six. Taking it from a laptop to petabytes.
+
+209
+00:13:10,166 --> 00:13:13,145
+We start a Spark session and read the Gold table.
+
+210
+00:13:13,145 --> 00:13:15,456
+In production this is the Delta table,
+
+211
+00:13:15,456 --> 00:13:18,496
+with all one hundred and eighty million customers.
+
+212
+00:13:18,946 --> 00:13:24,419
+Spark MLlib has its own VectorAssembler, StandardScaler and distributed K-Means.
+
+213
+00:13:24,419 --> 00:13:26,676
+Same idea, spread over a cluster.
+
+214
+00:13:27,126 --> 00:13:30,482
+For fraud, we load the PyTorch autoencoder we just trained.
+
+215
+00:13:30,932 --> 00:13:34,257
+A pandas U D F ships the model to every executor,
+
+216
+00:13:34,257 --> 00:13:39,618
+and each one scores its own slice of order lines, billions of them in parallel.
+
+217
+00:13:40,068 --> 00:13:43,026
+Then we sort by score, and show the most suspicious lines.
+
+218
+00:13:43,476 --> 00:13:47,561
+Spark's K-Means starts differently, so its groups are not identical,
+
+219
+00:13:47,561 --> 00:13:51,646
+but the lapsed and returner groups come out at almost the same size.
+
+220
+00:13:51,646 --> 00:13:55,251
+And the top scored lines are all planted card testing fraud.
+
+221
+00:13:56,766 --> 00:13:59,144
+Here are today's results, all from real runs.
+
+222
+00:13:59,594 --> 00:14:02,616
+Five customer segments, found without a single label.
+
+223
+00:14:03,066 --> 00:14:05,965
+Seventy five percent of planted fraud caught,
+
+224
+00:14:05,965 --> 00:14:09,765
+while reviewing only zero point zero five percent of lines.
+
+225
+00:14:10,215 --> 00:14:14,445
+An A U C of zero point nine seven six for the Keras autoencoder.
+
+226
+00:14:14,895 --> 00:14:19,267
+And a seven point gain in customer search, from self-supervised embeddings.
+
+227
+00:14:20,800 --> 00:14:22,573
+Let's recap what we covered today.
+
+228
+00:14:23,023 --> 00:14:25,399
+Always scale before distance based methods.
+
+229
+00:14:25,849 --> 00:14:30,047
+PCA is fast and linear. UMAP reveals non-linear structure.
+
+230
+00:14:30,497 --> 00:14:35,134
+K-Means and the silhouette score gave us five segments, each with a business action.
+
+231
+00:14:35,584 --> 00:14:39,760
+Autoencoders, in PyTorch and Keras, flag what they cannot rebuild,
+
+232
+00:14:39,760 --> 00:14:42,671
+and need rules for consistent but large fraud.
+
+233
+00:14:43,121 --> 00:14:47,399
+Contrastive learning turned unlabeled customers into useful embeddings.
+
+234
+00:14:47,849 --> 00:14:49,906
+And Spark scales all of it to petabytes.
+
+235
+00:14:50,356 --> 00:14:55,523
+We hand off three things: customer segments, fraud scores, and customer embeddings.
+
+236
+00:14:55,523 --> 00:14:56,705
+In episode fifteen,
+
+237
+00:14:56,705 --> 00:15:01,311
+we use them to build a recommendation system with embeddings and two-tower
+
+238
+00:15:01,311 --> 00:15:01,934
+retrieval.
+
+239
+00:15:03,466 --> 00:15:06,966
+Thanks for watching! If this episode helped you, hit the like button.
+
+240
+00:15:07,416 --> 00:15:09,791
+Subscribe to the channel and tap the bell,
+
+241
+00:15:09,791 --> 00:15:13,297
+so you never miss an episode of Machine Learning From Scratch.
+
+242
+00:15:13,747 --> 00:15:16,106
+Tell me in the comments what you want to build,
+
+243
+00:15:16,106 --> 00:15:19,771
+and share this video with a friend who is starting with machine learning.
+
+244
+00:15:20,221 --> 00:15:24,000
+All the code from today is linked in the description. Keep learning,
+
+245
+00:15:24,000 --> 00:15:25,945
+and I will see you in the next one.

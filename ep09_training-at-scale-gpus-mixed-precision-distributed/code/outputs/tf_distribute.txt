@@ -1,0 +1,4 @@
+Replicas in sync: 4
+Loss per epoch: [0.625, 0.606, 0.603]
+Val AUC: 0.678
+Saved data/models/churn_mlp_keras.keras

@@ -1,0 +1,280 @@
+episode: 1
+title: "The Business Case: From Petabytes to Predictions"
+short_title: "From Petabytes to Predictions"
+subtitle: "Meet RetailPulse, the data, and your first PyTorch + TensorFlow code"
+slug: business-case-petabytes-to-predictions
+intro_say:
+  - "Welcome to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode one: The Business Case, From Petabytes to Predictions."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Meet RetailPulse, our business case", sub: "A global retailer with 2.1 petabytes of data", icon: storefront, color: cyan, say: "First, you will meet RetailPulse, the company we will build machine learning for, across all twenty episodes."}
+    - {text: "Understand the data and its problems", sub: "Structured tables, clickstream, text and images", icon: database, color: violet, say: "Second, we will look at its data: structured tables, click events, customer reviews and product images, and all the mess inside them."}
+    - {text: "See the full journey, raw data to predictions", sub: "Bronze, Silver and Gold layers, then models and an app", icon: route, color: pink, say: "Third, you will see the complete journey we will follow, from raw data, to clean gold data, to models that predict on brand new data."}
+    - {text: "Run your first PyTorch and TensorFlow code", sub: "Set up, create tensors, and load real sample data", icon: code, color: green, say: "And finally, you will write and run your first PyTorch and TensorFlow code, on a two million row sample of RetailPulse data."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why start with a business case, instead of jumping straight into code?"
+  points:
+    - {text: "Machine learning starts with a business problem", sub: "Not with an algorithm", icon: flag, color: pink, say: "Because real machine learning always starts with a business problem, not with an algorithm."}
+    - {text: "One connected story makes every topic easier", sub: "Each episode builds on the last one", icon: hub, color: cyan, say: "Because one connected story makes every topic easier. Each episode builds on the one before, so nothing feels random."}
+    - {text: "You leave with a working setup and real data", sub: "Ready for tensors and autograd in episode 2", icon: rocket_launch, color: green, say: "And because you will leave this video with a working setup and real data on your machine, ready for episode two."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "The Business Case"
+    sub: "RetailPulse: a global omnichannel retailer"
+    color: cyan
+    chapter: "The business case"
+    say: "Let's begin with the business case."
+
+  - type: stats
+    kicker: "RetailPulse at a glance"
+    title: "A retailer that runs on data"
+    chapter: "The business case"
+    color: cyan
+    say: "RetailPulse is a fictional, but realistic, global retailer. It sells in physical stores, on the web, and in a mobile app."
+    items:
+      - {value: "2,400", label: "Stores worldwide", icon: store, color: cyan, say: "It runs two thousand four hundred stores,"}
+      - {value: "180", unit: "M", label: "Customers", icon: groups, color: violet, say: "serves one hundred and eighty million customers,"}
+      - {value: "30", label: "Countries", icon: public, color: pink, say: "in thirty countries."}
+      - {value: "2.1", unit: "PB", label: "Raw data estate", sub: "and growing ~4 TB per day", icon: storage, color: yellow, say: "And it has collected about two point one petabytes of raw data. A petabyte is a thousand terabytes, which is far too big for one laptop. That is exactly why we need the right tools."}
+
+  - type: table
+    kicker: "The data estate"
+    title: "Where the 2.1 PB comes from"
+    chapter: "The data"
+    color: violet
+    columns: ["Source", "Format", "Size", "Used for"]
+    column_colors: [muted, cyan, yellow, green]
+    say: "Let's see where all that data comes from. Every source has a different format and a different machine learning use."
+    rows:
+      - {cells: ["Clickstream events", "JSON", "1.2 PB", "Recommendations, churn"], say: "Clickstream events from the website and app are the biggest source, about one point two petabytes of JSON."}
+      - {cells: ["Product images", "JPEG", "520 TB", "Defect detection (vision)"], say: "Product and warehouse images add five hundred and twenty terabytes. That is unstructured data, for computer vision."}
+      - {cells: ["Transactions (POS + online)", "Parquet", "180 TB", "Forecasting, churn"], say: "Transactions, from tills and online orders, are a hundred and eighty terabytes of Parquet tables."}
+      - {cells: ["IoT inventory sensors", "Time series", "150 TB", "Demand, anomalies"]}
+      - {cells: ["Support chats and reviews", "Text", "60 TB", "Sentiment, NLP, RAG"], say: "Then come sensor streams, and customer chats and reviews, which are free text: perfect for natural language processing."}
+      - {cells: ["Customers, catalogue, stores", "Tables", "~1 TB", "Features and joins"], say: "Finally, small reference tables, like customers, products and stores, tie everything together."}
+
+  - type: cards
+    kicker: "Business questions"
+    title: "What RetailPulse wants machine learning to answer"
+    chapter: "Business questions"
+    color: pink
+    columns: 2
+    say: "So what does the business actually want? These eight questions will drive the whole series."
+    items:
+      - {text: "B1. Which customers will churn?", sub: "Classification", icon: person_off, color: pink, say: "Which customers are about to leave? That is churn prediction."}
+      - {text: "B2. How much will each store sell?", sub: "Time-series forecasting", icon: trending_up, color: cyan, say: "How much will each store sell next week? That is forecasting."}
+      - {text: "B3. What do reviews and chats say?", sub: "NLP and transformers", icon: forum, color: violet, say: "What are customers saying in reviews and chats? That is natural language processing."}
+      - {text: "B4. Is this product damaged?", sub: "Computer vision", icon: image_search, color: orange, say: "Is this product in the photo damaged? That is computer vision."}
+      - {text: "B5. What should we recommend?", sub: "Recommender systems", icon: recommend, color: green, say: "What should we recommend to each shopper?"}
+      - {text: "B6. Which customer segments exist?", sub: "Clustering and anomalies", icon: bubble_chart, color: blue, say: "Which groups of similar customers exist, and which events look suspicious?"}
+      - {text: "B7. What price should we set?", sub: "Reinforcement learning", icon: sell, color: yellow, say: "What price should we set? That is reinforcement learning."}
+      - {text: "B8. Can an assistant answer staff questions?", sub: "LLMs, RAG and agents", icon: smart_toy, color: red, say: "And can an AI assistant answer staff questions from company documents? That is generative AI."}
+
+  - type: diagram
+    kicker: "The architecture"
+    title: "From raw data to predictions"
+    chapter: "Architecture"
+    color: cyan
+    say: "To answer those questions, we will build one pipeline, step by step. It follows the medallion architecture used by modern data platforms."
+    nodes:
+      - {label: "Raw sources", sub: "Files, events, images, text", icon: cloud_download, color: muted, say: "Raw data lands from every source."}
+      - {label: "Bronze", sub: "Ingested as-is, with history", icon: inventory_2, color: bronze, say: "The Bronze layer stores it exactly as it arrived, so we never lose anything."}
+      - {label: "Silver", sub: "Cleaned, typed, de-duplicated", icon: cleaning_services, color: silver, say: "The Silver layer is cleaned: duplicates removed, types fixed, bad values handled."}
+      - {label: "Gold", sub: "Features ready for ML", icon: workspace_premium, color: gold, say: "The Gold layer holds business-ready features, the fuel for our models."}
+      - {label: "Models", sub: "PyTorch + TensorFlow", icon: psychology, color: violet, say: "Then we train models, in both PyTorch and TensorFlow."}
+      - {label: "Predict app", sub: "New data in, answers out", icon: rocket_launch, color: green, say: "And finally, we serve them in an app that predicts on brand new data."}
+    caption: "PySpark + Delta Lake at petabyte scale  ·  same code on a laptop sample"
+    caption_say: "At petabyte scale this runs on PySpark and Delta Lake. On your laptop, we use a small sample with exactly the same schema, so the code you learn here is the code you would run in production."
+
+  - type: section
+    number: "02"
+    title: "Machine Learning in Plain English"
+    sub: "The ideas you need before any code"
+    color: violet
+    chapter: "ML in plain English"
+    say: "Now, before we write code, what actually is machine learning?"
+
+  - type: cards
+    kicker: "The idea"
+    title: "Learning rules from examples"
+    chapter: "ML in plain English"
+    color: violet
+    text: "Traditional code: you write the rules. Machine learning: you give examples, and the computer learns the rules."
+    say: "In traditional programming, you write the rules yourself. In machine learning, you show the computer many examples with answers, and it learns the rules on its own."
+    items:
+      - {text: "Supervised learning", sub: "Learn from labelled examples: churn, demand, sentiment", icon: school, color: cyan, say: "Supervised learning learns from labelled examples, like past customers marked as churned or stayed."}
+      - {text: "Unsupervised learning", sub: "Find structure without labels: segments, anomalies", icon: scatter_plot, color: green, say: "Unsupervised learning finds patterns with no labels at all, like customer segments."}
+      - {text: "Reinforcement learning", sub: "Learn by trial and reward: dynamic pricing", icon: sports_esports, color: yellow, say: "Reinforcement learning learns by trial and error, collecting rewards, like testing prices."}
+      - {text: "Self-supervised and generative AI", sub: "Learn from raw text and images: LLMs, embeddings", icon: auto_awesome, color: pink, say: "And self-supervised learning, the engine behind large language models, learns from raw text and images by predicting the missing pieces."}
+
+  - type: diagram
+    kicker: "The ML workflow"
+    title: "Every model follows the same six steps"
+    chapter: "ML workflow"
+    color: green
+    say: "Every project in this series follows the same six steps."
+    nodes:
+      - {label: "Collect", sub: "Ingest raw data", icon: download, color: cyan, say: "Collect the data."}
+      - {label: "Clean", sub: "Fix errors and gaps", icon: cleaning_services, color: blue, say: "Clean it."}
+      - {label: "Features", sub: "Turn data into numbers", icon: tune, color: violet, say: "Turn it into features, which are just numbers a model understands."}
+      - {label: "Train", sub: "Fit model parameters", icon: model_training, color: pink, say: "Train a model, which means adjusting its numbers to reduce mistakes."}
+      - {label: "Evaluate", sub: "Test on unseen data", icon: fact_check, color: orange, say: "Evaluate it honestly, on data it has never seen."}
+      - {label: "Predict", sub: "Use it on new data", icon: online_prediction, color: green, say: "And then predict on new data, and keep monitoring it."}
+
+  - type: table
+    kicker: "The two tools"
+    title: "PyTorch and TensorFlow, side by side"
+    chapter: "PyTorch vs TensorFlow"
+    color: orange
+    columns: ["", "PyTorch", "TensorFlow / Keras"]
+    say: "We will use the two most popular deep learning frameworks, and show every idea in both."
+    rows:
+      - {cells: ["Made by", "Meta, now the PyTorch Foundation", "Google"], say: "PyTorch comes from Meta, and TensorFlow from Google."}
+      - {cells: ["Style", "Pythonic, explicit training loops", "High-level Keras API, fit()"], say: "PyTorch feels like plain Python, and you write the training loop yourself. TensorFlow's Keras API gives you a ready made fit function."}
+      - {cells: ["Popular in", "Research, LLMs, Hugging Face", "Production, mobile, TF Serving"], say: "PyTorch dominates research and large language models, while TensorFlow is strong in production and on mobile devices."}
+      - {cells: ["Core object", "torch.Tensor", "tf.Tensor"], say: "But the core idea is the same. Both are built on tensors, which we will meet in a moment."}
+
+  - type: section
+    number: "03"
+    title: "Hands-On: Your First Code"
+    sub: "Set up Python, PyTorch and TensorFlow"
+    color: green
+    chapter: "Hands-on setup"
+    say: "Enough theory. Let's write some code."
+
+  - type: code
+    kicker: "Step 1 · Setup"
+    title: "Install the tools and check them"
+    chapter: "Hands-on setup"
+    color: green
+    file: code/check_env.py
+    output_file: outputs/check_env.txt
+    run: "pip install torch tensorflow pandas pyarrow && python check_env.py"
+    steps:
+      - {lines: "1-3", say: "First, install PyTorch, TensorFlow and pandas with pip. Then, in a new file, import the libraries. torch is PyTorch, and tf is TensorFlow."}
+      - {lines: "5-7", say: "We print the Python version, and the version of each framework."}
+      - {lines: "9-10", say: "Then we ask each framework whether it can see a GPU, a graphics card that makes training much faster."}
+      - {output: true, say: "And here is the real output. Python three point twelve, PyTorch two point sixteen, and TensorFlow two point twenty two. No GPU on this machine, and that's fine. Everything in the early episodes runs on a normal laptop."}
+
+  - type: code
+    kicker: "Step 2 · Tensors"
+    title: "Your first tensor, in both frameworks"
+    chapter: "First tensors"
+    color: torch
+    file: code/first_tensors.py
+    output_file: outputs/first_tensors.txt
+    steps:
+      - {lines: "1-2", say: "Now, your first tensor. A tensor is just a grid of numbers, like a spreadsheet that can have any number of dimensions."}
+      - {lines: "4-5", say: "Here is a tiny shopping basket: three order lines, each with a quantity and a unit price."}
+      - {lines: "7-8", say: "torch dot tensor turns it into a PyTorch tensor, and tf dot constant turns it into a TensorFlow tensor. Same data, same idea."}
+      - {lines: "10-11", say: "Both have the shape three by two, three rows and two columns, stored as thirty two bit floats."}
+      - {lines: "13-15", say: "Now we multiply the quantity column by the price column, to get each line's total. Notice the slicing syntax is identical in both frameworks."}
+      - {lines: "17-18", say: "And we add it up, to get the basket value."}
+      - {output: true, say: "Run it, and both frameworks agree: the line totals are thirty nine ninety eight, five forty nine, and thirty six, so the basket is worth eighty one dollars forty seven. Every model in this series, no matter how big, is built from operations like this one."}
+
+  - type: code
+    kicker: "Step 3 · Real data"
+    title: "Generate and peek at RetailPulse data"
+    chapter: "Load RetailPulse data"
+    color: cyan
+    file: code/peek_data.py
+    output_file: outputs/peek_data.txt
+    layout: stack
+    steps:
+      - {lines: "1-6", say: "Now let's get real data. Our project includes a RetailPulse data generator. It creates the same tables as the two petabyte estate, at laptop scale, with a fixed random seed of forty two, so you get exactly the numbers I get."}
+      - {lines: "8-9", say: "We load the transactions and customers into pandas data frames."}
+      - {lines: "11-13", say: "Print how many rows we have, and the first three transactions."}
+      - {lines: "15-18", say: "And then we count a few problems on purpose: negative quantities, missing prices, and duplicate customers. Real data is always messy."}
+      - {output: true, say: "Two million transactions and a hundred and one thousand customer records. And look: five thousand negative quantities, five thousand missing prices, and a thousand duplicate customers. If we trained a model on this as is, it would learn garbage."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "What we found in the Bronze sample"
+    chapter: "Results"
+    color: yellow
+    say: "So here's what our very first look at the data tells us."
+    items:
+      - {value: "2,000,000", label: "Transactions loaded", sub: "92 MB sample, same schema as 180 TB", icon: receipt_long, color: cyan, say: "Two million transactions loaded in seconds, with the same schema as the full hundred and eighty terabyte table."}
+      - {value: "5,000", label: "Negative quantities", sub: "Returns or bad scans?", icon: remove_circle, color: red, say: "Five thousand negative quantities."}
+      - {value: "5,000", label: "Missing prices", sub: "Can't compute revenue", icon: money_off, color: orange, say: "Five thousand missing prices."}
+      - {value: "1,000", label: "Duplicate customers", sub: "Would double-count people", icon: content_copy, color: violet, say: "And a thousand duplicate customers. Fixing all of these is the job of the Silver layer, in episode four."}
+
+  - type: grid
+    kicker: "The roadmap"
+    title: "20 connected episodes, one business case"
+    chapter: "Series roadmap"
+    color: violet
+    columns: 5
+    groups: {Foundations: cyan, "Data engineering": bronze, "Core modelling": pink, "Unstructured & advanced": violet, "Production & trends": green}
+    say: "Here is the full roadmap. Twenty episodes, all connected through RetailPulse."
+    steps:
+      - {focus: Foundations, say: "We start with foundations: this business case, and then tensors, autograd and gradient descent."}
+      - {focus: "Data engineering", say: "Then data engineering at scale, with PySpark: Bronze ingestion, Silver cleansing, and Gold features."}
+      - {focus: "Core modelling", say: "Then the core of machine learning: a classical baseline, then the same neural network in PyTorch and in TensorFlow, training at scale, and tuning with explainable AI."}
+      - {focus: "Unstructured & advanced", say: "Then forecasting, unstructured text and images, unsupervised learning, recommendations, reinforcement learning, and generative AI with retrieval, fine tuning and agents."}
+      - {focus: "Production & trends", say: "And we finish in production: MLOps, a prediction app running on brand new data, and the latest trends, with your roadmap."}
+      - {focus: all, say: "Every episode starts exactly where the previous one ends."}
+    tiles:
+      - {n: 1, title: "The Business Case", group: Foundations}
+      - {n: 2, title: "Tensors, Autograd & Gradient Descent", group: Foundations}
+      - {n: 3, title: "Bronze: Ingest with PySpark", group: "Data engineering"}
+      - {n: 4, title: "Silver: Cleansing & Data Quality", group: "Data engineering"}
+      - {n: 5, title: "Gold: Features & Leakage-Safe Splits", group: "Data engineering"}
+      - {n: 6, title: "Classical Baseline: sklearn & XGBoost", group: "Core modelling"}
+      - {n: 7, title: "First Neural Network in PyTorch", group: "Core modelling"}
+      - {n: 8, title: "Same Network in TensorFlow/Keras", group: "Core modelling"}
+      - {n: 9, title: "Training at Scale: GPUs & Distributed", group: "Core modelling"}
+      - {n: 10, title: "Tuning & Explainable AI", group: "Core modelling"}
+      - {n: 11, title: "Time-Series Demand Forecasting", group: "Unstructured & advanced"}
+      - {n: 12, title: "Text: NLP & Transformers", group: "Unstructured & advanced"}
+      - {n: 13, title: "Images: CNNs & Vision Transformers", group: "Unstructured & advanced"}
+      - {n: 14, title: "Unsupervised & Self-Supervised", group: "Unstructured & advanced"}
+      - {n: 15, title: "Recommendation Systems", group: "Unstructured & advanced"}
+      - {n: 16, title: "Reinforcement Learning: Pricing", group: "Unstructured & advanced"}
+      - {n: 17, title: "GenAI: LLMs, RAG, Fine-Tuning & Agents", group: "Unstructured & advanced"}
+      - {n: 18, title: "MLOps: Track, Serve & Monitor", group: "Production & trends"}
+      - {n: 19, title: "Predict on New Data: the App", group: "Production & trends"}
+      - {n: 20, title: "Capstone: Latest Trends & Roadmap", group: "Production & trends"}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "RetailPulse: 2,400 stores, 180M customers, 2.1 PB of data", say: "We met RetailPulse and its two point one petabytes of data."}
+      - {text: "Eight business questions that map to ML techniques", say: "We turned eight business questions into machine learning problems."}
+      - {text: "The journey: Raw, Bronze, Silver, Gold, Models, Predict app", say: "We mapped the journey from raw data to Bronze, Silver, Gold, models and an app."}
+      - {text: "Your first tensors in PyTorch and TensorFlow", say: "We created our first tensors in PyTorch and TensorFlow."}
+      - {text: "A 2M-row Bronze sample, with its data problems found", say: "And we generated a two million row sample, and found its problems."}
+    handoff: "A working setup, and the RetailPulse Bronze sample on disk"
+    handoff_say: "You now have a working setup and the RetailPulse data on disk. In episode two, we'll go inside tensors: autograd, and how gradient descent actually makes a model learn."
+
+thumbnail:
+  lines: ["FROM *PETABYTES*", "TO *PREDICTIONS*"]
+  chips: [["EP 1 · START HERE", [34, 211, 238]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "Want to learn machine learning from scratch, with a real business case?"
+    - "Meet RetailPulse: two point one petabytes of retail data."
+    - "We'll clean it, turn it into gold data, and train models in PyTorch and TensorFlow."
+    - "Then predict on brand new data, including text and images."
+    - "Episode one is live. Subscribe for the full twenty episode series!"
+  points:
+    - "A real business case with 2.1 PB of data"
+    - "Clean it, make it Gold, train models"
+    - "PyTorch + TensorFlow, step by step"
+    - "Predict on new data, text and images"
+
+youtube:
+  title: "Machine Learning From Scratch: The Business Case, From Petabytes to Predictions | PyTorch & TensorFlow Ep 1"
+  hook: "Start machine learning from zero with one real-world business case. In episode 1 we meet RetailPulse, a global retailer with 2.1 petabytes of data, map the full journey from raw data to predictions, and run our first PyTorch and TensorFlow code on a 2-million-row sample."
+  tags: ["pytorch tutorial", "tensorflow tutorial", "machine learning course", "ml for beginners", "pytorch vs tensorflow", "medallion architecture", "bronze silver gold", "petabyte data", "end to end machine learning project", "tensors explained"]
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#Python", "#DataScience", "#AI"]
+  pinned_comment: "Episode 1 of 20 is live! Which business question (B1 to B8) are you most excited to build? Tell me below. Code is linked in the description."

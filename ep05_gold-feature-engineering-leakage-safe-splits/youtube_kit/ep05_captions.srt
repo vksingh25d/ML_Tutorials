@@ -1,0 +1,1019 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:11,404
+This is episode five: The Gold Layer, Feature Engineering and Leakage-Safe Splits.
+
+4
+00:00:11,854 --> 00:00:17,194
+In episode four, we cleaned RetailPulse's data into a trusted Silver layer: typed,
+
+5
+00:00:17,194 --> 00:00:20,906
+de-duplicated, and with every price in US dollars. Today,
+
+6
+00:00:20,906 --> 00:00:26,115
+we turn that Silver data into Gold: the exact tables our models will learn from.
+
+7
+00:00:27,933 --> 00:00:29,776
+Here is the overview of this episode.
+
+8
+00:00:30,226 --> 00:00:34,293
+First, we will build customer features with PySpark: recency,
+
+9
+00:00:34,293 --> 00:00:37,892
+frequency and monetary value, plus behaviour features,
+
+10
+00:00:37,892 --> 00:00:41,425
+using time windows and joins that scale to petabytes.
+
+11
+00:00:41,875 --> 00:00:45,558
+Second, we will define the churn label, churned next ninety days,
+
+12
+00:00:45,558 --> 00:00:47,315
+as a question about the future.
+
+13
+00:00:47,765 --> 00:00:51,997
+Third, we will split the data by time into train, validation and test,
+
+14
+00:00:51,997 --> 00:00:54,959
+and prove why that protects us from data leakage.
+
+15
+00:00:55,409 --> 00:00:59,372
+And finally, we will meet feature stores, handle class imbalance,
+
+16
+00:00:59,372 --> 00:01:00,895
+and ship two Gold tables,
+
+17
+00:01:00,895 --> 00:01:04,736
+with PyTorch and TensorFlow loaders ready for the next episode.
+
+18
+00:01:06,266 --> 00:01:11,203
+And here is the purpose. Why spend a whole episode on features, instead of models?
+
+19
+00:01:11,653 --> 00:01:16,905
+Because models learn from features, not raw rows. Good features often beat a bigger,
+
+20
+00:01:16,905 --> 00:01:17,780
+fancier model.
+
+21
+00:01:18,230 --> 00:01:22,647
+Because data leakage is the silent killer of machine learning projects.
+
+22
+00:01:22,647 --> 00:01:27,126
+A leaky model looks perfect in the lab, and fails on its first real day.
+
+23
+00:01:27,576 --> 00:01:32,316
+And because these Gold tables power RetailPulse's business questions: B1,
+
+24
+00:01:32,316 --> 00:01:36,148
+which customers will churn, in episodes six to ten, and B2,
+
+25
+00:01:36,148 --> 00:01:39,329
+how much each store will sell, in episode eleven.
+
+26
+00:01:40,833 --> 00:01:43,670
+Let's start with the big picture: from Silver to Gold.
+
+27
+00:01:45,200 --> 00:01:47,995
+Here is the pipeline we will build today, step by step.
+
+28
+00:01:48,445 --> 00:01:52,640
+We start from the four clean Silver tables: customers, transactions,
+
+29
+00:01:52,640 --> 00:01:54,121
+clickstream and reviews.
+
+30
+00:01:54,571 --> 00:01:55,839
+We pick a cutoff date,
+
+31
+00:01:55,839 --> 00:01:59,468
+a moment in time where we pretend we are making the prediction.
+
+32
+00:01:59,918 --> 00:02:03,729
+We compute features using only the data from before that cutoff.
+
+33
+00:02:04,179 --> 00:02:08,329
+We look at the next ninety days to create the label: did the customer churn?
+
+34
+00:02:08,779 --> 00:02:12,347
+We split the rows by time, into train, validation and test.
+
+35
+00:02:12,797 --> 00:02:15,536
+And we save the result as Gold Delta tables,
+
+36
+00:02:15,536 --> 00:02:18,711
+versioned and ready for every model in this series.
+
+37
+00:02:20,233 --> 00:02:25,136
+A feature is simply a number that describes a customer at a moment in time.
+
+38
+00:02:25,136 --> 00:02:30,301
+Here is our shared Gold contract. The first three are the classic RFM features.
+
+39
+00:02:30,751 --> 00:02:33,426
+Recency: how many days since the last purchase.
+
+40
+00:02:33,426 --> 00:02:37,240
+Customers who have not bought for a while are more likely to leave.
+
+41
+00:02:37,691 --> 00:02:40,574
+Frequency: how many orders in the last ninety days.
+
+42
+00:02:41,024 --> 00:02:44,330
+Monetary: how much money they spent in the last ninety days.
+
+43
+00:02:44,780 --> 00:02:47,701
+Then behaviour features: the average basket value,
+
+44
+00:02:47,701 --> 00:02:50,155
+and the share of lines that were returned.
+
+45
+00:02:50,605 --> 00:02:53,154
+Sessions in the last thirty days, from the clickstream.
+
+46
+00:02:53,604 --> 00:02:57,339
+Tenure, how long they have been a customer, and review sentiment,
+
+47
+00:02:57,339 --> 00:02:59,063
+how happy their reviews sound.
+
+48
+00:02:59,513 --> 00:03:04,114
+And finally the label, the answer we want to predict: churned next ninety days.
+
+49
+00:03:04,114 --> 00:03:07,375
+Notice it is the only column that looks into the future.
+
+50
+00:03:08,899 --> 00:03:11,674
+Let's code. If you are starting at this episode,
+
+51
+00:03:11,674 --> 00:03:16,356
+make silver dot py rebuilds the Silver layer from the seeded generator in about a
+
+52
+00:03:16,356 --> 00:03:20,228
+minute. Then we start a Spark session, with Delta Lake switched on.
+
+53
+00:03:20,678 --> 00:03:23,271
+We read the four Silver tables we need.
+
+54
+00:03:23,271 --> 00:03:28,059
+On the real estate these are petabyte-scale Delta tables. On our laptop,
+
+55
+00:03:28,059 --> 00:03:30,586
+it is the same schema, at sample size.
+
+56
+00:03:31,036 --> 00:03:32,545
+We count the rows in each table,
+
+57
+00:03:32,995 --> 00:03:34,551
+and peek at three transactions.
+
+58
+00:03:35,001 --> 00:03:38,303
+Here's the real output. A hundred thousand customers,
+
+59
+00:03:38,303 --> 00:03:40,796
+one point two five million transactions,
+
+60
+00:03:40,796 --> 00:03:45,781
+about three hundred and twenty four thousand click events and a hundred thousand
+
+61
+00:03:45,781 --> 00:03:50,205
+reviews. And every amount is already in US dollars. Silver did its job.
+
+62
+00:03:51,733 --> 00:03:55,763
+Now, the most important idea of the episode: point-in-time features.
+
+63
+00:03:57,266 --> 00:04:01,868
+Imagine it is the first of October, twenty twenty three, and the business asks:
+
+64
+00:04:01,868 --> 00:04:05,712
+who will leave us in the next ninety days? You only know the past.
+
+65
+00:04:05,712 --> 00:04:08,042
+So your features must only use the past.
+
+66
+00:04:08,492 --> 00:04:11,004
+We call that moment the cutoff, or snapshot date.
+
+67
+00:04:11,454 --> 00:04:16,481
+Features use only rows strictly before the cutoff, in rolling windows of thirty,
+
+68
+00:04:16,481 --> 00:04:19,309
+ninety and three hundred and sixty five days.
+
+69
+00:04:19,759 --> 00:04:22,841
+The label uses only the ninety days after the cutoff.
+
+70
+00:04:23,291 --> 00:04:26,561
+And by repeating this at many cutoffs, one per quarter,
+
+71
+00:04:26,561 --> 00:04:30,188
+we get lots of honest training examples, like a time machine.
+
+72
+00:04:31,699 --> 00:04:35,355
+Here is the heart of today's code: one function, features at,
+
+73
+00:04:35,355 --> 00:04:38,172
+that takes the Silver tables and a cutoff date.
+
+74
+00:04:38,172 --> 00:04:42,008
+The first thing it does is keep only the rows before the cutoff.
+
+75
+00:04:42,008 --> 00:04:44,346
+That single line is our leakage shield.
+
+76
+00:04:44,795 --> 00:04:49,040
+Over the last three hundred and sixty five days, we group by customer.
+
+77
+00:04:49,040 --> 00:04:53,103
+Recency is the number of days from the last purchase to the cutoff.
+
+78
+00:04:53,103 --> 00:04:55,832
+We also sum the spend, count distinct orders,
+
+79
+00:04:55,832 --> 00:04:58,925
+and average the return flag to get the return rate.
+
+80
+00:04:59,375 --> 00:05:04,651
+Over the last ninety days, we compute frequency, the number of orders, and monetary,
+
+81
+00:05:04,651 --> 00:05:06,850
+the money spent. That's R, F and M.
+
+82
+00:05:07,300 --> 00:05:12,263
+From the clickstream, we count distinct sessions in the last thirty days. Same rule:
+
+83
+00:05:12,263 --> 00:05:13,622
+only before the cutoff.
+
+84
+00:05:14,072 --> 00:05:19,214
+Review sentiment turns star ratings into a number between minus one and plus one.
+
+85
+00:05:19,214 --> 00:05:23,784
+Our sample reviews have no date, so we flag sentiment as a static trait.
+
+86
+00:05:23,784 --> 00:05:27,593
+In production you would filter reviews by their posted date,
+
+87
+00:05:27,593 --> 00:05:31,084
+exactly like transactions. Tenure is days since signup.
+
+88
+00:05:31,534 --> 00:05:35,639
+Now we join everything on customer id. The review table is small,
+
+89
+00:05:35,639 --> 00:05:38,987
+so we broadcast it: Spark copies it to every machine,
+
+90
+00:05:38,987 --> 00:05:42,397
+instead of shuffling the big table across the network.
+
+91
+00:05:42,397 --> 00:05:45,303
+That is how joins stay fast at petabyte scale.
+
+92
+00:05:45,753 --> 00:05:49,974
+We drop customers who had not signed up yet, compute the average basket,
+
+93
+00:05:49,974 --> 00:05:54,253
+fill missing counts with zero, and stamp each row with its snapshot date.
+
+94
+00:05:54,703 --> 00:05:57,828
+Run it for the first of October twenty twenty three.
+
+95
+00:05:57,828 --> 00:06:01,613
+Forty nine thousand two hundred and seventeen active customers,
+
+96
+00:06:01,613 --> 00:06:06,239
+each described by real numbers. Customer one last bought thirty six days ago,
+
+97
+00:06:06,239 --> 00:06:08,823
+placed four orders in the last ninety days,
+
+98
+00:06:08,823 --> 00:06:11,586
+and spent four hundred and thirty one dollars.
+
+99
+00:06:13,100 --> 00:06:15,005
+The same code runs on a cluster.
+
+100
+00:06:15,005 --> 00:06:18,102
+Here are four tricks that keep it fast on petabytes.
+
+101
+00:06:18,552 --> 00:06:20,307
+Filter and aggregate first.
+
+102
+00:06:20,307 --> 00:06:24,986
+Billions of transactions shrink to one row per customer before any join.
+
+103
+00:06:25,436 --> 00:06:30,622
+Broadcast small tables, like reviews or calendars, so the huge table never moves.
+
+104
+00:06:31,072 --> 00:06:34,327
+Partition Gold by date and cluster by customer id,
+
+105
+00:06:34,327 --> 00:06:37,256
+so Delta Lake can skip files it doesn't need.
+
+106
+00:06:37,706 --> 00:06:40,220
+And compute incrementally: each quarter,
+
+107
+00:06:40,220 --> 00:06:44,054
+add only the new snapshot instead of recomputing all history.
+
+108
+00:06:45,566 --> 00:06:49,400
+We have features. Now we need the answer we want to predict: the label.
+
+109
+00:06:50,933 --> 00:06:55,164
+attach label takes the features, the transactions and the same cutoff.
+
+110
+00:06:55,164 --> 00:06:59,093
+The label window starts at the cutoff and ends ninety days later.
+
+111
+00:06:59,543 --> 00:07:03,069
+We find every customer who bought something, not a return,
+
+112
+00:07:03,069 --> 00:07:04,649
+inside that future window.
+
+113
+00:07:05,099 --> 00:07:09,735
+Then a left join: if a customer is missing from the buyers list, they churned,
+
+114
+00:07:09,735 --> 00:07:12,232
+so the label is one. Otherwise it is zero.
+
+115
+00:07:12,682 --> 00:07:16,678
+And the real result. The features come from the year before the cutoff,
+
+116
+00:07:16,678 --> 00:07:20,955
+the label from the ninety days after. Twenty nine thousand customers stayed,
+
+117
+00:07:20,955 --> 00:07:25,626
+and about twenty thousand churned. That is forty one percent. Remember that number;
+
+118
+00:07:25,626 --> 00:07:27,371
+it matters for class imbalance.
+
+119
+00:07:28,900 --> 00:07:33,311
+Next, the topic that separates beginners from professionals: data leakage.
+
+120
+00:07:34,833 --> 00:07:39,783
+Data leakage means the model sees information during training that it will not have
+
+121
+00:07:39,783 --> 00:07:44,435
+when it makes real predictions. Here are the four most common ways it happens.
+
+122
+00:07:44,885 --> 00:07:47,279
+One. Features computed after the cutoff,
+
+123
+00:07:47,279 --> 00:07:50,332
+for example on the day the labels became available.
+
+124
+00:07:50,782 --> 00:07:54,694
+Two. Random splits, which put rows from the future into the training set.
+
+125
+00:07:55,144 --> 00:07:59,398
+Three. Overlapping windows, where the training labels peek into the test period.
+
+126
+00:07:59,848 --> 00:08:03,128
+And four. Fitting scalers or encoders on all the data,
+
+127
+00:08:03,128 --> 00:08:05,315
+instead of on the training set only.
+
+128
+00:08:06,833 --> 00:08:11,850
+Here is our time-based split, drawn from the real build. Each bar is one snapshot:
+
+129
+00:08:11,850 --> 00:08:14,726
+faint is the year of history used for features,
+
+130
+00:08:14,726 --> 00:08:16,990
+solid is the ninety day label window.
+
+131
+00:08:17,440 --> 00:08:19,794
+We train on eight quarterly snapshots,
+
+132
+00:08:19,794 --> 00:08:23,633
+from January twenty twenty two to October twenty twenty three.
+
+133
+00:08:24,083 --> 00:08:27,017
+We tune on the January twenty twenty four snapshot.
+
+134
+00:08:27,467 --> 00:08:30,541
+And we test, only once, on April twenty twenty four.
+
+135
+00:08:30,991 --> 00:08:34,740
+Notice every label window ends before the next split begins.
+
+136
+00:08:34,740 --> 00:08:37,240
+Nothing from the future leaks backwards.
+
+137
+00:08:38,766 --> 00:08:43,225
+Now we build the whole table. Eight quarterly cutoffs are labelled train,
+
+138
+00:08:43,225 --> 00:08:45,669
+then one validation and one test cutoff.
+
+139
+00:08:46,119 --> 00:08:50,050
+These are the shared contract columns every later episode will use.
+
+140
+00:08:50,500 --> 00:08:54,802
+For each cutoff, we compute features, attach the label, tag the split,
+
+141
+00:08:54,802 --> 00:08:57,752
+and union all the snapshots into one Gold table.
+
+142
+00:08:58,202 --> 00:09:01,392
+We write it as a Delta table, partitioned by split,
+
+143
+00:09:01,392 --> 00:09:04,206
+and export a Parquet copy for model training.
+
+144
+00:09:04,656 --> 00:09:06,837
+Then we read it back and summarise each split.
+
+145
+00:09:07,287 --> 00:09:10,944
+The real result: almost four hundred thousand training rows,
+
+146
+00:09:10,944 --> 00:09:14,845
+and about forty nine thousand rows each for validation and test.
+
+147
+00:09:14,845 --> 00:09:18,198
+The churn rate stays near forty percent in every split,
+
+148
+00:09:18,198 --> 00:09:20,209
+so the three sets are comparable.
+
+149
+00:09:21,733 --> 00:09:25,649
+Let's prove why this matters. Here we simulate a very common bug:
+
+150
+00:09:25,649 --> 00:09:29,385
+the table was built ninety days later, when labels were ready,
+
+151
+00:09:29,385 --> 00:09:32,759
+and recency was measured as of that day, not the cutoff.
+
+152
+00:09:33,209 --> 00:09:37,187
+A small helper trains a gradient boosted tree classifier,
+
+153
+00:09:37,187 --> 00:09:42,562
+and measures the area under the ROC curve, or AUC. One point zero is perfect,
+
+154
+00:09:42,562 --> 00:09:45,005
+and zero point five is a coin flip.
+
+155
+00:09:45,455 --> 00:09:49,241
+We compare three setups: leaky recency, a random row split,
+
+156
+00:09:49,241 --> 00:09:50,909
+and our honest time split.
+
+157
+00:09:51,359 --> 00:09:52,856
+And print the score for each one.
+
+158
+00:09:53,306 --> 00:09:58,223
+Look at that. The leaky model scores a perfect one point zero. Too good to be true,
+
+159
+00:09:58,223 --> 00:10:00,770
+and it is. In production it would collapse.
+
+160
+00:10:00,770 --> 00:10:04,443
+Our honest setup scores zero point six eight. Lower, but real.
+
+161
+00:10:04,443 --> 00:10:08,235
+That is the number we will try to beat from episode six onwards.
+
+162
+00:10:09,766 --> 00:10:11,592
+Here are the three scores side by side.
+
+163
+00:10:12,042 --> 00:10:16,901
+A perfect score is not a reason to celebrate. It's a reason to look for leakage.
+
+164
+00:10:17,351 --> 00:10:22,231
+The random split scores zero point six eight nine, a little higher than honest,
+
+165
+00:10:22,231 --> 00:10:27,233
+because it mixes future rows into training. On real data with trends and seasons,
+
+166
+00:10:27,233 --> 00:10:29,210
+that gap is usually much bigger.
+
+167
+00:10:29,660 --> 00:10:32,463
+The honest time split, zero point six eight three,
+
+168
+00:10:32,463 --> 00:10:35,322
+is the score you can actually promise the business.
+
+169
+00:10:36,833 --> 00:10:40,652
+Two more professional ideas: feature stores, and class imbalance.
+
+170
+00:10:42,166 --> 00:10:45,686
+As RetailPulse grows, many teams need the same features.
+
+171
+00:10:45,686 --> 00:10:48,703
+A feature store is a central catalogue for them.
+
+172
+00:10:49,153 --> 00:10:54,116
+The registry describes each feature once: its name, entity, timestamp, owner,
+
+173
+00:10:54,116 --> 00:10:55,211
+and time to live.
+
+174
+00:10:55,661 --> 00:10:59,926
+The offline store keeps the full history, like our Delta table, for training.
+
+175
+00:11:00,376 --> 00:11:04,030
+The online store serves the latest values in milliseconds,
+
+176
+00:11:04,030 --> 00:11:06,739
+for the prediction app in episode nineteen.
+
+177
+00:11:07,189 --> 00:11:12,365
+Popular tools include Feast, the Databricks feature store, Tecton, and Vertex AI.
+
+178
+00:11:12,365 --> 00:11:14,283
+Different products, same idea.
+
+179
+00:11:15,800 --> 00:11:21,147
+Here is a tiny feature store in plain pandas. First, we register the feature view:
+
+180
+00:11:21,147 --> 00:11:24,539
+entity, timestamp, time to live, owner and features.
+
+181
+00:11:24,539 --> 00:11:28,974
+Review sentiment is flagged as static, because it has no event time.
+
+182
+00:11:29,424 --> 00:11:31,656
+We load the offline store, our Gold table.
+
+183
+00:11:32,106 --> 00:11:35,417
+Now, three requests for customer one, at three different dates.
+
+184
+00:11:35,867 --> 00:11:40,897
+merge as of finds, for each request, the latest snapshot at or before that date.
+
+185
+00:11:40,897 --> 00:11:44,418
+Direction backward means it never looks forward in time.
+
+186
+00:11:44,418 --> 00:11:46,241
+This is a point-in-time join.
+
+187
+00:11:46,691 --> 00:11:47,712
+The real output.
+
+188
+00:11:47,712 --> 00:11:52,051
+A request in November twenty twenty three gets the October snapshot.
+
+189
+00:11:52,051 --> 00:11:54,476
+February gets January. May gets April.
+
+190
+00:11:54,476 --> 00:11:58,304
+Each answer is exactly what we knew at that moment, no more.
+
+191
+00:11:59,833 --> 00:12:01,142
+Now, class imbalance.
+
+192
+00:12:01,142 --> 00:12:05,694
+This chart shows the churn rate in every snapshot of our real Gold table.
+
+193
+00:12:06,144 --> 00:12:09,897
+About forty percent of active customers churn in each snapshot,
+
+194
+00:12:09,897 --> 00:12:11,506
+and it is stable over time.
+
+195
+00:12:11,956 --> 00:12:16,773
+That is a mild imbalance. Fraud or defect detection can be one in a thousand.
+
+196
+00:12:17,223 --> 00:12:18,826
+And accuracy can fool you.
+
+197
+00:12:18,826 --> 00:12:24,007
+A model that always predicts stay is sixty percent accurate, and completely useless.
+
+198
+00:12:25,533 --> 00:12:27,151
+Here are four ways to deal with it.
+
+199
+00:12:27,601 --> 00:12:31,888
+Class weights make mistakes on the rare class cost more. We will use this one.
+
+200
+00:12:32,338 --> 00:12:36,620
+Resampling, like undersampling or SMOTE, but only ever on the training set.
+
+201
+00:12:37,070 --> 00:12:42,011
+Tuning the decision threshold, because zero point five is rarely the best cut off.
+
+202
+00:12:42,461 --> 00:12:47,409
+And using the right metrics: ROC AUC, precision recall AUC, and recall,
+
+203
+00:12:47,409 --> 00:12:49,221
+instead of plain accuracy.
+
+204
+00:12:50,733 --> 00:12:53,975
+Finally, let's hand Gold to our two frameworks, side by side.
+
+205
+00:12:54,425 --> 00:12:57,864
+Both read the Gold Parquet file and keep only the training split.
+
+206
+00:12:58,314 --> 00:13:02,528
+In PyTorch, we compute the mean and standard deviation for scaling,
+
+207
+00:13:02,528 --> 00:13:04,164
+on the training rows only.
+
+208
+00:13:04,614 --> 00:13:09,590
+In TensorFlow, a Normalization layer learns the same statistics with adapt,
+
+209
+00:13:09,590 --> 00:13:13,637
+again on training rows only. That avoids leakage number four.
+
+210
+00:13:14,087 --> 00:13:17,216
+A TensorDataset pairs the scaled features with the labels.
+
+211
+00:13:17,666 --> 00:13:20,816
+tf dot data does the same with from tensor slices.
+
+212
+00:13:21,266 --> 00:13:25,888
+For imbalance, PyTorch uses pos weight inside the binary cross entropy loss.
+
+213
+00:13:26,338 --> 00:13:29,075
+Keras uses a class weight dictionary, passed to fit.
+
+214
+00:13:29,525 --> 00:13:33,976
+Then both shuffle the data into batches of one thousand and twenty four rows.
+
+215
+00:13:35,500 --> 00:13:37,339
+Here's what we got from the real runs.
+
+216
+00:13:37,789 --> 00:13:42,478
+Almost four hundred and ninety one thousand Gold rows across ten snapshots.
+
+217
+00:13:42,928 --> 00:13:47,537
+Both frameworks produce batches of one thousand and twenty four customers by eight
+
+218
+00:13:47,537 --> 00:13:48,042
+features.
+
+219
+00:13:48,492 --> 00:13:50,976
+Both give churners a weight of one point three eight.
+
+220
+00:13:51,426 --> 00:13:55,022
+And our honest baseline AUC is zero point six eight three.
+
+221
+00:13:56,533 --> 00:14:01,068
+One more Gold table, for business question B2: how much will each store sell?
+
+222
+00:14:02,600 --> 00:14:06,939
+First, two small lookup tables. A calendar of weeks with a holiday flag,
+
+223
+00:14:07,389 --> 00:14:10,128
+and a promotion calendar, seeded with forty two,
+
+224
+00:14:10,128 --> 00:14:13,608
+where about eight percent of category weeks are on promotion.
+
+225
+00:14:14,058 --> 00:14:19,062
+Then a window aggregation by week. We cut each timestamp to the start of its week,
+
+226
+00:14:19,062 --> 00:14:22,724
+and sum units and average price per store, product and week.
+
+227
+00:14:23,174 --> 00:14:26,641
+We broadcast-join the products, promotions and calendar,
+
+228
+00:14:26,641 --> 00:14:30,603
+three small tables onto a big one, so nothing big gets shuffled.
+
+229
+00:14:31,053 --> 00:14:33,088
+Write it to Delta, and check the result.
+
+230
+00:14:33,538 --> 00:14:37,016
+One point two four million store, product and week rows,
+
+231
+00:14:37,016 --> 00:14:42,171
+covering two hundred and ten weeks, with units, price, promotion and holiday flags.
+
+232
+00:14:42,171 --> 00:14:45,463
+Episode eleven will turn this into a demand forecast.
+
+233
+00:14:46,966 --> 00:14:49,050
+So here is the Gold layer we ship today.
+
+234
+00:14:49,500 --> 00:14:53,325
+gold customer features: one row per customer per snapshot,
+
+235
+00:14:53,325 --> 00:14:58,733
+used for churn in episodes six to ten, and in production in eighteen and nineteen.
+
+236
+00:14:59,183 --> 00:15:03,063
+gold store SKU weekly, for forecasting in episode eleven.
+
+237
+00:15:03,513 --> 00:15:08,731
+And the split column, so every later episode uses exactly the same honest train,
+
+238
+00:15:08,731 --> 00:15:10,362
+validation and test sets.
+
+239
+00:15:11,866 --> 00:15:13,639
+Let's recap what we covered today.
+
+240
+00:15:14,089 --> 00:15:18,431
+We built point-in-time features that only use data from before each cutoff.
+
+241
+00:15:18,881 --> 00:15:24,711
+We computed RFM and window features with PySpark, using broadcast joins that scale.
+
+242
+00:15:25,161 --> 00:15:27,865
+We defined the churn label from the next ninety days.
+
+243
+00:15:28,315 --> 00:15:31,765
+We split by time, and proved that leakage fakes a perfect score.
+
+244
+00:15:32,215 --> 00:15:36,338
+And we met feature stores, and handled class imbalance in both frameworks.
+
+245
+00:15:36,788 --> 00:15:41,786
+You now have two Gold tables, split by time with zero leakage. In episode six,
+
+246
+00:15:41,786 --> 00:15:44,157
+we train our first real churn models:
+
+247
+00:15:44,157 --> 00:15:47,425
+a classical baseline with scikit-learn and XGBoost,
+
+248
+00:15:47,425 --> 00:15:49,988
+and we try to beat zero point six eight.
+
+249
+00:15:51,500 --> 00:15:54,991
+Thanks for watching! If this episode helped you, hit the like button.
+
+250
+00:15:55,441 --> 00:15:57,816
+Subscribe to the channel and tap the bell,
+
+251
+00:15:57,816 --> 00:16:01,322
+so you never miss an episode of Machine Learning From Scratch.
+
+252
+00:16:01,772 --> 00:16:04,131
+Tell me in the comments what you want to build,
+
+253
+00:16:04,131 --> 00:16:07,795
+and share this video with a friend who is starting with machine learning.
+
+254
+00:16:08,245 --> 00:16:12,023
+All the code from today is linked in the description. Keep learning,
+
+255
+00:16:12,023 --> 00:16:13,967
+and I will see you in the next one.

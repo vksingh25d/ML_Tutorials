@@ -1,0 +1,10 @@
+# Episode 18 extras on top of template/requirements-ml.txt
+mlflow==3.19.0
+onnx
+onnxruntime
+onnxscript
+fastapi
+uvicorn
+httpx
+scipy
+pytest

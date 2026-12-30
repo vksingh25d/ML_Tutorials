@@ -1,0 +1,3 @@
+torch-mlp-32   val_auc=0.6823  -> logged to MLflow
+torch-mlp-64   val_auc=0.6809  -> logged to MLflow
+torch-mlp-128  val_auc=0.6806  -> logged to MLflow

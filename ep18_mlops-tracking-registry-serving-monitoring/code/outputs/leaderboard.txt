@@ -1,0 +1,10 @@
+5 runs in experiment 'retailpulse-churn'
+
+          run  framework hidden  val_auc
+ torch-mlp-32    pytorch     32   0.6823
+keras-mlp-128 tensorflow    128   0.6811
+ torch-mlp-64    pytorch     64   0.6809
+ keras-mlp-64 tensorflow     64   0.6808
+torch-mlp-128    pytorch    128   0.6806
+
+best run: torch-mlp-32 | run_id 2863c021

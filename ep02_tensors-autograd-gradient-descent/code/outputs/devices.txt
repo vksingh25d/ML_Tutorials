@@ -1,0 +1,4 @@
+PyTorch device: cpu
+matmul on cpu: 45 ms
+TF sees: ['CPU']
+TF ran on: device:CPU:0

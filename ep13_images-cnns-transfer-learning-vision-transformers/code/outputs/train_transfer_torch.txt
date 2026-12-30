@@ -1,0 +1,4 @@
+epoch  1  loss 1.105/0.629  val cat 99.2%  defect AUC 0.646
+epoch  2  loss 0.417/0.299  val cat 100.0%  defect AUC 0.858
+epoch  3  loss 0.318/0.274  val cat 100.0%  defect AUC 0.880
+TEST  category acc 100.0% | defect AUC 0.857 | recall 52.9% | precision 79.9%

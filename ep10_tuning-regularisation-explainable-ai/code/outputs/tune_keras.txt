@@ -1,0 +1,8 @@
+trials: 23
+  depth         2
+  width         64
+  bn            False
+  dropout       0.1359
+  lr            0.005978
+  weight_decay  0.0002555
+tuned Keras test AUC: 0.6821

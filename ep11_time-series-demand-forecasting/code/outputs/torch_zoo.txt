@@ -1,0 +1,3 @@
+torch gru          params 13,889  MAPE  40.5%  WAPE  33.1%  (105s)
+torch tcn          params 13,057  MAPE  41.5%  WAPE  32.8%  (61s)
+torch transformer  params 17,345  MAPE  40.3%  WAPE  33.1%  (797s)

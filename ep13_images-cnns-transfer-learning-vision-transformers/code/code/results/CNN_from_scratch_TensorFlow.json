@@ -1,0 +1,10 @@
+{
+  "model": "CNN from scratch",
+  "framework": "TensorFlow",
+  "params": 99561,
+  "train_min": 24.6,
+  "category_acc": 0.9994410285075461,
+  "defect_auc": 0.8308641055096153,
+  "defect_recall": 0.3961038961038961,
+  "defect_precision": 0.976
+}

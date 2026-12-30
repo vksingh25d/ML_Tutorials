@@ -1,0 +1,15 @@
+          customers  flag_rate  recall
+age_band                              
+16-29         11361      0.195   0.357
+30-49         28149      0.198   0.363
+50+            8092      0.196   0.352
+unknown         960      0.232   0.429
+-> impact ratio 0.84, recall gap 0.078: REVIEW
+
+              customers  flag_rate  recall
+loyalty_tier                              
+gold               4795      0.204   0.364
+none              29073      0.197   0.361
+silver            14694      0.198   0.360
+-> impact ratio 0.96, recall gap 0.005: PASS
+

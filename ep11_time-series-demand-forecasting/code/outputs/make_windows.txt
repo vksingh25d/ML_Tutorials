@@ -1,0 +1,4 @@
+train X (104000, 52, 6)  y (104000,)  weeks 2022-01-03 .. 2023-12-25
+val   X (26000, 52, 6)  y (26000,)  weeks 2024-01-01 .. 2024-06-24
+test  X (26000, 52, 6)  y (26000,)  weeks 2024-07-01 .. 2024-12-23
+features per week: ['units', 'promo_flag', 'holiday_flag', 'price_rel', 'woy_sin', 'woy_cos']

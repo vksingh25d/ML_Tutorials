@@ -1,0 +1,7 @@
+epoch 0  loss 0.6591  saved
+epoch 1  loss 0.6568  saved
+epoch 2  loss 0.6546  saved
+CRASH: spot instance lost at epoch 3
+Resumed from checkpoint, epoch 3
+epoch 3  loss 0.6525  saved
+epoch 4  loss 0.6504  saved

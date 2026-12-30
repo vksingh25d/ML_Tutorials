@@ -1,0 +1,7 @@
+heatmaps: (6, 96, 96)
+img_0000055  Home         P(damaged) 0.19
+img_0000100  Sports       P(damaged) 0.95
+img_0000111  Toys         P(damaged) 0.66
+img_0000121  Grocery      P(damaged) 0.71
+img_0000216  Books        P(damaged) 0.87
+img_0000236  Beauty       P(damaged) 0.58

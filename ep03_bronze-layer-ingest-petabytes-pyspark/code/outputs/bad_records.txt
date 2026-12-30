@@ -1,0 +1,11 @@
+PERMISSIVE    -> 3 rows kept, 2 flagged
+DROPMALFORMED -> 1 rows kept, 0 flagged
+FAILFAST      -> job failed: Py4JJavaError
++----------+-----+--------------------------------+
+|session_id|event|                 _corrupt_record|
++----------+-----+--------------------------------+
+|         7| view|                            NULL|
+|      NULL| NULL|{"session_id": 8, "customer_i...|
+|      NULL| NULL|    <html>502 Bad Gateway</html>|
++----------+-----+--------------------------------+
+

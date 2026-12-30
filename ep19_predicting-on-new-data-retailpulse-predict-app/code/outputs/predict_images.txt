@@ -1,0 +1,4 @@
+Photos scored: 240 | held for QC: 12
+Real defects caught: 12 of 12
+False alarms: 0
+Frameworks agree: 100.0%

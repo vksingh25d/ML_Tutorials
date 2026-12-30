@@ -1,0 +1,13 @@
+pos_weight = 1.46
+epoch  1  train 0.7597  val 0.7391  auc 0.6798  *
+epoch  2  train 0.7392  val 0.7368  auc 0.6813  *
+epoch  3  train 0.7378  val 0.7368  auc 0.6816
+epoch  4  train 0.7375  val 0.7359  auc 0.6817  *
+epoch  5  train 0.7371  val 0.7356  auc 0.6827  *
+epoch  6  train 0.7365  val 0.7359  auc 0.6827
+epoch  7  train 0.7368  val 0.7358  auc 0.6821
+epoch  8  train 0.7365  val 0.7364  auc 0.6827
+epoch  9  train 0.7362  val 0.7360  auc 0.6814
+epoch 10  train 0.7360  val 0.7358  auc 0.6819
+Early stopping: 5 epochs without improvement
+Saved churn_mlp_torch.pt  (best val loss 0.7356)

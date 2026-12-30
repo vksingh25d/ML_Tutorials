@@ -1,0 +1,21 @@
+epoch  1  loss 0.6344  val_auc 0.6760
+epoch  2  loss 0.6145  val_auc 0.6784
+epoch  3  loss 0.6112  val_auc 0.6796
+epoch  4  loss 0.6101  val_auc 0.6804
+epoch  5  loss 0.6083  val_auc 0.6806
+epoch  6  loss 0.6077  val_auc 0.6806
+epoch  7  loss 0.6082  val_auc 0.6814
+epoch  8  loss 0.6071  val_auc 0.6815
+epoch  9  loss 0.6076  val_auc 0.6814
+epoch 10  loss 0.6062  val_auc 0.6811
+epoch 11  loss 0.6063  val_auc 0.6814
+epoch 12  loss 0.6063  val_auc 0.6817
+epoch 13  loss 0.6057  val_auc 0.6814
+epoch 14  loss 0.6054  val_auc 0.6817
+epoch 15  loss 0.6059  val_auc 0.6818
+epoch 16  loss 0.6059  val_auc 0.6813
+epoch 17  loss 0.6060  val_auc 0.6813
+epoch 18  loss 0.6050  val_auc 0.6815
+epoch 19  loss 0.6057  val_auc 0.6814
+epoch 20  loss 0.6060  val_auc 0.6814
+best val_auc 0.6818  (18s)

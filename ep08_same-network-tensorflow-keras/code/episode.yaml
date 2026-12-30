@@ -1,0 +1,314 @@
+episode: 8
+title: "The Same Network in TensorFlow & Keras"
+short_title: "Same Network, TensorFlow & Keras"
+subtitle: "tf.data, Sequential vs Functional, compile, fit & callbacks"
+slug: same-network-tensorflow-keras
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode eight: The Same Network in TensorFlow and Keras."
+  - "In episode seven, we built our first neural network in PyTorch, trained it on the gold customer features, and saved it as churn underscore M L P underscore torch dot P T. Today, we build the exact same network in TensorFlow and Keras."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Feed data with tf.data", sub: "Slice, shuffle, batch and prefetch the Gold table", icon: input, color: cyan, say: "First, you will feed our gold customer table into TensorFlow, with a t f dot data pipeline."}
+    - {text: "Build the model two ways", sub: "Keras Sequential API and Functional API", icon: account_tree, color: violet, say: "Second, you will build the same churn network two ways, with the Keras Sequential API and the Functional API."}
+    - {text: "Train with compile, fit and callbacks", sub: "Early stopping, checkpoints and TensorBoard", icon: model_training, color: pink, say: "Third, you will train it with compile and fit, and let callbacks handle early stopping, checkpoints and TensorBoard logs for you."}
+    - {text: "Compare PyTorch and Keras side by side", sub: "Same data, same network, real test results", icon: compare_arrows, color: green, say: "And finally, you will put PyTorch and Keras side by side, line by line, and compare their real results on customers they have never seen."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why build the same model twice?"
+  points:
+    - {text: "B1: find customers about to stop buying", sub: "The churn question, now in a second framework", icon: person_off, color: pink, say: "Because RetailPulse still needs to answer business question B1: which customers will stop buying in the next ninety days? Now we can answer it in TensorFlow too."}
+    - {text: "Real teams use both frameworks", sub: "Read, compare and move models between them", icon: groups, color: cyan, say: "Because real teams use both frameworks. Once you see the same model in both, you can read any project, and move between them with confidence."}
+    - {text: "A saved Keras model, ready to scale", sub: "churn_mlp_keras.keras goes to episode 9", icon: rocket_launch, color: green, say: "And because you will leave with a saved Keras model, ready for episode nine, where we train at scale on GPUs."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Where We Left Off"
+    sub: "From a PyTorch model to the same model in Keras"
+    color: cyan
+    chapter: "Where we left off"
+    say: "Let's start with where we are in the journey."
+
+  - type: diagram
+    kicker: "The journey so far"
+    title: "Same Gold data, a second framework"
+    chapter: "Where we left off"
+    color: cyan
+    say: "Here is the RetailPulse pipeline so far."
+    nodes:
+      - {label: "Bronze", sub: "Raw 2.1 PB estate", icon: inventory_2, color: bronze, say: "We ingested the raw data into Bronze,"}
+      - {label: "Silver", sub: "Cleaned and typed", icon: cleaning_services, color: silver, say: "cleaned it into Silver,"}
+      - {label: "Gold", sub: "customer_features", icon: workspace_premium, color: gold, say: "and turned it into the gold customer features table: one row per customer, eight numbers, and a churn label."}
+      - {label: "PyTorch MLP", sub: "Episode 7", icon: local_fire_department, color: torch, say: "In episode seven, PyTorch learned to predict churn from those eight numbers."}
+      - {label: "Keras MLP", sub: "Today", icon: hub, color: tf, say: "Today, the same Gold table goes into a Keras model."}
+      - {label: "Compare", sub: "Same test set", icon: compare_arrows, color: green, say: "And then we compare both models, on the same test customers."}
+    caption: "If you are joining here: code/rebuild_gold.py recreates the Gold table with seed 42"
+    caption_say: "If you are joining at this episode, run rebuild gold dot P Y from the code folder. It recreates the exact same Gold table, with random seed forty two."
+
+  - type: cards
+    kicker: "Plain English"
+    title: "TensorFlow and Keras in one minute"
+    chapter: "TensorFlow and Keras"
+    color: tf
+    columns: 2
+    say: "Before we code, two names to understand."
+    items:
+      - {text: "TensorFlow: the engine", sub: "Tensors, gradients, fast graphs, GPUs and TPUs", icon: memory, color: tf, say: "TensorFlow is the engine. It stores tensors, computes gradients, and runs fast on CPUs, GPUs and Google's TPU chips."}
+      - {text: "Keras: the friendly API on top", sub: "Layers, models, compile() and fit()", icon: widgets, color: pink, say: "Keras is the friendly layer on top. You describe the model with ready made layers, and Keras runs the training for you."}
+      - {text: "Keras 3 is multi-backend", sub: "Runs on TensorFlow, JAX or PyTorch", icon: swap_horiz, color: violet, say: "Since Keras three, the same Keras code can even run on TensorFlow, JAX, or PyTorch underneath. Today we use TensorFlow."}
+      - {text: "Strong in production", sub: "TF Serving, TFLite on mobile, TF.js in browsers", icon: rocket_launch, color: green, say: "And TensorFlow is strong in production: serving, mobile phones, and even web browsers."}
+
+  - type: table
+    kicker: "The map for today"
+    title: "Every PyTorch step has a Keras twin"
+    chapter: "TensorFlow and Keras"
+    color: orange
+    columns: ["Step", "PyTorch (episode 7)", "TensorFlow / Keras (today)"]
+    column_colors: [muted, torch, tf]
+    say: "Here is the map for today. Every step from episode seven has a twin in Keras."
+    rows:
+      - {cells: ["Feed data", "Dataset + DataLoader", "tf.data.Dataset"], say: "PyTorch feeds data with a Data Loader. TensorFlow uses t f dot data."}
+      - {cells: ["Define model", "nn.Module subclass", "Sequential or Functional API"], say: "PyTorch defines the model as a class. Keras gives you the Sequential and Functional APIs."}
+      - {cells: ["Loss + optimizer", "loss_fn, torch.optim.Adam", "model.compile(...)"], say: "Loss and optimizer are separate objects in PyTorch. In Keras, one compile call sets them both."}
+      - {cells: ["Training loop", "You write the for-loop", "model.fit(...)"], say: "In PyTorch you wrote the training loop yourself. In Keras, fit runs the loop for you."}
+      - {cells: ["Early stop + save", "Your own if/else code", "Callbacks"], say: "Early stopping and saving were your own if statements. In Keras they are callbacks."}
+      - {cells: ["Saved file", "churn_mlp_torch.pt", "churn_mlp_keras.keras"], say: "And the saved file changes from dot P T, to dot keras."}
+
+  - type: section
+    number: "02"
+    title: "Feed the Data with tf.data"
+    sub: "Slice, shuffle, batch, prefetch"
+    color: cyan
+    chapter: "tf.data pipeline"
+    say: "Step one: feeding the data."
+
+  - type: diagram
+    kicker: "tf.data in plain English"
+    title: "A conveyor belt for training data"
+    chapter: "tf.data pipeline"
+    color: cyan
+    say: "A t f dot data pipeline is like a conveyor belt. It hands the model small batches of rows, one after another."
+    nodes:
+      - {label: "Slice", sub: "from_tensor_slices", icon: content_cut, color: cyan, say: "First, slice the table into single rows."}
+      - {label: "Shuffle", sub: "Mix the order", icon: shuffle, color: violet, say: "Shuffle them, so the model never learns the order of the rows."}
+      - {label: "Batch", sub: "512 rows at a time", icon: view_module, color: pink, say: "Group them into batches of five hundred and twelve. A batch is how many rows the model sees before it updates its weights."}
+      - {label: "Prefetch", sub: "Prepare the next batch early", icon: fast_forward, color: orange, say: "And prefetch, which prepares the next batch while the model is still busy with the current one."}
+      - {label: "Model", sub: "Trains on each batch", icon: hub, color: tf, say: "The model simply pulls batches from the end of the belt."}
+
+  - type: code
+    kicker: "Step 1 · tf.data"
+    title: "Build the input pipeline"
+    chapter: "tf.data pipeline"
+    color: cyan
+    file: code/tf_data_pipeline.py
+    output_file: outputs/tf_data_pipeline.txt
+    steps:
+      - {lines: "1-2", say: "We import TensorFlow, and a tiny helper shared by both frameworks, that loads one split of the gold table as NumPy arrays."}
+      - {lines: "4-5", say: "We load the training split, and print its shape and churn rate."}
+      - {lines: "7-11", say: "Then four lines build the whole pipeline: slice, shuffle with seed forty two, batch, and prefetch. Auto tune lets TensorFlow choose how much to prepare in advance."}
+      - {lines: "13-18", say: "Finally we count the batches, pull out one batch, and print the first customer in it."}
+      - {output: true, say: "Here is the real output. Almost forty nine thousand active training customers, with eight features each, and a churn rate of forty one percent. That is ninety six batches per epoch. An epoch means one full pass over the training data. And each batch is a five hundred and twelve by eight tensor of thirty two bit floats."}
+
+  - type: section
+    number: "03"
+    title: "Build the Model, Two Ways"
+    sub: "Keras Sequential API vs Functional API"
+    color: violet
+    chapter: "Sequential vs Functional"
+    say: "Step two: building the model. Keras gives us two ways to do it."
+
+  - type: code
+    kicker: "Step 2 · Keras model"
+    title: "Sequential and Functional, same network"
+    chapter: "Sequential vs Functional"
+    color: violet
+    file: code/build_models.py
+    output_file: outputs/build_models.txt
+    layout: stack
+    steps:
+      - {lines: "1-3", say: "We import Keras and its layers, and fix the random seed."}
+      - {lines: "5-13", say: "The Sequential API is a straight stack of layers, top to bottom. An input of eight numbers, a dense layer of sixty four neurons with the ReLU activation, dropout, a dense layer of thirty two, dropout again, and one output neuron. Dense means every input connects to every neuron. Dropout randomly switches off twenty percent of neurons during training, so the model can't just memorise."}
+      - {lines: "15-22", say: "The Functional API builds the same thing differently. You create an Input, then call each layer on the result of the previous one, like a chain of functions. It looks longer, but it can wire models with several inputs, outputs or branches. That is why most real projects use it."}
+      - {lines: "17", say: "One difference from PyTorch: the last layer uses a sigmoid, which squashes the output into a probability between zero and one. In episode seven, PyTorch output raw scores called logits, and the loss function applied the sigmoid for us."}
+      - {lines: "24-26", say: "Then we print the model summary, and count the parameters, the numbers the model will learn."}
+      - {output: true, say: "And here is the summary. Five hundred and seventy six weights in the first layer, two thousand and eighty in the second, thirty three in the output. Two thousand six hundred and eighty nine parameters in total, for both APIs. Exactly the same count as our PyTorch model."}
+
+  - type: section
+    number: "04"
+    title: "Train: compile, fit, callbacks"
+    sub: "Let Keras run the training loop"
+    color: pink
+    chapter: "compile, fit, callbacks"
+    say: "Step three: training. This is where Keras saves you the most code."
+
+  - type: cards
+    kicker: "Callbacks"
+    title: "Small helpers that run during fit()"
+    chapter: "compile, fit, callbacks"
+    color: pink
+    columns: 2
+    say: "First, a new idea: callbacks. A callback is a small helper that Keras calls at moments during training, like the end of every epoch."
+    items:
+      - {text: "EarlyStopping", sub: "Stop when validation AUC stops improving", icon: front_hand, color: pink, say: "Early stopping ends training when the validation score has not improved for five epochs, and restores the best weights."}
+      - {text: "ModelCheckpoint", sub: "Save the best model to disk", icon: save, color: green, say: "Model checkpoint saves the best model so far to a file, so a crash never loses your work."}
+      - {text: "TensorBoard", sub: "Live charts of loss and metrics", icon: monitoring, color: orange, say: "TensorBoard writes logs that you can open as live charts in your browser."}
+      - {text: "LambdaCallback", sub: "Your own one-line hook", icon: terminal, color: cyan, say: "And a lambda callback lets you add your own one line of code, here, a progress print."}
+
+  - type: code
+    kicker: "Step 3 · Train in Keras"
+    title: "train_keras.py: the full churn model"
+    chapter: "compile, fit, callbacks"
+    color: tf
+    file: code/train_keras.py
+    output_file: outputs/train_keras.txt
+    layout: stack
+    steps:
+      - {lines: "7-11", say: "Here is the full training script. We load the train and validation splits. Then a Normalization layer learns the mean and spread of each feature from the training data, with adapt. Because it is a layer, the scaling is saved inside the model."}
+      - {lines: "12-17", say: "This small function builds the t f dot data pipeline you just saw, for both splits. Only the training data is shuffled."}
+      - {lines: "19-27", say: "The model is the Functional network, with the normalization layer as its first step."}
+      - {lines: "29-32", say: "Compile sets three things: the Adam optimizer with a learning rate of one in a thousand, binary cross entropy as the loss for a yes or no question, and AUC as the metric we watch."}
+      - {lines: "34-44", say: "Then the callbacks: early stopping with a patience of five, a checkpoint that keeps the best model, TensorBoard logs, and our progress print."}
+      - {lines: "45-47", say: "And then, one call. Fit runs up to thirty epochs, with validation after each one. That's the whole training loop."}
+      - {lines: "49-53", say: "At the end we print the best validation AUC and save the history for our comparison."}
+      - {output: true, say: "Here is the real run. The loss falls quickly in the first epochs, then flattens. Validation AUC climbs to about zero point six eight, and when it stops improving for five epochs, early stopping ends the run, and restores the best weights. The checkpoint is now saved as churn underscore M L P underscore keras dot keras."}
+
+  - type: section
+    number: "05"
+    title: "PyTorch vs Keras, Side by Side"
+    sub: "Same data, same network, different style"
+    color: orange
+    chapter: "PyTorch vs Keras"
+    say: "Now the best part. Let's put episode seven's PyTorch code next to today's Keras code."
+
+  - type: code_compare
+    kicker: "Side by side"
+    title: "train_torch.py vs train_keras.py"
+    chapter: "PyTorch vs Keras"
+    color: orange
+    left: {file: code/train_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/train_keras.py, label: "TensorFlow / Keras", color: tf}
+    say: "On the left, PyTorch. On the right, Keras. Both scripts follow the same five steps."
+    steps:
+      - {side: left, lines: "9-15", say: "Step one, data. PyTorch scales the features by hand, and batches them with a Data Loader."}
+      - {side: right, lines: "7-17", say: "Keras puts the scaling in a Normalization layer, and batches with t f dot data."}
+      - {side: left, lines: "17-29", say: "Step two, the model. PyTorch writes a class, with a forward method."}
+      - {side: right, lines: "19-27", say: "Keras chains layers with the Functional API. Same layer sizes, same dropout."}
+      - {side: left, lines: "31-33", say: "Step three, loss and optimizer. Two separate objects in PyTorch,"}
+      - {side: right, lines: "29-32", say: "and one compile call in Keras."}
+      - {side: left, lines: "35-58", say: "Step four, training. In PyTorch, we wrote everything: the epoch loop, the batch loop, zero grad, backward, step, evaluation, early stopping and saving."}
+      - {side: right, lines: "34-47", say: "In Keras, the same work is a list of callbacks, and one call to fit."}
+      - {side: both, lines: "49-63", say: "Step five, report and save. PyTorch gives you full control, which researchers love. Keras gives you less code, which teams shipping to production love. Neither is better. They are two styles for the same math."}
+
+  - type: code
+    kicker: "Step 4 · Compare"
+    title: "Load both models, score the test customers"
+    chapter: "Results compared"
+    color: green
+    file: code/compare.py
+    output_file: outputs/compare.txt
+    layout: stack
+    steps:
+      - {lines: "9-10", say: "Now an honest comparison. We load the test split, the newest snapshot, which neither model has ever seen. We flag a customer as at risk when their churn probability is above the average churn rate of forty percent."}
+      - {lines: "12-29", say: "To load the PyTorch model, we must declare its class again, because a PyTorch file stores the weights, not the code. Then we load the weights, apply the saved scaling, and run the sigmoid to get probabilities."}
+      - {lines: "31-33", say: "Keras needs one line. The dot keras file stores the architecture, the weights, and even the normalization layer."}
+      - {lines: "35-39", say: "We also retrain the episode six XGBoost baseline on the same features, as a yardstick."}
+      - {lines: "41-51", say: "Then we print ROC AUC, PR AUC, F1 and accuracy for all three, and check how often PyTorch and Keras make the same decision."}
+      - {output: true, say: "And here are the real results. PyTorch and Keras land on top of each other: both score a ROC AUC of zero point six eight three. They make the same decision for ninety eight percent of customers, and their probabilities have a correlation of zero point nine nine five. And both are slightly ahead of the XGBoost baseline, at zero point six eight."}
+
+  - type: stats
+    kicker: "Actual results"
+    title: "Same network, same answer"
+    chapter: "Results compared"
+    color: green
+    say: "Let's pull out the key numbers."
+    items:
+      - {value: "0.683", label: "PyTorch test ROC-AUC", sub: "Episode 7 model", icon: local_fire_department, color: torch, say: "PyTorch scores zero point six eight three,"}
+      - {value: "0.683", label: "Keras test ROC-AUC", sub: "Today's model", icon: hub, color: tf, say: "Keras scores the same, zero point six eight three,"}
+      - {value: "98", unit: "%", label: "Same at-risk decision", sub: "Probability correlation 0.995", icon: handshake, color: green, say: "they agree on ninety eight percent of decisions,"}
+      - {value: "2,689", label: "Parameters each", sub: "Identical architecture", icon: tune, color: violet, say: "and both have exactly two thousand six hundred and eighty nine parameters. The framework did not change the answer. The data and the features decide how good a model can be."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Training curves and ROC curves"
+    chapter: "Results compared"
+    color: green
+    image: assets/results.png
+    say: "Here are the charts from the real runs."
+    notes:
+      - {text: "Both frameworks learn at the same pace", icon: show_chart, color: orange, say: "On the left, validation AUC per epoch. The PyTorch and Keras lines climb at the same pace and settle at the same level."}
+      - {text: "ROC curves almost overlap", icon: stacked_line_chart, color: cyan, say: "On the right, the ROC curves on test data. The higher above the dashed random guess line, the better. All three models almost overlap."}
+      - {text: "Room to grow: tuning in episode 10", icon: trending_up, color: pink, say: "There is clearly room to grow, and that is exactly what tuning and better features will do in episode ten."}
+
+  - type: section
+    number: "06"
+    title: "Predict on New Customers"
+    sub: "Use the saved Keras model on brand-new data"
+    color: green
+    chapter: "Predict new customers"
+    say: "Finally, let's use the saved Keras model, the way the RetailPulse app will."
+
+  - type: code
+    kicker: "Step 5 · Predict"
+    title: "Score three brand-new customers"
+    chapter: "Predict new customers"
+    color: green
+    file: code/predict_new.py
+    output_file: outputs/predict_new.txt
+    steps:
+      - {lines: "1-4", say: "We load churn underscore M L P underscore keras dot keras. No class to rewrite, no scaling code."}
+      - {lines: "6-12", say: "Here are three brand new customers, with raw numbers: a loyal customer who bought three days ago, a customer who is cooling off, and one who has gone quiet for over a year."}
+      - {lines: "14-17", say: "We predict their churn probabilities, and flag anyone above the average churn rate."}
+      - {output: true, say: "The loyal customer gets twenty five percent, and is fine. The customer who went quiet gets ninety six percent, clearly at risk. And the cooling customer sits right on the line, at forty percent, just under our threshold. In practice, that is someone to watch. A list like this is something RetailPulse's marketing team can act on today, with a win back offer."}
+
+  - type: cards
+    kicker: "Which one should you use?"
+    title: "PyTorch or Keras? Learn both."
+    chapter: "Which to choose"
+    color: violet
+    columns: 2
+    say: "So which framework should you use?"
+    items:
+      - {text: "Pick PyTorch for full control", sub: "Research, LLMs, Hugging Face, custom loops", icon: local_fire_department, color: torch, say: "Pick PyTorch when you want full control of every step, or work with large language models and Hugging Face."}
+      - {text: "Pick Keras for speed and less code", sub: "Quick experiments, production, mobile", icon: hub, color: tf, say: "Pick Keras when you want fast experiments with less code, and an easy path to production and mobile."}
+      - {text: "Same concepts underneath", sub: "Tensors, layers, loss, optimizer, epochs", icon: hub, color: cyan, say: "Underneath, the concepts are identical: tensors, layers, a loss, an optimizer, and epochs."}
+      - {text: "Interoperable formats", sub: "ONNX and Keras 3 move models across", icon: swap_horiz, color: green, say: "And formats like ONNX, and Keras three, let you move models between them. So learn both, and you can work on any team."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "tf.data: slice, shuffle, batch, prefetch", say: "We fed the Gold table to TensorFlow with a t f dot data pipeline."}
+      - {text: "Keras Sequential and Functional APIs, 2,689 parameters", say: "We built the same network with the Sequential and Functional APIs."}
+      - {text: "compile() + fit() + callbacks replace the training loop", say: "We trained it with compile, fit, and callbacks for early stopping, checkpoints and TensorBoard."}
+      - {text: "PyTorch vs Keras: same results, different style", say: "We compared PyTorch and Keras side by side, and got the same results."}
+      - {text: "Saved churn_mlp_keras.keras and scored new customers", say: "And we saved the Keras model, and used it on brand new customers."}
+    handoff: "churn_mlp_torch.pt + churn_mlp_keras.keras, ready to train at scale"
+    handoff_say: "You now have the churn model in both frameworks. In episode nine, we'll train at scale: GPUs, mixed precision, and distributed training across many machines, so these models can learn from the full RetailPulse data."
+
+thumbnail:
+  lines: ["SAME NETWORK", "IN *KERAS*"]
+  chips: [["EP 8", [34, 211, 238]], ["PyTorch vs Keras", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "PyTorch or Keras? Here's the same neural network in both."
+    - "PyTorch: you write the training loop yourself."
+    - "Keras: compile, fit, and callbacks do it for you."
+    - "Same data, same two thousand six hundred and eighty nine parameters, same results."
+    - "Episode eight is live. Subscribe for the full twenty episode series!"
+  points:
+    - "One churn model, two frameworks"
+    - "tf.data + Sequential + Functional API"
+    - "compile(), fit() and callbacks"
+    - "Side-by-side results on real data"
+
+youtube:
+  title: "PyTorch vs TensorFlow Keras: The Same Neural Network, Side by Side | ML From Scratch Ep 8"
+  hook: "Build the exact same churn-prediction neural network in TensorFlow and Keras that we built in PyTorch, then compare them line by line. In episode 8 you learn tf.data pipelines, the Keras Sequential and Functional APIs, compile() and fit(), callbacks (EarlyStopping, ModelCheckpoint, TensorBoard), saving a .keras model, and real PyTorch vs Keras results on RetailPulse customers."
+  tags: ["tensorflow tutorial", "keras tutorial", "pytorch vs tensorflow", "pytorch vs keras", "tf.data", "keras functional api", "keras sequential model", "keras callbacks", "tensorboard tutorial", "churn prediction", "neural network from scratch", "machine learning course", "ml for beginners", "deep learning python"]
+  hashtags: ["#TensorFlow", "#Keras", "#PyTorch", "#MachineLearning", "#DeepLearning", "#Python"]
+  pinned_comment: "Episode 8 of 20 is live! Team PyTorch or team Keras? Tell me which style you prefer and why. Full code is linked in the description."

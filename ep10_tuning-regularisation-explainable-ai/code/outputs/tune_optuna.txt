@@ -1,0 +1,9 @@
+trials: 30   pruned early: 16
+best val AUC: 0.6862
+  width         128
+  depth         2
+  dropout       0.2055
+  bn            True
+  lr            0.004556
+  weight_decay  0.08496
+tuned PyTorch test AUC: 0.6818

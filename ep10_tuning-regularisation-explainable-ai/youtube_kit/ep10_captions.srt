@@ -1,0 +1,1039 @@
+1
+00:00:01,000 --> 00:00:05,496
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,496 --> 00:00:06,095
+I'm Vikas.
+
+3
+00:00:06,545 --> 00:00:10,466
+This is episode ten: Tuning, Regularisation, and Explainable A I.
+
+4
+00:00:12,266 --> 00:00:14,110
+Here is the overview of this episode.
+
+5
+00:00:14,560 --> 00:00:19,435
+First, you will see a churn model overfit, and fix it with dropout, weight decay,
+
+6
+00:00:19,435 --> 00:00:22,746
+batch norm, learning rate schedules and early stopping.
+
+7
+00:00:23,196 --> 00:00:27,241
+Second, we will let Optuna and KerasTuner search for the best settings,
+
+8
+00:00:27,241 --> 00:00:28,380
+instead of guessing.
+
+9
+00:00:28,830 --> 00:00:33,966
+Third, we will explain the model's decisions with SHAP and Integrated Gradients.
+
+10
+00:00:34,416 --> 00:00:38,101
+And finally, we will check that the model treats customer groups fairly.
+
+11
+00:00:39,633 --> 00:00:41,004
+And here is the purpose.
+
+12
+00:00:41,004 --> 00:00:44,719
+Why not just ship the churn models from episodes seven and eight?
+
+13
+00:00:45,169 --> 00:00:49,579
+Because a model that memorises its training data fails on new customers,
+
+14
+00:00:49,579 --> 00:00:52,519
+and new customers are the only ones that matter.
+
+15
+00:00:52,969 --> 00:00:56,724
+Because the retention team needs to know why a customer is flagged,
+
+16
+00:00:56,724 --> 00:00:58,798
+before they spend money to keep them.
+
+17
+00:00:59,248 --> 00:01:00,625
+And because these tuned,
+
+18
+00:01:00,625 --> 00:01:04,471
+explained models are what we serve and monitor later in the series.
+
+19
+00:01:06,000 --> 00:01:08,420
+Let's start where episodes seven and eight finished.
+
+20
+00:01:09,933 --> 00:01:14,841
+I rebuilt the Gold table from episode five on this machine, with seed forty two.
+
+21
+00:01:14,841 --> 00:01:19,996
+These are its eight customer features, like recency, ninety day frequency and spend,
+
+22
+00:01:19,996 --> 00:01:21,836
+sessions and review sentiment.
+
+23
+00:01:22,286 --> 00:01:24,091
+We read the Gold parquet file,
+
+24
+00:01:24,091 --> 00:01:27,401
+and take the log of the skewed count and money columns,
+
+25
+00:01:27,401 --> 00:01:29,628
+so a few big spenders don't dominate.
+
+26
+00:01:30,078 --> 00:01:34,187
+Here is a small option we will use soon: a tiny training slice.
+
+27
+00:01:34,187 --> 00:01:39,535
+And notice that the mean and standard deviation come from the training split only.
+
+28
+00:01:39,535 --> 00:01:42,731
+That keeps validation and test data truly unseen.
+
+29
+00:01:43,181 --> 00:01:47,762
+Every split becomes a standardised feature matrix X, and a label vector y:
+
+30
+00:01:47,762 --> 00:01:50,671
+did the customer churn in the next ninety days?
+
+31
+00:01:51,121 --> 00:01:54,898
+About forty nine thousand active customers per time-based split,
+
+32
+00:01:54,898 --> 00:01:58,557
+and about forty percent of them churn in the next ninety days.
+
+33
+00:02:00,066 --> 00:02:05,179
+I re-trained the simple baseline networks from episodes seven and eight on this
+
+34
+00:02:05,179 --> 00:02:08,350
+data. Two hidden layers, Adam, no regularisation.
+
+35
+00:02:08,800 --> 00:02:13,635
+The PyTorch model scores an AUC of zero point six eight two on the test set,
+
+36
+00:02:14,085 --> 00:02:18,859
+and Keras scores zero point six eight one. Almost identical, as we would hope.
+
+37
+00:02:19,309 --> 00:02:21,779
+They learned from forty nine thousand customers.
+
+38
+00:02:22,229 --> 00:02:26,311
+Can tuning do better? And can we explain what they learned? Let's find out.
+
+39
+00:02:27,833 --> 00:02:29,885
+Part two. Overfitting, and how to stop it.
+
+40
+00:02:31,400 --> 00:02:35,076
+Imagine a student who memorises last year's exam answers.
+
+41
+00:02:35,076 --> 00:02:39,268
+Perfect score on the practice paper, and a fail on the real exam.
+
+42
+00:02:39,268 --> 00:02:40,558
+That is overfitting.
+
+43
+00:02:41,008 --> 00:02:45,682
+An overfit model memorises the training rows, including their random noise.
+
+44
+00:02:46,132 --> 00:02:50,406
+Its training score keeps going up, while its validation score goes down.
+
+45
+00:02:50,406 --> 00:02:52,128
+That gap is the warning sign.
+
+46
+00:02:52,578 --> 00:02:57,173
+Big models trained on small data overfit fastest. So let's provoke it:
+
+47
+00:02:57,173 --> 00:03:01,111
+a three layer network, two hundred and fifty six units wide,
+
+48
+00:03:01,111 --> 00:03:03,737
+trained on just four thousand customers.
+
+49
+00:03:05,266 --> 00:03:07,539
+And here is the toolkit we will use to fight it.
+
+50
+00:03:07,989 --> 00:03:11,801
+Dropout randomly switches off some neurons during training,
+
+51
+00:03:11,801 --> 00:03:14,708
+so the network cannot rely on any single one.
+
+52
+00:03:15,158 --> 00:03:20,502
+Weight decay gently pulls every weight towards zero, which keeps the model simple.
+
+53
+00:03:20,502 --> 00:03:22,652
+AdamW is the modern way to do it.
+
+54
+00:03:23,102 --> 00:03:27,297
+Batch normalisation re-centres the inputs of each layer, batch by batch,
+
+55
+00:03:27,297 --> 00:03:29,045
+which makes training smoother.
+
+56
+00:03:29,495 --> 00:03:33,880
+A learning rate schedule takes big steps early, and smaller steps later.
+
+57
+00:03:33,880 --> 00:03:35,951
+Cosine decay is today's favourite.
+
+58
+00:03:36,401 --> 00:03:40,717
+And early stopping watches the validation loss, stops when it stops improving,
+
+59
+00:03:40,717 --> 00:03:42,211
+and keeps the best weights.
+
+60
+00:03:43,733 --> 00:03:48,090
+In PyTorch, we load the small four thousand customer training slice,
+
+61
+00:03:48,090 --> 00:03:50,652
+and the full validation set, as tensors.
+
+62
+00:03:51,102 --> 00:03:55,476
+make model builds three hidden layers. Each one is a linear layer,
+
+63
+00:03:55,476 --> 00:04:00,845
+optional batch norm, a ReLU, and dropout. With dropout at zero and no batch norm,
+
+64
+00:04:00,845 --> 00:04:02,303
+it is a plain network.
+
+65
+00:04:02,753 --> 00:04:08,448
+The train function takes a switch for every regulariser. AdamW applies weight decay.
+
+66
+00:04:08,448 --> 00:04:12,178
+CosineAnnealingLR is the cosine learning rate schedule.
+
+67
+00:04:12,628 --> 00:04:17,711
+This is the usual training loop: shuffled mini batches of two hundred and fifty six,
+
+68
+00:04:17,711 --> 00:04:21,160
+forward pass, loss, backward pass, and an optimizer step.
+
+69
+00:04:21,160 --> 00:04:23,823
+Then the scheduler lowers the learning rate.
+
+70
+00:04:24,273 --> 00:04:26,860
+After every epoch, we switch to eval mode,
+
+71
+00:04:26,860 --> 00:04:29,756
+which turns dropout off and freezes batch norm,
+
+72
+00:04:29,756 --> 00:04:32,651
+and we record the training and validation loss.
+
+73
+00:04:33,101 --> 00:04:37,914
+Early stopping: whenever validation loss improves, we save a copy of the weights.
+
+74
+00:04:37,914 --> 00:04:42,548
+If it doesn't improve for patience epochs, we stop, and restore the best copy.
+
+75
+00:04:42,998 --> 00:04:47,982
+Then we run five experiments: no regularisation, each regulariser on its own,
+
+76
+00:04:47,982 --> 00:04:50,830
+and everything together with early stopping.
+
+77
+00:04:51,280 --> 00:04:53,898
+Look at the real results. With no regularisation,
+
+78
+00:04:53,898 --> 00:04:56,196
+the training AUC hits zero point nine nine,
+
+79
+00:04:56,196 --> 00:05:00,684
+but validation is only zero point six one. A huge gap. Dropout alone halves the gap.
+
+80
+00:05:00,684 --> 00:05:04,798
+Weight decay and batch norm alone barely help here. But all of them together,
+
+81
+00:05:04,798 --> 00:05:08,592
+with early stopping, give a validation AUC of zero point six eight one,
+
+82
+00:05:08,592 --> 00:05:12,332
+with a gap of just zero point zero one, after only twenty five epochs.
+
+83
+00:05:13,833 --> 00:05:17,356
+Here is the same story as a picture, from the real training logs.
+
+84
+00:05:17,806 --> 00:05:22,324
+On the left, without regularisation, validation loss is best at epoch four,
+
+85
+00:05:22,324 --> 00:05:27,023
+and then explodes, while training loss keeps falling. The model is memorising.
+
+86
+00:05:27,473 --> 00:05:30,549
+On the right, with the full toolkit, both curves stay together.
+
+87
+00:05:30,999 --> 00:05:35,988
+And early stopping kept the best epoch, epoch five, and stopped at twenty five.
+
+88
+00:05:35,988 --> 00:05:37,125
+No wasted compute.
+
+89
+00:05:38,633 --> 00:05:42,245
+Now the same recipe in Keras, side by side with PyTorch.
+
+90
+00:05:42,695 --> 00:05:47,401
+The PyTorch model stacks Linear, BatchNorm1d, ReLU and Dropout.
+
+91
+00:05:47,851 --> 00:05:52,877
+Keras uses the same blocks: Dense, BatchNormalization, ReLU and Dropout,
+
+92
+00:05:52,877 --> 00:05:54,971
+wired with the functional API.
+
+93
+00:05:55,421 --> 00:05:59,488
+PyTorch uses torch dot optim dot AdamW with weight decay,
+
+94
+00:05:59,488 --> 00:06:01,771
+and a separate cosine scheduler.
+
+95
+00:06:02,221 --> 00:06:07,024
+In Keras, the cosine schedule is passed straight into the AdamW optimizer,
+
+96
+00:06:07,024 --> 00:06:08,387
+as the learning rate.
+
+97
+00:06:08,837 --> 00:06:11,240
+In PyTorch, we wrote early stopping by hand.
+
+98
+00:06:11,690 --> 00:06:15,000
+In Keras, it is one built-in callback, EarlyStopping,
+
+99
+00:06:15,000 --> 00:06:17,373
+with restore best weights set to true.
+
+100
+00:06:18,900 --> 00:06:21,074
+And here are both frameworks' real results.
+
+101
+00:06:21,524 --> 00:06:25,447
+PyTorch without regularisation: a gap of zero point three eight.
+
+102
+00:06:25,897 --> 00:06:29,685
+Keras without regularisation: a gap of zero point three four.
+
+103
+00:06:30,135 --> 00:06:34,147
+With the full toolkit, PyTorch's gap drops to zero point zero one,
+
+104
+00:06:34,597 --> 00:06:38,799
+and Keras drops to zero point zero three. Lower training scores,
+
+105
+00:06:38,799 --> 00:06:42,672
+but higher validation scores. That is exactly what we want.
+
+106
+00:06:44,200 --> 00:06:46,088
+Part three. Hyperparameter tuning.
+
+107
+00:06:47,600 --> 00:06:49,311
+First, two words that sound alike.
+
+108
+00:06:49,761 --> 00:06:53,536
+Parameters are the weights the network learns by itself, during training.
+
+109
+00:06:53,986 --> 00:06:58,972
+Hyperparameters are the settings you choose before training: layers, width, dropout,
+
+110
+00:06:58,972 --> 00:07:00,811
+learning rate and weight decay.
+
+111
+00:07:01,261 --> 00:07:06,309
+Instead of trying every combination on a grid, modern tuners use Bayesian search.
+
+112
+00:07:06,309 --> 00:07:09,175
+They learn from each trial where to look next.
+
+113
+00:07:09,625 --> 00:07:14,133
+And they prune: trials that look hopeless after a few epochs are stopped early,
+
+114
+00:07:14,133 --> 00:07:15,046
+to save compute.
+
+115
+00:07:16,566 --> 00:07:20,102
+Optuna is the most popular tuning library for PyTorch.
+
+116
+00:07:20,102 --> 00:07:23,048
+We now train on the full Gold training split.
+
+117
+00:07:23,498 --> 00:07:26,020
+The objective function receives a trial.
+
+118
+00:07:26,020 --> 00:07:30,748
+The trial suggests a value for every hyperparameter: width, depth, dropout,
+
+119
+00:07:30,748 --> 00:07:35,035
+batch norm, and, on a log scale, the learning rate and weight decay.
+
+120
+00:07:35,035 --> 00:07:38,692
+We train with those values, and return the validation AUC.
+
+121
+00:07:39,142 --> 00:07:44,065
+We create a study that maximises AUC, with the TPE Bayesian sampler,
+
+122
+00:07:44,065 --> 00:07:49,133
+seeded with forty two, and a median pruner. Then we run thirty trials.
+
+123
+00:07:49,583 --> 00:07:53,689
+We print how many trials ran, how many were pruned, and the best settings.
+
+124
+00:07:54,139 --> 00:07:59,500
+Finally we retrain with the best settings, and save the model under our shared name,
+
+125
+00:07:59,500 --> 00:08:02,436
+churn underscore mlp underscore torch dot p t.
+
+126
+00:08:02,886 --> 00:08:08,060
+Thirty trials, and sixteen of them were pruned early, which saved a lot of compute.
+
+127
+00:08:08,060 --> 00:08:12,611
+The winner: two layers of one hundred and twenty eight units, batch norm,
+
+128
+00:08:12,611 --> 00:08:16,663
+dropout of zero point two, and weight decay. Best validation AUC:
+
+129
+00:08:16,663 --> 00:08:20,465
+zero point six eight six. Test AUC: zero point six eight two.
+
+130
+00:08:21,966 --> 00:08:23,567
+Here is the real search history.
+
+131
+00:08:24,017 --> 00:08:25,941
+Each blue dot is a trial that finished.
+
+132
+00:08:26,391 --> 00:08:29,452
+The grey crosses are trials that the pruner stopped early,
+
+133
+00:08:29,452 --> 00:08:31,563
+because they were worse than the median.
+
+134
+00:08:32,013 --> 00:08:36,535
+The yellow line is the best score so far. It climbs quickly, then flattens.
+
+135
+00:08:36,535 --> 00:08:39,429
+That flat line is the data telling us something.
+
+136
+00:08:40,933 --> 00:08:45,121
+In Keras, we write a build model function that receives h p,
+
+137
+00:08:45,121 --> 00:08:48,262
+a hyperparameter object. h p dot Int, Choice,
+
+138
+00:08:48,262 --> 00:08:52,240
+Boolean and Float define the same search space as before.
+
+139
+00:08:52,690 --> 00:08:56,621
+We use the Hyperband tuner. It starts many models for one epoch,
+
+140
+00:08:56,621 --> 00:08:59,938
+keeps the best third, trains them longer, and repeats.
+
+141
+00:08:59,938 --> 00:09:02,518
+Then tuner dot search works just like fit.
+
+142
+00:09:02,968 --> 00:09:04,759
+We read the best hyperparameters,
+
+143
+00:09:05,209 --> 00:09:08,619
+rebuild the model, retrain it with early stopping,
+
+144
+00:09:08,619 --> 00:09:12,916
+and save it as churn underscore mlp underscore keras dot keras.
+
+145
+00:09:13,366 --> 00:09:18,056
+Twenty three trials. KerasTuner picked two layers of sixty four units,
+
+146
+00:09:18,056 --> 00:09:23,483
+a little dropout, and a higher learning rate. Test AUC: zero point six eight two.
+
+147
+00:09:25,000 --> 00:09:28,092
+So, how much did tuning help? Here is the honest answer.
+
+148
+00:09:28,542 --> 00:09:31,591
+PyTorch: zero point six eight one nine before,
+
+149
+00:09:31,591 --> 00:09:35,037
+and zero point six eight one eight after. No change.
+
+150
+00:09:35,487 --> 00:09:38,022
+Keras: a tiny gain of about one thousandth.
+
+151
+00:09:38,022 --> 00:09:42,737
+Both tuners agree that around zero point six eight two is the ceiling with these
+
+152
+00:09:42,737 --> 00:09:47,217
+eight features. Lesson: tuning cannot create signal that is not in the data.
+
+153
+00:09:47,217 --> 00:09:51,519
+Better features can. And the tuned models are now regularised and stable,
+
+154
+00:09:51,519 --> 00:09:53,641
+which is what we want in production.
+
+155
+00:09:55,166 --> 00:09:56,833
+Part four. Explainable A I.
+
+156
+00:09:58,366 --> 00:10:02,836
+A churn score on its own is not enough. The retention team asks: why?
+
+157
+00:10:02,836 --> 00:10:04,909
+Two popular methods answer that.
+
+158
+00:10:05,359 --> 00:10:09,774
+SHAP comes from game theory. It treats features like players in a team,
+
+159
+00:10:09,774 --> 00:10:13,008
+and gives each one its fair share of the prediction.
+
+160
+00:10:13,458 --> 00:10:18,461
+Integrated Gradients walks in small steps from an average customer to this customer,
+
+161
+00:10:18,461 --> 00:10:20,843
+and adds up the gradients along the way.
+
+162
+00:10:21,293 --> 00:10:24,712
+Together they answer two questions: what matters overall,
+
+163
+00:10:24,712 --> 00:10:26,991
+and why this one customer was flagged.
+
+164
+00:10:27,441 --> 00:10:29,292
+And both have a built-in check.
+
+165
+00:10:29,292 --> 00:10:33,768
+The contributions add up exactly to the model's score. We will verify that.
+
+166
+00:10:35,300 --> 00:10:37,038
+We load both tuned models,
+
+167
+00:10:37,038 --> 00:10:41,786
+and wrap each one as a plain function that returns churn probabilities.
+
+168
+00:10:41,786 --> 00:10:44,795
+SHAP does not care which framework is inside.
+
+169
+00:10:45,245 --> 00:10:50,680
+A background sample of one hundred training customers defines the average customer.
+
+170
+00:10:50,680 --> 00:10:53,758
+We explain three hundred unseen test customers.
+
+171
+00:10:54,208 --> 00:10:59,562
+shap dot Explainer picks the right algorithm for us. Then we check additivity:
+
+172
+00:10:59,562 --> 00:11:03,819
+the base value plus all SHAP values must equal the prediction.
+
+173
+00:11:04,269 --> 00:11:07,977
+And we rank the features by their mean absolute SHAP value.
+
+174
+00:11:08,427 --> 00:11:12,512
+With only eight features, SHAP computed exact Shapley values,
+
+175
+00:11:12,512 --> 00:11:16,999
+and the additivity error is tiny, six times ten to the minus eight.
+
+176
+00:11:16,999 --> 00:11:22,022
+Both models agree: recency matters most, by far. Then ninety day frequency,
+
+177
+00:11:22,022 --> 00:11:24,098
+sessions, and review sentiment.
+
+178
+00:11:25,600 --> 00:11:29,677
+This is a SHAP beeswarm plot. Every dot is one customer.
+
+179
+00:11:30,126 --> 00:11:34,315
+Dots on the right push the churn risk up. Dots on the left push it down.
+
+180
+00:11:34,765 --> 00:11:37,623
+Pink means a high feature value, and blue means low.
+
+181
+00:11:38,073 --> 00:11:42,509
+So for recency: pink dots on the right. The longer since the last order,
+
+182
+00:11:42,509 --> 00:11:46,391
+the higher the risk. Exactly what a retail expert would expect,
+
+183
+00:11:46,391 --> 00:11:47,746
+and that builds trust.
+
+184
+00:11:49,266 --> 00:11:53,324
+Now Integrated Gradients, written from scratch in both frameworks.
+
+185
+00:11:53,324 --> 00:11:54,738
+It is only a few lines.
+
+186
+00:11:55,188 --> 00:11:55,874
+In PyTorch:
+
+187
+00:11:55,874 --> 00:12:00,864
+we build sixty four points on a straight path from the baseline to the customer.
+
+188
+00:12:00,864 --> 00:12:05,480
+autograd dot grad gives the gradient at every point. The average gradient,
+
+189
+00:12:05,480 --> 00:12:08,536
+times the distance travelled, is the attribution.
+
+190
+00:12:08,986 --> 00:12:12,044
+In TensorFlow, the same idea uses a GradientTape,
+
+191
+00:12:12,044 --> 00:12:15,101
+which watches the path and records the gradients.
+
+192
+00:12:15,551 --> 00:12:18,516
+We explain test customer nine eight eight six,
+
+193
+00:12:18,516 --> 00:12:22,963
+a high risk customer who really did churn. The baseline is all zeros,
+
+194
+00:12:22,963 --> 00:12:25,992
+which after scaling means the average customer.
+
+195
+00:12:26,442 --> 00:12:29,950
+TensorFlow explains the same customer, from the same baseline.
+
+196
+00:12:30,400 --> 00:12:33,864
+Both print the churn risk, and the attributions sorted by size,
+
+197
+00:12:34,314 --> 00:12:36,269
+and finally the completeness check:
+
+198
+00:12:36,269 --> 00:12:39,398
+the attributions must add up to the change in the score.
+
+199
+00:12:40,899 --> 00:12:43,549
+And here are the real results, from both frameworks.
+
+200
+00:12:43,999 --> 00:12:48,381
+Both models give this customer a churn risk of about ninety seven percent.
+
+201
+00:12:48,831 --> 00:12:52,384
+The biggest reason: recency adds about zero point five.
+
+202
+00:12:52,384 --> 00:12:55,354
+This customer has not ordered for a long time.
+
+203
+00:12:55,804 --> 00:12:59,169
+Second, their unhappy reviews add about zero point one one.
+
+204
+00:12:59,619 --> 00:13:00,876
+And the check passes:
+
+205
+00:13:00,876 --> 00:13:05,667
+the attributions add up exactly to the gap between this customer and the average
+
+206
+00:13:05,667 --> 00:13:10,638
+customer. Now the retention team can call this customer about their bad experience,
+
+207
+00:13:10,638 --> 00:13:12,494
+not just send a generic coupon.
+
+208
+00:13:14,000 --> 00:13:15,581
+Part five. Fairness checks.
+
+209
+00:13:17,100 --> 00:13:19,477
+Our model never sees age or loyalty tier.
+
+210
+00:13:19,477 --> 00:13:23,768
+But it could still treat those groups differently, through other features.
+
+211
+00:13:23,768 --> 00:13:24,638
+So we audit it.
+
+212
+00:13:25,088 --> 00:13:28,561
+First, the flag rate: what share of each group does the model flag?
+
+213
+00:13:29,011 --> 00:13:32,044
+Divide the lowest group's flag rate by the highest.
+
+214
+00:13:32,044 --> 00:13:36,385
+The four fifths rule says this ratio should be at least zero point eight.
+
+215
+00:13:36,836 --> 00:13:39,627
+Second, recall. Of the customers who really churn,
+
+216
+00:13:39,627 --> 00:13:44,262
+do we catch the same share in every group? We want the gap to be under five points.
+
+217
+00:13:45,766 --> 00:13:51,174
+We join the test customers to their age and loyalty tier from the Silver customers
+
+218
+00:13:51,174 --> 00:13:55,064
+table, and cut age into bands. Missing ages become unknown.
+
+219
+00:13:55,514 --> 00:14:00,187
+The tuned PyTorch model flags a customer when the churn risk is at least fifty
+
+220
+00:14:00,187 --> 00:14:00,666
+percent.
+
+221
+00:14:01,116 --> 00:14:04,726
+For every group, we compute the size, the flag rate, and the recall.
+
+222
+00:14:05,176 --> 00:14:09,399
+Then the impact ratio and the recall gap, and a verdict: pass, or review.
+
+223
+00:14:09,849 --> 00:14:14,316
+Loyalty tier passes easily: an impact ratio of zero point nine six,
+
+224
+00:14:14,316 --> 00:14:17,783
+and a recall gap of half a point. Age gets a review:
+
+225
+00:14:17,783 --> 00:14:21,049
+the impact ratio of zero point eight four passes,
+
+226
+00:14:21,049 --> 00:14:24,183
+but the recall gap is seven point eight points.
+
+227
+00:14:25,699 --> 00:14:27,248
+Let's read that review carefully.
+
+228
+00:14:27,698 --> 00:14:28,942
+Loyalty tier is fine.
+
+229
+00:14:29,392 --> 00:14:31,310
+For age, the flag rates are close enough.
+
+230
+00:14:31,760 --> 00:14:36,292
+The recall gap comes from one small group: customers with an unknown age.
+
+231
+00:14:36,742 --> 00:14:41,216
+There are only nine hundred and sixty of them, so their numbers are noisy.
+
+232
+00:14:41,216 --> 00:14:45,751
+The right action is not to panic, but to log it, add a confidence interval,
+
+233
+00:14:45,751 --> 00:14:50,165
+and keep monitoring. We will automate exactly that in the MLOps episodes.
+
+234
+00:14:51,666 --> 00:14:55,572
+Before we wrap up, here is how today's techniques show up in real teams.
+
+235
+00:14:56,021 --> 00:15:00,383
+AdamW with a cosine learning rate schedule is the default recipe,
+
+236
+00:15:00,383 --> 00:15:03,000
+even for today's large language models.
+
+237
+00:15:03,450 --> 00:15:06,216
+Bayesian search with pruning has replaced grid search.
+
+238
+00:15:06,666 --> 00:15:10,506
+Explanations ship with the model, in model cards and dashboards.
+
+239
+00:15:10,956 --> 00:15:15,620
+And fairness audits run on every release, as responsible A I rules,
+
+240
+00:15:15,620 --> 00:15:17,499
+like the E U A I Act, grow.
+
+241
+00:15:19,000 --> 00:15:20,772
+Let's recap what we covered today.
+
+242
+00:15:21,222 --> 00:15:25,714
+We provoked overfitting: a training AUC of zero point nine nine,
+
+243
+00:15:25,714 --> 00:15:28,662
+but only zero point six one on validation.
+
+244
+00:15:29,112 --> 00:15:32,518
+We closed the gap with dropout, weight decay, batch norm,
+
+245
+00:15:32,518 --> 00:15:35,925
+a cosine schedule and early stopping, in both frameworks.
+
+246
+00:15:36,375 --> 00:15:40,180
+Optuna and KerasTuner both found about zero point six eight two,
+
+247
+00:15:40,180 --> 00:15:42,797
+which showed us the ceiling of our features.
+
+248
+00:15:43,247 --> 00:15:48,939
+SHAP and Integrated Gradients showed that recency and unhappy reviews drive churn.
+
+249
+00:15:49,389 --> 00:15:51,846
+And our fairness audit passed loyalty tier,
+
+250
+00:15:51,846 --> 00:15:54,189
+and flagged a small age group to monitor.
+
+251
+00:15:54,639 --> 00:15:58,885
+You now have tuned, explained churn models. In episode eleven,
+
+252
+00:15:58,885 --> 00:16:04,020
+we move from customers to stores, and forecast demand over time with LSTMs,
+
+253
+00:16:04,020 --> 00:16:06,622
+Temporal CNNs and a small Transformer.
+
+254
+00:16:08,133 --> 00:16:11,633
+Thanks for watching! If this episode helped you, hit the like button.
+
+255
+00:16:12,083 --> 00:16:14,459
+Subscribe to the channel and tap the bell,
+
+256
+00:16:14,459 --> 00:16:17,966
+so you never miss an episode of Machine Learning From Scratch.
+
+257
+00:16:18,416 --> 00:16:20,775
+Tell me in the comments what you want to build,
+
+258
+00:16:20,775 --> 00:16:24,438
+and share this video with a friend who is starting with machine learning.
+
+259
+00:16:24,888 --> 00:16:28,667
+All the code from today is linked in the description. Keep learning,
+
+260
+00:16:28,667 --> 00:16:30,612
+and I will see you in the next one.

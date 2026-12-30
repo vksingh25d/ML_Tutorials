@@ -1,0 +1,16 @@
+                                   p_torch  p_keras
+text                                               
+Poor stitching, very disappointed     0.00     0.00
+Stopped charging after two days       0.00     0.04
+Not worth the money, returning it     0.00     0.06
+Arrived damaged and late              0.00     0.11
+Okay product, nothing special         0.41     0.45
+Exactly what I needed, love it        1.00     0.95
+Great fit and fast delivery           1.00     1.00
+Good price but slow delivery          1.00     0.96
+Love the colour, great value          1.00     1.00
+Works perfectly, would buy again      1.00     0.97
+route
+auto            1153
+human review      97
+Accuracy on auto-routed reviews: 100.0%

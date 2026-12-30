@@ -1,0 +1,2 @@
+Store 176, SKU 107: 78 weeks of history, 26 forecast weeks
+Charts saved: forecast_vs_actual.png, leaderboard.png (10 models)

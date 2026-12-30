@@ -1,0 +1,3 @@
+Zero-shot accuracy on 1,000 product photos: 67.8%
+'a photo of a sneaker'     -> top-6 labels: ['sneaker', 'sneaker', 'sneaker', 'sneaker', 'sneaker', 'sneaker']
+'a photo of a handbag'     -> top-6 labels: ['bag', 'bag', 'bag', 'bag', 'bag', 'bag']

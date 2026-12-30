@@ -1,0 +1,975 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:10,399
+This is episode seven: Your First Neural Network in PyTorch.
+
+4
+00:00:12,199 --> 00:00:17,347
+Here is the overview. In episode five we built the gold customer features table,
+
+5
+00:00:17,347 --> 00:00:21,401
+and in episode six we trained classical baselines on it. Today,
+
+6
+00:00:21,401 --> 00:00:25,198
+we build our first neural network on exactly the same data.
+
+7
+00:00:25,648 --> 00:00:30,408
+First, you will turn gold features into tensors, with a Dataset and a DataLoader.
+
+8
+00:00:30,858 --> 00:00:36,138
+Second, you will build a neural network with nn.Module: layers, activations,
+
+9
+00:00:36,138 --> 00:00:36,972
+and weights.
+
+10
+00:00:37,422 --> 00:00:41,593
+Third, you will write the full training loop yourself: loss, optimizer,
+
+11
+00:00:41,593 --> 00:00:43,708
+backpropagation, and early stopping.
+
+12
+00:00:44,158 --> 00:00:47,800
+And finally, you will evaluate it on real test data, save it,
+
+13
+00:00:47,800 --> 00:00:50,308
+and predict churn for brand new customers.
+
+14
+00:00:51,833 --> 00:00:55,285
+And here is the purpose. RetailPulse asked question B1:
+
+15
+00:00:55,285 --> 00:00:58,864
+which customers will stop buying in the next ninety days?
+
+16
+00:00:59,314 --> 00:01:01,948
+A neural network can answer that question,
+
+17
+00:01:01,948 --> 00:01:05,273
+so marketing can act before valuable customers leave.
+
+18
+00:01:05,723 --> 00:01:10,127
+The training loop you learn today is the same loop behind language models,
+
+19
+00:01:10,127 --> 00:01:11,973
+vision models and recommenders.
+
+20
+00:01:12,423 --> 00:01:16,444
+And you will finish with a trained model file, ready for episode eight,
+
+21
+00:01:16,444 --> 00:01:18,766
+where we build the same network in Keras.
+
+22
+00:01:20,266 --> 00:01:22,668
+Let's start where we left off: the gold data.
+
+23
+00:01:24,200 --> 00:01:27,557
+Here's a quick recap of what the last two episodes handed us.
+
+24
+00:01:28,007 --> 00:01:31,116
+Episode five built gold dot customer features:
+
+25
+00:01:31,116 --> 00:01:36,791
+about one hundred and forty six thousand rows, one per active customer per snapshot.
+
+26
+00:01:37,241 --> 00:01:40,974
+Each row has eight features, like days since the last purchase,
+
+27
+00:01:40,974 --> 00:01:43,345
+and money spent in the last ninety days.
+
+28
+00:01:43,795 --> 00:01:46,331
+About forty percent of these customers churn,
+
+29
+00:01:46,331 --> 00:01:49,318
+which means they buy nothing in the next ninety days.
+
+30
+00:01:49,768 --> 00:01:51,813
+And episode six set the bar:
+
+31
+00:01:51,813 --> 00:01:56,635
+logistic regression scored a ROC-AUC of zero point six seven nine.
+
+32
+00:01:56,635 --> 00:01:59,703
+That's the number our network has to beat.
+
+33
+00:02:01,233 --> 00:02:04,757
+pandas reads the gold customer features table from Parquet.
+
+34
+00:02:04,757 --> 00:02:06,788
+If you're joining the series here,
+
+35
+00:02:06,788 --> 00:02:11,208
+the script prepare gold dot py rebuilds this table from the shared sample,
+
+36
+00:02:11,208 --> 00:02:12,343
+with the same seed.
+
+37
+00:02:12,793 --> 00:02:17,766
+These are our eight input features, and the target column: churned next ninety days.
+
+38
+00:02:17,766 --> 00:02:21,673
+It is one if the customer stopped buying, and zero if they stayed.
+
+39
+00:02:22,123 --> 00:02:26,468
+The table already has time-based splits: train, validation and test.
+
+40
+00:02:26,468 --> 00:02:31,516
+Each one is a later snapshot in time, so the model never peeks into the future.
+
+41
+00:02:31,966 --> 00:02:36,535
+Finally, we print the mean, standard deviation and maximum of every feature.
+
+42
+00:02:36,985 --> 00:02:40,005
+Here's the real output. Gold keeps active customers only,
+
+43
+00:02:40,005 --> 00:02:44,349
+people who bought something in the past year: about forty nine thousand per split,
+
+44
+00:02:44,349 --> 00:02:47,793
+with roughly forty percent churn in each. But look at the scales:
+
+45
+00:02:47,793 --> 00:02:51,502
+tenure is in the hundreds of days, while return rate is close to zero.
+
+46
+00:02:51,502 --> 00:02:55,317
+Neural networks struggle with mixed scales, so we will standardize them.
+
+47
+00:02:56,833 --> 00:02:59,817
+In PyTorch, data reaches a model through two helpers.
+
+48
+00:03:00,267 --> 00:03:01,680
+We start from the gold table.
+
+49
+00:03:02,130 --> 00:03:07,376
+A Dataset knows how to return one customer: the feature tensor x, and the label y.
+
+50
+00:03:07,826 --> 00:03:11,256
+A DataLoader groups customers into shuffled mini batches,
+
+51
+00:03:11,256 --> 00:03:15,407
+so the model learns from five hundred and twelve customers at a time.
+
+52
+00:03:15,857 --> 00:03:17,522
+And each batch goes into the model.
+
+53
+00:03:17,972 --> 00:03:23,040
+One rule matters here: compute the scaling statistics on the training data only.
+
+54
+00:03:23,040 --> 00:03:27,411
+Using validation or test data would leak information from the future.
+
+55
+00:03:28,933 --> 00:03:32,189
+We import torch, plus the Dataset and DataLoader classes,
+
+56
+00:03:32,189 --> 00:03:34,360
+and list the same features and target.
+
+57
+00:03:34,810 --> 00:03:37,590
+A Dataset is a class that wraps your data.
+
+58
+00:03:37,590 --> 00:03:42,025
+In the constructor we standardize every feature: subtract the mean,
+
+59
+00:03:42,025 --> 00:03:46,856
+divide by the standard deviation. Then we store x and y as float tensors.
+
+60
+00:03:46,856 --> 00:03:50,298
+y gets an extra dimension, so its shape is N by one.
+
+61
+00:03:50,748 --> 00:03:55,474
+A Dataset needs just two methods. len returns how many customers there are,
+
+62
+00:03:55,474 --> 00:03:59,318
+and getitem returns one customer: its features and its label.
+
+63
+00:03:59,768 --> 00:04:02,441
+make loaders reads the gold table, splits it,
+
+64
+00:04:02,441 --> 00:04:06,838
+and computes the mean and standard deviation from the training split only.
+
+65
+00:04:07,288 --> 00:04:09,583
+Then a DataLoader wraps each Dataset.
+
+66
+00:04:09,583 --> 00:04:12,995
+It serves batches of five hundred and twelve customers,
+
+67
+00:04:12,995 --> 00:04:15,662
+and shuffles the training data every epoch.
+
+68
+00:04:16,112 --> 00:04:19,547
+To check it, we print the size of each split, and grab one batch.
+
+69
+00:04:19,997 --> 00:04:24,711
+The training set has forty nine thousand customers, in ninety six batches.
+
+70
+00:04:24,711 --> 00:04:29,616
+One batch of x is five hundred and twelve by eight, as thirty two bit floats,
+
+71
+00:04:29,616 --> 00:04:34,904
+and y is five hundred and twelve by one. Every feature is now centered around zero.
+
+72
+00:04:36,433 --> 00:04:37,811
+Now, let's build the network.
+
+73
+00:04:39,333 --> 00:04:43,401
+First, what actually is a neural network? It's simpler than it sounds.
+
+74
+00:04:43,850 --> 00:04:46,505
+It's built from small units called neurons.
+
+75
+00:04:46,505 --> 00:04:51,012
+Each neuron multiplies every input by a weight, adds them up with a bias,
+
+76
+00:04:51,012 --> 00:04:54,284
+and passes the result through an activation function.
+
+77
+00:04:54,734 --> 00:04:59,858
+Neurons are stacked in layers. Our network has an input layer with eight features,
+
+78
+00:04:59,858 --> 00:05:01,982
+two hidden layers, and one output.
+
+79
+00:05:02,432 --> 00:05:06,879
+At the start, the weights are random. Training means nudging them, step by step,
+
+80
+00:05:06,879 --> 00:05:08,714
+until the predictions get better.
+
+81
+00:05:08,714 --> 00:05:11,771
+That's the gradient descent you learned in episode two.
+
+82
+00:05:13,300 --> 00:05:15,671
+Here's the exact network we'll build for churn.
+
+83
+00:05:16,121 --> 00:05:17,737
+Eight customer features come in.
+
+84
+00:05:18,187 --> 00:05:23,089
+The first hidden layer has sixty four neurons. Eight inputs times sixty four,
+
+85
+00:05:23,089 --> 00:05:27,162
+plus sixty four biases, is five hundred and seventy six weights.
+
+86
+00:05:27,612 --> 00:05:32,228
+The second hidden layer has thirty two neurons, and two thousand and eighty weights.
+
+87
+00:05:32,678 --> 00:05:35,466
+The output layer gives one raw score, called a logit.
+
+88
+00:05:35,916 --> 00:05:40,533
+And sigmoid turns that score into a churn probability between zero and one.
+
+89
+00:05:40,983 --> 00:05:41,738
+Add them up,
+
+90
+00:05:41,738 --> 00:05:46,902
+and our network has two thousand six hundred and eighty nine trainable parameters.
+
+91
+00:05:46,902 --> 00:05:48,980
+Small, but a real neural network.
+
+92
+00:05:50,500 --> 00:05:55,277
+Without activations, stacking layers would still give us one straight line.
+
+93
+00:05:55,277 --> 00:05:59,544
+Activation functions add the bends that let a network learn curved,
+
+94
+00:05:59,544 --> 00:06:00,818
+real-world patterns.
+
+95
+00:06:01,268 --> 00:06:05,829
+ReLU simply turns negative values into zero. It's fast and works well,
+
+96
+00:06:05,829 --> 00:06:09,738
+so it's the default for hidden layers, and it's what we use.
+
+97
+00:06:10,188 --> 00:06:13,721
+Sigmoid squashes any number into the range zero to one,
+
+98
+00:06:13,721 --> 00:06:16,740
+so it turns the final score into a probability.
+
+99
+00:06:17,190 --> 00:06:21,884
+Tanh and GELU are smoother cousins. GELU is popular in transformers,
+
+100
+00:06:21,884 --> 00:06:24,645
+which you will meet later in the series.
+
+101
+00:06:26,166 --> 00:06:30,790
+Now the PyTorch code. We import torch, and nn, the neural network module.
+
+102
+00:06:31,240 --> 00:06:36,125
+Every PyTorch model is a class that inherits from nn.Module. In init,
+
+103
+00:06:36,125 --> 00:06:40,020
+we call the parent constructor, then define our layers.
+
+104
+00:06:40,470 --> 00:06:43,387
+nn dot Sequential chains layers in order:
+
+105
+00:06:43,387 --> 00:06:47,728
+a linear layer from eight inputs to sixty four neurons, ReLU,
+
+106
+00:06:47,728 --> 00:06:52,995
+sixty four to thirty two, ReLU, and finally thirty two to a single output,
+
+107
+00:06:52,995 --> 00:06:53,706
+the logit.
+
+108
+00:06:54,156 --> 00:06:59,033
+forward says how data flows through the model. Here it simply runs the sequence.
+
+109
+00:06:59,033 --> 00:07:02,568
+You never call forward directly: you just call model of x.
+
+110
+00:07:03,018 --> 00:07:05,999
+Let's create the model, print it, and count its parameters.
+
+111
+00:07:06,449 --> 00:07:09,786
+Then we pass three random, fake customers through it.
+
+112
+00:07:09,786 --> 00:07:12,745
+Sigmoid converts each logit into a probability.
+
+113
+00:07:13,195 --> 00:07:14,716
+PyTorch prints our layers,
+
+114
+00:07:14,716 --> 00:07:19,102
+and confirms two thousand six hundred and eighty nine trainable parameters.
+
+115
+00:07:19,102 --> 00:07:23,546
+The weights are still random, so every customer gets roughly the same guess.
+
+116
+00:07:23,546 --> 00:07:26,119
+The model knows nothing yet. Let's teach it.
+
+117
+00:07:27,633 --> 00:07:28,525
+Time to train.
+
+118
+00:07:30,033 --> 00:07:31,939
+Before we train, we make three choices.
+
+119
+00:07:32,389 --> 00:07:36,777
+First, the loss function: one number that says how wrong the model is.
+
+120
+00:07:36,777 --> 00:07:40,852
+For a yes or no question like churn, we use binary cross entropy.
+
+121
+00:07:40,852 --> 00:07:44,049
+The with-logits version applies the sigmoid inside,
+
+122
+00:07:44,049 --> 00:07:46,118
+which is more numerically stable.
+
+123
+00:07:46,568 --> 00:07:49,853
+Second, only about forty percent of customers churn.
+
+124
+00:07:49,853 --> 00:07:54,655
+pos weight makes each missed churner count one point four six times as much,
+
+125
+00:07:54,655 --> 00:07:58,003
+so the model can't just predict 'stays' for everyone.
+
+126
+00:07:58,453 --> 00:08:03,221
+Third, the optimizer. AdamW uses the gradients to adjust every weight,
+
+127
+00:08:03,221 --> 00:08:08,601
+and the learning rate, zero point zero zero one, controls how big each step is.
+
+128
+00:08:10,133 --> 00:08:13,021
+Training is one small loop, repeated over and over.
+
+129
+00:08:13,471 --> 00:08:17,708
+One: the forward pass. The batch goes through the network, and we get predictions.
+
+130
+00:08:18,158 --> 00:08:21,183
+Two: the loss compares the predictions with the true labels.
+
+131
+00:08:21,633 --> 00:08:25,760
+Three: we clear the old gradients, because PyTorch adds them up by default.
+
+132
+00:08:26,210 --> 00:08:30,989
+Four: backpropagation. loss dot backward uses autograd, from episode two,
+
+133
+00:08:30,989 --> 00:08:34,917
+to compute the gradient of the loss for every single weight.
+
+134
+00:08:35,367 --> 00:08:38,651
+Five: optimizer dot step moves every weight a little,
+
+135
+00:08:38,651 --> 00:08:41,067
+in the direction that reduces the loss.
+
+136
+00:08:41,517 --> 00:08:44,662
+Do this for all ninety six batches, and that's one epoch.
+
+137
+00:08:46,166 --> 00:08:51,094
+Here's that loop in code. model dot train switches the model into training mode,
+
+138
+00:08:51,094 --> 00:08:53,804
+which matters later for layers like dropout.
+
+139
+00:08:54,254 --> 00:08:58,576
+For every mini batch: forward pass, loss, zero grad, backward, and step.
+
+140
+00:08:58,576 --> 00:09:01,457
+These five lines are the heart of deep learning,
+
+141
+00:09:01,457 --> 00:09:05,118
+from this small network all the way to giant language models.
+
+142
+00:09:05,568 --> 00:09:09,668
+We also keep a running total, to report the average loss for the epoch.
+
+143
+00:09:10,118 --> 00:09:13,174
+Evaluation looks similar, with two differences.
+
+144
+00:09:13,174 --> 00:09:18,311
+The no grad decorator turns off gradient tracking, which saves memory and time.
+
+145
+00:09:18,311 --> 00:09:21,367
+And model dot eval switches to evaluation mode.
+
+146
+00:09:21,817 --> 00:09:25,820
+We collect the predicted probabilities for every customer,
+
+147
+00:09:25,820 --> 00:09:30,998
+and return the average loss, plus the ROC-AUC score you met in episode six.
+
+148
+00:09:32,500 --> 00:09:36,219
+Now we put it all together. We fix the random seed to forty two,
+
+149
+00:09:36,219 --> 00:09:41,100
+so you get exactly my numbers. Then we build the data loaders, and create the model.
+
+150
+00:09:41,550 --> 00:09:44,443
+We compute pos weight from the training labels,
+
+151
+00:09:44,443 --> 00:09:47,152
+and create the loss and the AdamW optimizer.
+
+152
+00:09:47,602 --> 00:09:53,204
+Then we loop over up to one hundred epochs. Each epoch trains on the training set,
+
+153
+00:09:53,204 --> 00:09:56,826
+then measures loss and ROC-AUC on the validation set.
+
+154
+00:09:57,276 --> 00:10:01,039
+This is early stopping. Whenever the validation loss improves,
+
+155
+00:10:01,039 --> 00:10:06,076
+we save a copy of the weights. Otherwise, we count one more epoch without progress.
+
+156
+00:10:06,526 --> 00:10:10,264
+We print one line per epoch, with a star for each improvement.
+
+157
+00:10:10,264 --> 00:10:13,098
+After five epochs without improvement, we stop.
+
+158
+00:10:13,098 --> 00:10:16,353
+Training longer would only memorize the training data.
+
+159
+00:10:16,803 --> 00:10:22,142
+Finally, we save the best weights, plus the feature list and the scaling statistics,
+
+160
+00:10:22,142 --> 00:10:26,338
+to churn M L P torch dot P T. That file is this episode's handoff.
+
+161
+00:10:26,788 --> 00:10:29,641
+And here's the real run, on a laptop CPU.
+
+162
+00:10:29,641 --> 00:10:33,538
+Validation ROC-AUC climbs to about zero point six eight.
+
+163
+00:10:33,538 --> 00:10:37,644
+The validation loss improves until epoch five, then stalls.
+
+164
+00:10:37,644 --> 00:10:42,934
+So early stopping kicks in at epoch ten, and we keep the epoch five weights.
+
+165
+00:10:44,466 --> 00:10:46,746
+Charts tell the story faster than numbers.
+
+166
+00:10:46,746 --> 00:10:49,244
+These come straight from the training history.
+
+167
+00:10:49,694 --> 00:10:51,727
+The training loss, in orange, keeps falling.
+
+168
+00:10:52,177 --> 00:10:56,698
+But the validation loss, in blue, flattens out after epoch five. From there,
+
+169
+00:10:56,698 --> 00:11:00,268
+the model learns the training data, not the general pattern.
+
+170
+00:11:00,718 --> 00:11:05,138
+That's exactly what early stopping is for. It keeps the epoch five weights,
+
+171
+00:11:05,138 --> 00:11:06,494
+and stops wasting time.
+
+172
+00:11:08,000 --> 00:11:10,143
+So, how good is our first neural network?
+
+173
+00:11:11,666 --> 00:11:16,710
+First, we load churn M L P torch dot P T from disk, into a fresh model.
+
+174
+00:11:16,710 --> 00:11:21,256
+This is how any other program, or the next episode, will use it.
+
+175
+00:11:21,706 --> 00:11:25,712
+Then we score the test set: customers from the latest snapshot,
+
+176
+00:11:25,712 --> 00:11:27,684
+which the model has never seen.
+
+177
+00:11:27,684 --> 00:11:31,500
+A probability of zero point five or more means 'will churn'.
+
+178
+00:11:31,950 --> 00:11:38,604
+We print ROC-AUC, PR-AUC, precision, recall, F1, and the confusion matrix.
+
+179
+00:11:38,604 --> 00:11:41,572
+All the metrics from episode six.
+
+180
+00:11:42,022 --> 00:11:43,528
+And one business metric:
+
+181
+00:11:43,528 --> 00:11:47,420
+if marketing contacts only the ten percent riskiest customers,
+
+182
+00:11:47,420 --> 00:11:49,304
+how many of them really churn?
+
+183
+00:11:49,754 --> 00:11:54,111
+Here are the real results, on about forty eight thousand test customers.
+
+184
+00:11:54,111 --> 00:11:58,469
+ROC-AUC is zero point six eight four, and PR-AUC is zero point six four.
+
+185
+00:11:58,469 --> 00:12:03,251
+And among the ten percent riskiest customers, eighty five percent really churn,
+
+186
+00:12:03,251 --> 00:12:08,032
+compared with forty percent overall. That's a lift of two point one five times.
+
+187
+00:12:09,533 --> 00:12:12,671
+Here's the honest comparison, on the same test set,
+
+188
+00:12:12,671 --> 00:12:15,932
+with the episode six recipe rebuilt on the same data.
+
+189
+00:12:16,382 --> 00:12:20,853
+Logistic regression scored zero point six seven nine ROC-AUC.
+
+190
+00:12:21,303 --> 00:12:23,780
+XGBoost scored zero point six eight zero.
+
+191
+00:12:24,230 --> 00:12:29,091
+And our first neural network scores zero point six eight four ROC-AUC,
+
+192
+00:12:29,091 --> 00:12:33,674
+plus the best PR-AUC. It is the best at ranking customers by risk,
+
+193
+00:12:33,674 --> 00:12:39,091
+while logistic regression keeps a slightly higher F1 at the default threshold.
+
+194
+00:12:40,600 --> 00:12:42,009
+So what do these numbers mean?
+
+195
+00:12:42,459 --> 00:12:46,680
+First, our network wins, but only by a little. With just eight features,
+
+196
+00:12:46,680 --> 00:12:50,433
+the limit is the information in the features, not the algorithm.
+
+197
+00:12:50,883 --> 00:12:54,475
+Second, on small tables, neural networks are not magic.
+
+198
+00:12:54,475 --> 00:12:59,111
+Tree models like XGBoost are very hard to beat. Networks shine on text,
+
+199
+00:12:59,111 --> 00:13:03,813
+images and huge datasets, which is exactly where this series is heading.
+
+200
+00:13:04,263 --> 00:13:09,486
+Third, the model is already very useful. Among the ten percent riskiest customers,
+
+201
+00:13:09,486 --> 00:13:11,588
+eighty five percent really churn.
+
+202
+00:13:11,588 --> 00:13:15,474
+That is two point one five times better than random outreach.
+
+203
+00:13:15,924 --> 00:13:20,384
+And we'll improve it. In episode ten, we tune and regularize this network,
+
+204
+00:13:20,384 --> 00:13:22,071
+and explain its predictions.
+
+205
+00:13:23,600 --> 00:13:28,085
+Now the fun part: predictions for brand new customers. We reload the model,
+
+206
+00:13:28,085 --> 00:13:30,058
+and switch it to evaluation mode.
+
+207
+00:13:30,508 --> 00:13:35,145
+Here are three customers the model has never seen. Asha bought two days ago,
+
+208
+00:13:35,145 --> 00:13:39,172
+five times this quarter, and loves us. Ben is an average customer.
+
+209
+00:13:39,172 --> 00:13:42,893
+Carla hasn't bought anything in four hundred and twenty days,
+
+210
+00:13:42,893 --> 00:13:44,540
+and left a negative review.
+
+211
+00:13:44,990 --> 00:13:45,568
+Important:
+
+212
+00:13:45,568 --> 00:13:50,308
+new data must be scaled with the same training mean and standard deviation that we
+
+213
+00:13:50,308 --> 00:13:51,695
+saved in the checkpoint.
+
+214
+00:13:52,145 --> 00:13:55,858
+Then a forward pass, a sigmoid, and a simple business rule:
+
+215
+00:13:55,858 --> 00:13:59,634
+a risk of zero point five or more triggers a win-back offer.
+
+216
+00:14:00,084 --> 00:14:04,598
+Asha gets a low risk of zero point three one, Ben zero point four two,
+
+217
+00:14:04,598 --> 00:14:08,855
+and Carla zero point nine eight, so Carla gets the win-back offer.
+
+218
+00:14:08,855 --> 00:14:12,595
+That's business question B1, answered by a neural network.
+
+219
+00:14:14,100 --> 00:14:17,195
+Before we wrap up, here's a sneak peek at the next episode.
+
+220
+00:14:17,645 --> 00:14:23,800
+On the left is our PyTorch class: linear sixty four, ReLU, linear thirty two, ReLU,
+
+221
+00:14:23,800 --> 00:14:24,616
+linear one.
+
+222
+00:14:25,066 --> 00:14:30,221
+On the right is the same architecture in Keras: dense sixty four with ReLU,
+
+223
+00:14:30,221 --> 00:14:33,108
+dense thirty two with ReLU, and dense one.
+
+224
+00:14:33,558 --> 00:14:38,304
+Same layers, and the same two thousand six hundred and eighty nine parameters.
+
+225
+00:14:38,304 --> 00:14:39,339
+In episode eight,
+
+226
+00:14:39,339 --> 00:14:43,720
+we train this Keras version and compare the two frameworks side by side.
+
+227
+00:14:45,233 --> 00:14:47,008
+Let's recap what we covered today.
+
+228
+00:14:47,458 --> 00:14:52,364
+We turned gold features into standardized tensors, with a Dataset and a DataLoader.
+
+229
+00:14:52,814 --> 00:14:58,770
+We built ChurnMLP, an nn.Module with two hidden layers and ReLU activations.
+
+230
+00:14:59,220 --> 00:15:02,928
+We chose a loss with class weights, and the AdamW optimizer.
+
+231
+00:15:03,378 --> 00:15:08,052
+We wrote the five step training loop: forward, loss, zero grad, backward, step.
+
+232
+00:15:08,502 --> 00:15:14,045
+And with early stopping, we reached a test ROC-AUC of zero point six eight four,
+
+233
+00:15:14,045 --> 00:15:16,539
+and a two point one five times lift.
+
+234
+00:15:16,989 --> 00:15:21,799
+Our handoff is churn M L P torch dot P T: a trained PyTorch churn model,
+
+235
+00:15:21,799 --> 00:15:26,408
+saved with its feature list and scaling statistics. In episode eight,
+
+236
+00:15:26,408 --> 00:15:30,083
+we build the very same network in TensorFlow and Keras,
+
+237
+00:15:30,083 --> 00:15:33,022
+and compare the two frameworks side by side.
+
+238
+00:15:34,533 --> 00:15:38,033
+Thanks for watching! If this episode helped you, hit the like button.
+
+239
+00:15:38,483 --> 00:15:40,859
+Subscribe to the channel and tap the bell,
+
+240
+00:15:40,859 --> 00:15:44,366
+so you never miss an episode of Machine Learning From Scratch.
+
+241
+00:15:44,816 --> 00:15:47,175
+Tell me in the comments what you want to build,
+
+242
+00:15:47,175 --> 00:15:50,840
+and share this video with a friend who is starting with machine learning.
+
+243
+00:15:51,290 --> 00:15:55,067
+All the code from today is linked in the description. Keep learning,
+
+244
+00:15:55,067 --> 00:15:57,011
+and I will see you in the next one.

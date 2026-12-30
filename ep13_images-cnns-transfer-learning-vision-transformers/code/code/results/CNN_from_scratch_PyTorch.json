@@ -1,0 +1,10 @@
+{
+  "model": "CNN from scratch",
+  "framework": "PyTorch",
+  "params": 99081,
+  "train_min": 26.9,
+  "category_acc": 0.9988820570150923,
+  "defect_auc": 0.8828384647088227,
+  "defect_recall": 0.6136363636363636,
+  "defect_precision": 0.8957345971563981
+}

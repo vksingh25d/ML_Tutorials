@@ -1,0 +1,4 @@
+# Episode 04 extras, on top of template/requirements-ml.txt (Java 17 needed for Spark)
+pyspark==4.0.1
+delta-spark==4.0.0
+deltalake

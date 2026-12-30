@@ -1,0 +1,5 @@
+        size   mean
+split              
+test   48458  0.396
+train  49064  0.407
+val    48726  0.399

@@ -1,0 +1,6 @@
+List price (today)   $ 1,460,352   +0.0%  sold  79%  big jumps 0.00
+Bandit price -10%    $ 1,539,565   +5.4%  sold  92%  big jumps 0.00
+PPO PyTorch          $ 1,599,314   +9.5%  sold  92%  big jumps 0.00
+PPO Keras            $ 1,594,343   +9.2%  sold  92%  big jumps 0.00
+PPO no safety limit  $ 1,599,283   +9.5%  sold  92%  big jumps 0.04
+PPO season prices: 90% 90% 90% 90% 90% 90% 90% 90% 90% 100% 100% 90%

@@ -1,0 +1,3 @@
+LEAKY  recency as of build day  AUC = 1.000
+RANDOM row split (mixed time)   AUC = 0.689
+HONEST point-in-time + time     AUC = 0.683

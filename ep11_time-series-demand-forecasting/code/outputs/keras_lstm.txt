@@ -1,0 +1,17 @@
+Epoch 1/8
+407/407 - 40s - 99ms/step - loss: 0.3576 - val_loss: 0.3606
+Epoch 2/8
+407/407 - 86s - 211ms/step - loss: 0.3373 - val_loss: 0.3595
+Epoch 3/8
+407/407 - 147s - 360ms/step - loss: 0.3355 - val_loss: 0.3631
+Epoch 4/8
+407/407 - 169s - 415ms/step - loss: 0.3343 - val_loss: 0.3618
+Epoch 5/8
+407/407 - 243s - 597ms/step - loss: 0.3338 - val_loss: 0.3637
+Epoch 6/8
+407/407 - 252s - 620ms/step - loss: 0.3333 - val_loss: 0.3641
+Epoch 7/8
+407/407 - 222s - 545ms/step - loss: 0.3327 - val_loss: 0.3612
+Epoch 8/8
+407/407 - 205s - 503ms/step - loss: 0.3326 - val_loss: 0.3622
+TEST  MAPE 39.4%   WAPE 33.6%

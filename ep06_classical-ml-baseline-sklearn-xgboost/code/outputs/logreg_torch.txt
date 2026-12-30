@@ -1,0 +1,1 @@
+PyTorch logistic regression  val ROC-AUC 0.676

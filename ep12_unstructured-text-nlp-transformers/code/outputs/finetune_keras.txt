@@ -1,0 +1,2 @@
+94/94 - 1936s - 21s/step - accuracy: 0.8223 - loss: 0.4856
+test accuracy 0.878   new-phrasing accuracy 0.867

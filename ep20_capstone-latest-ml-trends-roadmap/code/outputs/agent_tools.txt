@@ -1,0 +1,5 @@
+USER  Should we send customer 72660 a retention offer?
+STEP 1  churn_risk     -> churn risk 31%
+STEP 2  order_history  -> 0 orders, $0 in last 90 days, last order 136 days ago
+STEP 3  review_mood    -> 2 reviews, average 3.5 stars
+AGENT offer a 10% retention coupon  [needs human approval before sending]

@@ -1,0 +1,4 @@
+first call (compile)   0.9 s
+eager       2.98 ms per 79,991 customers
+compiled    2.22 ms per 79,991 customers
+speed-up  1.35x   same predictions: True

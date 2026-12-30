@@ -1,0 +1,963 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:11,720
+This is episode eighteen: MLOps. Tracking, Registry, Serving and Monitoring.
+
+4
+00:00:13,533 --> 00:00:15,376
+Here is the overview of this episode.
+
+5
+00:00:15,826 --> 00:00:21,034
+First, we track every training run with MLflow, for both PyTorch and TensorFlow.
+
+6
+00:00:21,484 --> 00:00:25,948
+Second, we version the best models in a model registry, and mark the champion.
+
+7
+00:00:26,398 --> 00:00:31,337
+Third, we serve predictions over HTTP, with ONNX, FastAPI and Docker,
+
+8
+00:00:31,337 --> 00:00:34,128
+plus TorchServe and TensorFlow Serving.
+
+9
+00:00:34,578 --> 00:00:37,799
+And fourth, we automate testing, watch for data drift,
+
+10
+00:00:37,799 --> 00:00:39,827
+and retrain when the data changes.
+
+11
+00:00:41,333 --> 00:00:45,345
+And here is the purpose. Why does a good model still need MLOps?
+
+12
+00:00:45,795 --> 00:00:48,810
+Because a model sitting in a notebook helps nobody.
+
+13
+00:00:48,810 --> 00:00:51,648
+Value starts only when the business can call it.
+
+14
+00:00:52,098 --> 00:00:54,497
+Because production data changes quietly,
+
+15
+00:00:54,497 --> 00:00:57,437
+and a model decays unless someone is watching it.
+
+16
+00:00:57,887 --> 00:01:01,294
+And because every release must be repeatable and reversible.
+
+17
+00:01:01,294 --> 00:01:05,781
+You must know exactly what is running, and be able to roll it back in one step.
+
+18
+00:01:07,299 --> 00:01:10,687
+In episode seventeen, we finished the modelling journey,
+
+19
+00:01:10,687 --> 00:01:14,014
+all the way to generative AI with retrieval and agents.
+
+20
+00:01:14,014 --> 00:01:16,494
+Now it is time to put our models to work.
+
+21
+00:01:16,494 --> 00:01:19,820
+Let's start with where we are in the RetailPulse story.
+
+22
+00:01:21,333 --> 00:01:24,256
+Over the last seventeen episodes we built a lot.
+
+23
+00:01:24,256 --> 00:01:28,641
+But building a model and running it as a product are two different jobs.
+
+24
+00:01:29,091 --> 00:01:33,363
+We have the Gold customer features table, one row per active customer.
+
+25
+00:01:33,813 --> 00:01:38,876
+We have churn models in PyTorch and in Keras, built in episodes seven and eight,
+
+26
+00:01:38,876 --> 00:01:40,458
+and tuned in episode ten.
+
+27
+00:01:40,908 --> 00:01:45,214
+But which training run produced which model file? Right now, nobody knows.
+
+28
+00:01:45,214 --> 00:01:47,076
+They are just files on a laptop.
+
+29
+00:01:47,526 --> 00:01:50,882
+And there is no API to call, no automatic tests,
+
+30
+00:01:50,882 --> 00:01:55,987
+and nothing watching the model once it is live. That is what MLOps fixes.
+
+31
+00:01:57,500 --> 00:02:00,043
+MLOps means machine learning operations.
+
+32
+00:02:00,043 --> 00:02:04,938
+It is the set of practices that take a model from an experiment to a reliable
+
+33
+00:02:04,938 --> 00:02:09,261
+product, and keep it healthy. Think of it as a loop with six stages.
+
+34
+00:02:09,711 --> 00:02:13,679
+It starts with Gold data, the versioned features from episode five.
+
+35
+00:02:14,129 --> 00:02:17,292
+We track every training run, so results are never lost.
+
+36
+00:02:17,742 --> 00:02:22,186
+We register the best model as a numbered version, and mark it as the champion.
+
+37
+00:02:22,636 --> 00:02:24,495
+We package it, so it runs anywhere.
+
+38
+00:02:24,945 --> 00:02:28,068
+We serve it, so any application can ask for a prediction.
+
+39
+00:02:28,518 --> 00:02:30,121
+And we monitor it in production.
+
+40
+00:02:30,571 --> 00:02:35,390
+When monitoring finds a problem, it triggers retraining, and the loop starts again.
+
+41
+00:02:35,390 --> 00:02:37,713
+Let's build every stage, with real code.
+
+42
+00:02:39,233 --> 00:02:42,823
+Here is today's toolbox. Every tool is free and open source.
+
+43
+00:02:43,273 --> 00:02:45,581
+MLflow tracking records every run.
+
+44
+00:02:46,031 --> 00:02:50,733
+The MLflow model registry keeps numbered versions, and a champion label.
+
+45
+00:02:51,183 --> 00:02:54,814
+ONNX and Docker make the model, and the server around it, portable.
+
+46
+00:02:55,264 --> 00:02:59,810
+FastAPI, TorchServe and TensorFlow Serving answer prediction requests.
+
+47
+00:03:00,260 --> 00:03:04,862
+GitHub Actions and pytest make sure no model ships without passing its tests.
+
+48
+00:03:05,312 --> 00:03:08,181
+And drift tests raise the alarm, and trigger retraining.
+
+49
+00:03:09,699 --> 00:03:14,344
+Step one: stop losing experiments. Let's track every run with MLflow.
+
+50
+00:03:15,866 --> 00:03:19,979
+MLflow is an open source tool that records every training run.
+
+51
+00:03:19,979 --> 00:03:24,556
+We point it at a small local database, name one experiment for churn,
+
+52
+00:03:24,556 --> 00:03:28,802
+and load the Gold train and validation splits from episode five.
+
+53
+00:03:29,252 --> 00:03:34,456
+Then a small sweep: three hidden layer sizes. Each one becomes an MLflow run,
+
+54
+00:03:34,456 --> 00:03:39,390
+and we log tags and parameters, so we always know what produced a result.
+
+55
+00:03:39,840 --> 00:03:45,328
+During training, a callback logs the loss and the validation AUC after every epoch.
+
+56
+00:03:45,328 --> 00:03:47,906
+That gives us learning curves for free.
+
+57
+00:03:48,356 --> 00:03:52,868
+Finally, we log the trained model itself, with an input example,
+
+58
+00:03:52,868 --> 00:03:55,123
+so MLflow knows its input shape.
+
+59
+00:03:55,573 --> 00:04:00,706
+Three runs, all logged. The smallest network, with thirty two hidden units,
+
+60
+00:04:00,706 --> 00:04:04,676
+scores a validation AUC of zero point six eight two three.
+
+61
+00:04:06,199 --> 00:04:11,061
+Now TensorFlow. Same experiment, same Gold data, but this time a Keras model,
+
+62
+00:04:11,061 --> 00:04:13,144
+tagged with framework tensorflow.
+
+63
+00:04:13,594 --> 00:04:16,337
+We train it, measure the validation AUC,
+
+64
+00:04:16,337 --> 00:04:19,833
+and log the Keras model with MLflow's keras flavor.
+
+65
+00:04:19,833 --> 00:04:23,398
+The tracking code barely changes between frameworks.
+
+66
+00:04:23,848 --> 00:04:24,791
+Two Keras runs.
+
+67
+00:04:24,791 --> 00:04:29,880
+The one with a hundred and twenty eight hidden units reaches zero point six eight
+
+68
+00:04:29,880 --> 00:04:30,383
+one one.
+
+69
+00:04:31,900 --> 00:04:36,684
+Because every run lives in one place, comparing them is a single query:
+
+70
+00:04:36,684 --> 00:04:39,919
+search the experiment, sorted by validation AUC.
+
+71
+00:04:40,369 --> 00:04:43,283
+Here is the leaderboard. Five runs, two frameworks,
+
+72
+00:04:43,283 --> 00:04:45,626
+all within two thousandths of each other,
+
+73
+00:04:45,626 --> 00:04:48,998
+which tells us the features matter more than the framework.
+
+74
+00:04:48,998 --> 00:04:52,198
+The best overall is the thirty two unit PyTorch network.
+
+75
+00:04:53,700 --> 00:04:56,881
+And because we logged a metric after every epoch,
+
+76
+00:04:56,881 --> 00:05:01,945
+we can plot every learning curve from MLflow. No screenshots, no spreadsheets.
+
+77
+00:05:02,395 --> 00:05:03,923
+Every run is reproducible.
+
+78
+00:05:04,373 --> 00:05:07,595
+And PyTorch and Keras land almost on top of each other.
+
+79
+00:05:09,100 --> 00:05:13,242
+Step two: a run is an experiment. A registered model is a product.
+
+80
+00:05:13,242 --> 00:05:15,062
+Let's register our champions.
+
+81
+00:05:16,566 --> 00:05:20,507
+For each framework, we search for the best run by validation AUC.
+
+82
+00:05:20,957 --> 00:05:24,895
+register model creates a new numbered version in the registry.
+
+83
+00:05:24,895 --> 00:05:29,595
+Then we point an alias called champion at it. An alias is a movable label,
+
+84
+00:05:29,595 --> 00:05:33,850
+like a bookmark. We also tag which Gold snapshot it was trained on.
+
+85
+00:05:34,300 --> 00:05:35,789
+And here is the payoff.
+
+86
+00:05:35,789 --> 00:05:39,932
+Any app can now load models slash churn m l p torch at champion,
+
+87
+00:05:39,932 --> 00:05:44,398
+without knowing run ids or file paths. When we promote a new version,
+
+88
+00:05:44,398 --> 00:05:47,117
+the app picks it up without a code change.
+
+89
+00:05:47,567 --> 00:05:52,705
+Version one of each model is now the champion, and it scores three test customers:
+
+90
+00:05:52,705 --> 00:05:57,842
+thirty two, forty three and thirty two percent churn risk. Remember those numbers.
+
+91
+00:05:59,366 --> 00:06:02,430
+Step three: get the champion out of Python notebooks,
+
+92
+00:06:02,430 --> 00:06:04,684
+and into something any system can call.
+
+93
+00:06:06,199 --> 00:06:10,250
+We load the PyTorch champion from the registry, and save its weights.
+
+94
+00:06:10,250 --> 00:06:12,011
+TorchServe will use this file.
+
+95
+00:06:12,461 --> 00:06:16,781
+Then we export it to ONNX, the Open Neural Network Exchange format.
+
+96
+00:06:16,781 --> 00:06:21,746
+torch dot export captures the network as a graph, with a flexible batch size,
+
+97
+00:06:21,746 --> 00:06:26,581
+and torch dot onnx writes one portable file that runs in C plus plus, Java,
+
+98
+00:06:26,581 --> 00:06:29,612
+browsers, or phones, with no PyTorch installed.
+
+99
+00:06:30,062 --> 00:06:32,781
+For TensorFlow, we save the Keras champion,
+
+100
+00:06:32,781 --> 00:06:35,373
+and export a versioned SavedModel folder.
+
+101
+00:06:35,373 --> 00:06:40,178
+The number one in the path is the version that TensorFlow Serving will load.
+
+102
+00:06:40,628 --> 00:06:42,880
+And never trust an export blindly.
+
+103
+00:06:42,880 --> 00:06:47,449
+We score every test customer with both PyTorch and ONNX, and compare.
+
+104
+00:06:47,899 --> 00:06:49,828
+Fifty three thousand customers,
+
+105
+00:06:49,828 --> 00:06:53,250
+and the biggest difference is about two in ten million.
+
+106
+00:06:53,250 --> 00:06:58,228
+Identical for any business purpose. And ONNX Runtime was about six times faster.
+
+107
+00:06:59,733 --> 00:07:02,628
+FastAPI is a modern Python web framework.
+
+108
+00:07:02,628 --> 00:07:08,277
+First we define the request contract with Pydantic: every field the model needs,
+
+109
+00:07:08,277 --> 00:07:12,654
+with valid ranges. A return rate must be between zero and one.
+
+110
+00:07:13,104 --> 00:07:17,619
+The ONNX model is loaded once, when the server starts, not on every request.
+
+111
+00:07:18,069 --> 00:07:22,354
+A health endpoint lets Docker and Kubernetes check that the service is alive.
+
+112
+00:07:22,804 --> 00:07:27,024
+And the predict endpoint scores a whole list of customers in one call,
+
+113
+00:07:27,024 --> 00:07:31,304
+and turns each probability into a business action: above fifty percent,
+
+114
+00:07:31,304 --> 00:07:32,691
+send a retention offer.
+
+115
+00:07:34,200 --> 00:07:39,843
+Docker packages the app with everything it needs. We start from a slim Python image,
+
+116
+00:07:39,843 --> 00:07:44,076
+and install only four libraries. No PyTorch, and no TensorFlow.
+
+117
+00:07:44,526 --> 00:07:49,704
+We copy in the API code and the single ONNX file, and open port eight thousand.
+
+118
+00:07:50,154 --> 00:07:54,339
+A health check calls our health endpoint, and the last line starts the web server.
+
+119
+00:07:54,789 --> 00:07:58,174
+The whole image is four hundred and twenty five megabytes,
+
+120
+00:07:58,174 --> 00:08:01,501
+and it runs the same on a laptop, a server, or the cloud.
+
+121
+00:08:03,033 --> 00:08:07,462
+Now we act like another team. We take customers from the newest quarter,
+
+122
+00:08:07,462 --> 00:08:10,846
+data the model has never seen, and turn them into JSON.
+
+123
+00:08:11,296 --> 00:08:14,832
+Check health, then post them to the predict endpoint, and time the call.
+
+124
+00:08:15,282 --> 00:08:17,688
+And we send one bad record on purpose,
+
+125
+00:08:17,688 --> 00:08:20,791
+a return rate of seven hundred and fifty percent.
+
+126
+00:08:21,241 --> 00:08:25,573
+The container answers in a fraction of a second. Churn risk thirty one,
+
+127
+00:08:25,573 --> 00:08:30,333
+forty three and forty six percent, all below the offer line, so no action yet.
+
+128
+00:08:30,333 --> 00:08:33,994
+And the bad record is rejected with a four twenty two error,
+
+129
+00:08:33,994 --> 00:08:36,923
+instead of producing a silent, wrong prediction.
+
+130
+00:08:38,433 --> 00:08:42,109
+Each framework also has its own model server. Let's run both.
+
+131
+00:08:42,559 --> 00:08:45,563
+On the left, TorchServe, PyTorch's model server.
+
+132
+00:08:45,563 --> 00:08:50,569
+Our handler rebuilds the episode seven network and loads the champion's weights.
+
+133
+00:08:51,019 --> 00:08:53,649
+Then one handle function does the work:
+
+134
+00:08:53,649 --> 00:08:59,312
+it turns each batch of HTTP requests into a tensor, and returns churn probabilities.
+
+135
+00:08:59,312 --> 00:09:03,560
+The torch model archiver tool bundles this into a dot mar file.
+
+136
+00:09:04,010 --> 00:09:08,708
+On the right, TensorFlow Serving needs no Python code on the server at all.
+
+137
+00:09:08,708 --> 00:09:12,592
+We mount the SavedModel folder into the official Docker image,
+
+138
+00:09:12,592 --> 00:09:16,914
+check the model status, and post a list of instances to its REST API.
+
+139
+00:09:18,433 --> 00:09:22,556
+All of these ran for real, in Docker, on the same three test customers.
+
+140
+00:09:23,006 --> 00:09:24,532
+The registry, in Python,
+
+141
+00:09:24,532 --> 00:09:29,176
+gives our first customer a churn probability of zero point three one six.
+
+142
+00:09:29,626 --> 00:09:32,104
+TorchServe returns exactly the same number,
+
+143
+00:09:32,104 --> 00:09:34,467
+and the same for the other two customers,
+
+144
+00:09:34,467 --> 00:09:37,061
+so nothing was lost on the way to production.
+
+145
+00:09:37,511 --> 00:09:42,260
+TensorFlow Serving gives the Keras champion's view, zero point three two eight.
+
+146
+00:09:42,260 --> 00:09:45,747
+Close, but not identical, because it is a different model.
+
+147
+00:09:46,197 --> 00:09:51,520
+And the ONNX file behind our FastAPI service differs from PyTorch by less than one
+
+148
+00:09:51,520 --> 00:09:52,364
+in a million.
+
+149
+00:09:53,866 --> 00:09:58,209
+Step four: no more manual releases. A pipeline tests every change,
+
+150
+00:09:58,209 --> 00:09:59,919
+and only good models ship.
+
+151
+00:10:01,433 --> 00:10:04,620
+A quality gate is just a set of automated tests.
+
+152
+00:10:04,620 --> 00:10:07,276
+pytest is Python's standard test runner.
+
+153
+00:10:07,276 --> 00:10:10,662
+We load the test split and the exported ONNX model.
+
+154
+00:10:11,112 --> 00:10:11,723
+Test one:
+
+155
+00:10:11,723 --> 00:10:17,292
+the model must reach an AUC of at least zero point six five on held out customers,
+
+156
+00:10:17,292 --> 00:10:19,058
+or the release is blocked.
+
+157
+00:10:19,508 --> 00:10:24,258
+Test two: every output must be a valid probability, between zero and one,
+
+158
+00:10:24,258 --> 00:10:25,755
+with no missing values.
+
+159
+00:10:26,205 --> 00:10:31,027
+And test three checks the API contract: a valid customer gets a prediction,
+
+160
+00:10:31,027 --> 00:10:33,728
+and an invalid one gets a four twenty two.
+
+161
+00:10:34,178 --> 00:10:36,686
+Three tests, three passes, in under ten seconds.
+
+162
+00:10:38,200 --> 00:10:42,502
+CI/CD means continuous integration and continuous delivery.
+
+163
+00:10:42,502 --> 00:10:46,585
+This GitHub Actions workflow runs on every pull request,
+
+164
+00:10:46,585 --> 00:10:48,991
+and again on every merge to main.
+
+165
+00:10:49,441 --> 00:10:54,237
+The test job installs the requirements, pulls the champion from the registry,
+
+166
+00:10:54,237 --> 00:10:56,604
+exports it, and runs our quality gate.
+
+167
+00:10:57,054 --> 00:11:01,874
+Only if the tests pass, and only on main, the ship job builds the Docker image,
+
+168
+00:11:01,874 --> 00:11:04,742
+tagged with the exact commit id, and pushes it.
+
+169
+00:11:04,742 --> 00:11:09,562
+Every running container can be traced back to one commit and one model version.
+
+170
+00:11:11,066 --> 00:11:15,005
+Step five. The model is live. Now the real work starts: watching it.
+
+171
+00:11:16,533 --> 00:11:21,420
+A model learns the world as it was in its training data. When the world changes,
+
+172
+00:11:21,420 --> 00:11:24,780
+its predictions quietly get worse. That's called drift.
+
+173
+00:11:25,230 --> 00:11:30,299
+Data drift means the inputs change. Customers visit less often, or spend less.
+
+174
+00:11:30,749 --> 00:11:34,034
+Concept drift means the relationship itself changes.
+
+175
+00:11:34,034 --> 00:11:37,130
+The same behaviour now means something different.
+
+176
+00:11:37,580 --> 00:11:40,880
+In our scenario, a rival launches same day delivery,
+
+177
+00:11:40,880 --> 00:11:45,069
+and about half of RetailPulse customers start shopping less often.
+
+178
+00:11:45,069 --> 00:11:46,592
+Will our monitor notice?
+
+179
+00:11:48,100 --> 00:11:52,241
+The population stability index, or PSI, compares two distributions.
+
+180
+00:11:52,241 --> 00:11:54,899
+We cut the reference data into ten buckets,
+
+181
+00:11:54,899 --> 00:11:59,535
+and measure how much the new data moved between them. Zero means identical,
+
+182
+00:11:59,535 --> 00:12:02,687
+and above zero point two means a significant shift.
+
+183
+00:12:03,137 --> 00:12:07,947
+We compare the data the champion was validated on with this quarter's data,
+
+184
+00:12:07,947 --> 00:12:11,730
+feature by feature, and also run a Kolmogorov Smirnov test.
+
+185
+00:12:12,180 --> 00:12:14,656
+Then we check the business metric too:
+
+186
+00:12:14,656 --> 00:12:18,304
+the champion's AUC on this quarter's labelled customers.
+
+187
+00:12:18,304 --> 00:12:20,650
+Everything goes into a drift report.
+
+188
+00:12:21,100 --> 00:12:24,022
+Recency has drifted, with a PSI of zero point two seven.
+
+189
+00:12:24,022 --> 00:12:25,745
+Frequency and spend are on watch,
+
+190
+00:12:25,745 --> 00:12:28,720
+and the four stable features are hidden to keep it short.
+
+191
+00:12:28,720 --> 00:12:31,329
+The KS test flags even tenure, which barely moved,
+
+192
+00:12:31,329 --> 00:12:34,879
+because with fifty thousand rows even tiny changes look significant.
+
+193
+00:12:34,879 --> 00:12:37,332
+That is why teams alert on PSI, an effect size.
+
+194
+00:12:37,332 --> 00:12:41,403
+And the champion's AUC slipped from zero point six eight six to zero point six
+
+195
+00:12:41,403 --> 00:12:41,716
+seven.
+
+196
+00:12:43,233 --> 00:12:47,734
+Here is what the monitor saw. The new quarter's customers bought longer ago,
+
+197
+00:12:47,734 --> 00:12:49,334
+less often, and spent less.
+
+198
+00:12:49,784 --> 00:12:51,431
+Recency crossed the alert line.
+
+199
+00:12:51,881 --> 00:12:55,072
+And the monitor caught it before anyone in the business noticed.
+
+200
+00:12:56,600 --> 00:13:00,971
+The retraining trigger reads the drift report, and checks two rules:
+
+201
+00:13:00,971 --> 00:13:03,800
+any feature with a PSI above zero point two,
+
+202
+00:13:03,800 --> 00:13:07,593
+or an AUC drop of more than three points. If neither fires,
+
+203
+00:13:07,593 --> 00:13:09,779
+the champion simply keeps working.
+
+204
+00:13:10,229 --> 00:13:13,976
+If a rule fires, we take the newest labelled quarter, and split it:
+
+205
+00:13:13,976 --> 00:13:17,667
+seventy percent to train a challenger, thirty percent to judge it.
+
+206
+00:13:18,117 --> 00:13:22,367
+The challenger is trained and logged to MLflow like any other run,
+
+207
+00:13:22,367 --> 00:13:26,360
+tagged with trigger drift, so we can always see why it exists.
+
+208
+00:13:26,810 --> 00:13:30,653
+Then champion and challenger are scored on the same held out customers.
+
+209
+00:13:31,103 --> 00:13:32,412
+And the promotion gate.
+
+210
+00:13:32,412 --> 00:13:36,055
+The challenger must beat the champion by more than half a point.
+
+211
+00:13:36,055 --> 00:13:40,551
+Only then does it become the champion, and the old version is kept as previous,
+
+212
+00:13:40,551 --> 00:13:41,917
+for a one step rollback.
+
+213
+00:13:42,367 --> 00:13:44,668
+Here is what really happened. The PSI rule fired.
+
+214
+00:13:44,668 --> 00:13:47,204
+The challenger scored zero point six seven four eight,
+
+215
+00:13:47,204 --> 00:13:49,927
+the champion zero point six seven two two. That is better,
+
+216
+00:13:49,927 --> 00:13:52,557
+but only by a quarter of a point, which is within noise,
+
+217
+00:13:52,557 --> 00:13:55,515
+so the gate keeps the champion. And that's the point of a gate:
+
+218
+00:13:55,515 --> 00:13:58,051
+retraining is automatic, but promotion must be earned.
+
+219
+00:13:58,051 --> 00:14:01,995
+Here the real signal is for the business: half our customers are shopping elsewhere.
+
+220
+00:14:03,500 --> 00:14:06,923
+Let's put the whole loop together, exactly as we built it today.
+
+221
+00:14:08,433 --> 00:14:10,208
+Let's recap what we covered today.
+
+222
+00:14:10,658 --> 00:14:15,315
+MLflow tracked five runs across PyTorch and Keras, with parameters,
+
+223
+00:14:15,315 --> 00:14:16,636
+metrics and models.
+
+224
+00:14:17,086 --> 00:14:19,395
+The registry versioned the best models,
+
+225
+00:14:19,395 --> 00:14:22,711
+and the champion alias tells every app which one to use.
+
+226
+00:14:23,161 --> 00:14:28,103
+ONNX, FastAPI and Docker turned the champion into one portable churn API.
+
+227
+00:14:28,553 --> 00:14:32,079
+TorchServe and TensorFlow Serving served both frameworks,
+
+228
+00:14:32,079 --> 00:14:34,492
+with the same answers we saw in Python.
+
+229
+00:14:34,942 --> 00:14:37,041
+A CI pipeline gates every release,
+
+230
+00:14:37,041 --> 00:14:40,932
+and a drift monitor triggers retraining when the world changes.
+
+231
+00:14:41,382 --> 00:14:43,442
+We now have a deployed churn API,
+
+232
+00:14:43,442 --> 00:14:47,998
+backed by a champion model that is monitored and retrained automatically.
+
+233
+00:14:47,998 --> 00:14:52,617
+In episode nineteen, we build the RetailPulse prediction app on top of it,
+
+234
+00:14:52,617 --> 00:14:57,361
+and use it to predict on a brand new batch of customers, reviews and images.
+
+235
+00:14:58,866 --> 00:15:02,366
+Thanks for watching! If this episode helped you, hit the like button.
+
+236
+00:15:02,816 --> 00:15:05,192
+Subscribe to the channel and tap the bell,
+
+237
+00:15:05,192 --> 00:15:08,699
+so you never miss an episode of Machine Learning From Scratch.
+
+238
+00:15:09,149 --> 00:15:11,509
+Tell me in the comments what you want to build,
+
+239
+00:15:11,509 --> 00:15:15,173
+and share this video with a friend who is starting with machine learning.
+
+240
+00:15:15,623 --> 00:15:19,400
+All the code from today is linked in the description. Keep learning,
+
+241
+00:15:19,400 --> 00:15:21,344
+and I will see you in the next one.

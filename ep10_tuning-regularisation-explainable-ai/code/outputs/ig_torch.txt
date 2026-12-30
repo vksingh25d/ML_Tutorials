@@ -1,0 +1,10 @@
+churn risk 97.4%  (average customer 30.8%)
+recency_days      z=+2.98  IG=+0.530
+review_sentiment  z=-2.30  IG=+0.107
+sessions_30d      z=-0.30  IG=+0.029
+monetary_90d      z=-1.13  IG=-0.010
+frequency_90d     z=-1.15  IG=+0.008
+return_rate       z=-0.18  IG=+0.003
+avg_basket        z=+0.75  IG=-0.002
+tenure_days       z=+0.25  IG=+0.002
+sum of IG +0.666 = gap +0.666

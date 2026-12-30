@@ -1,0 +1,2 @@
+hits at ranks 1-2: Recall@5 1.00  NDCG@5 1.00
+hits at ranks 4-5: Recall@5 1.00  NDCG@5 0.50

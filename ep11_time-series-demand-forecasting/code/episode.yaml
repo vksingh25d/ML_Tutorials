@@ -1,0 +1,391 @@
+episode: 11
+title: "Time-Series Demand Forecasting"
+short_title: "Demand Forecasting"
+subtitle: "Forecast next week's units per store with PyTorch + TensorFlow"
+slug: time-series-demand-forecasting
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "In episode ten, we tuned our churn model and explained its predictions. Today we go back to the Gold layer we built in episode five, and add a new dimension: time."
+  - "This is episode eleven: Time-Series Demand Forecasting."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Turn the Gold table into time series", sub: "gold.store_sku_weekly: one row per store, SKU and week", icon: timeline, color: cyan, say: "First, we turn our Gold sales table into time series: weekly units for every store and every product."}
+    - {text: "Build lags, rolling windows and safe splits", sub: "Split by time and scale with training data only", icon: calendar_month, color: violet, say: "Second, we build lags and rolling windows, and split the data by time, so the model never peeks at the future."}
+    - {text: "Train LSTM, GRU, TCN and a Transformer", sub: "Side by side in PyTorch and TensorFlow", icon: model_training, color: pink, say: "Third, we train four deep learning forecasters, an LSTM, a GRU, a temporal convolution network and a small Transformer, in both PyTorch and TensorFlow."}
+    - {text: "Measure with MAPE and WAPE, then forecast", sub: "Real results, charts, and next week's forecast", icon: query_stats, color: green, say: "And finally, we measure them with MAPE and WAPE, plot real forecasts, and predict a week the model has never seen."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why does RetailPulse care so much about forecasting?"
+  points:
+    - {text: "It answers business question B2", sub: "How many units will each store sell next week?", icon: storefront, color: pink, say: "Because it answers business question B2: how many units will each store sell next week? That number drives stock orders, staff rotas and waste."}
+    - {text: "Time changes the rules of machine learning", sub: "Random splits leak the future and lie to you", icon: history_toggle_off, color: cyan, say: "Because time changes the rules. A random split, like we used for churn, would leak the future into training, and the scores would lie to you."}
+    - {text: "Demand models feed pricing and production", sub: "demand_* models go to episodes 16, 18 and 19", icon: rocket_launch, color: green, say: "And because the demand models we train today feed dynamic pricing in episode sixteen, and the production app at the end of the series."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "The Forecasting Problem"
+    sub: "Business question B2: next week's units, per store and SKU"
+    color: cyan
+    chapter: "The forecasting problem"
+    say: "Let's begin with the forecasting problem."
+
+  - type: stats
+    kicker: "Business question B2"
+    title: "Why a better forecast is worth millions"
+    chapter: "The forecasting problem"
+    color: cyan
+    say: "RetailPulse has two thousand four hundred stores. Every week, each store must decide how much of each product to order."
+    items:
+      - {value: "2,400", label: "Stores to restock", sub: "every single week", icon: store, color: cyan, say: "Order too little, and shelves are empty and customers walk away."}
+      - {value: "5,000", label: "SKUs per store", sub: "in our sample catalogue", icon: inventory_2, color: violet, say: "Order too much, and money sits in the warehouse, or food goes in the bin. A SKU, or stock keeping unit, is simply one product."}
+      - {value: "1", unit: "week", label: "Forecast horizon", sub: "units per store per SKU", icon: date_range, color: pink, say: "So the question is: for every store and every SKU, how many units will sell next week? That is our forecast horizon: one week ahead."}
+      - {value: "1", unit: "%", label: "Error = millions", sub: "in stock and lost sales", icon: payments, color: yellow, say: "At this scale, even one percent less forecast error is worth millions in stock and lost sales."}
+
+  - type: cards
+    kicker: "Time-series basics"
+    title: "What makes time series different"
+    chapter: "Time-series basics"
+    color: violet
+    text: "A time series is one number measured again and again over time, in order."
+    say: "Before we write code, what is a time series? It is one number, like units sold, measured again and again over time. And the order matters."
+    columns: 2
+    items:
+      - {text: "Trend", sub: "Slow growth or decline over years", icon: trending_up, color: cyan, say: "Demand has a trend: slow growth, or decline, over the years."}
+      - {text: "Seasonality", sub: "Toys peak in December, sport in summer", icon: wb_sunny, color: yellow, say: "It has seasonality: patterns that repeat every year, like toys in December, or sports gear in summer."}
+      - {text: "Events", sub: "Promotions, holidays, Black Friday", icon: celebration, color: pink, say: "It has events: promotions, public holidays and Black Friday all lift sales."}
+      - {text: "Noise", sub: "Random ups and downs no model can predict", icon: grain, color: muted, say: "And it has noise: random ups and downs that no model can predict. Our job is to learn the first three, and not chase the noise."}
+
+  - type: diagram
+    kicker: "Today's pipeline"
+    title: "From the Gold table to a forecast"
+    chapter: "Time-series basics"
+    color: cyan
+    say: "Here is the pipeline we will build today, step by step."
+    nodes:
+      - {label: "Gold table", sub: "store_sku_weekly", icon: workspace_premium, color: gold, say: "We start from the Gold table from episode five."}
+      - {label: "Features", sub: "Lags, rolling, calendar", icon: tune, color: violet, say: "We add time features: lags, rolling averages and the calendar."}
+      - {label: "Windows", sub: "52 weeks in, 1 week out", icon: view_week, color: cyan, say: "We cut every series into windows: fifty two weeks in, one week out."}
+      - {label: "Models", sub: "PyTorch + TensorFlow", icon: psychology, color: pink, say: "We train models in both frameworks."}
+      - {label: "Forecast", sub: "Next week, per store-SKU", icon: insights, color: green, say: "And we produce next week's forecast, for every store and SKU."}
+    caption: "Same code on a laptop sample · PySpark builds the Gold table at petabyte scale"
+    caption_say: "At full scale, PySpark builds the Gold table from petabytes of transactions. On your laptop, we use a sample with exactly the same columns."
+
+  - type: section
+    number: "02"
+    title: "From Gold to Time Series"
+    sub: "Weekly data, lags, rolling windows and leakage-safe splits"
+    color: violet
+    chapter: "Gold to time series"
+    say: "Part two: from the Gold table to time series."
+
+  - type: code
+    kicker: "Step 1 · The Gold table"
+    title: "Rebuild gold.store_sku_weekly"
+    chapter: "Gold to time series"
+    color: gold
+    file: code/gold_weekly.py
+    output_file: outputs/gold_weekly.txt
+    run: "python gold_weekly.py"
+    layout: stack
+    steps:
+      - {lines: "8-19", say: "We start from the Bronze sample of episode one. With seed forty two, anyone can rebuild exactly the same data. Two million sales lines sounds like a lot, but spread over a million store and product pairs, that is only two sales each in four years."}
+      - {lines: "21-28", say: "A real forecast needs years of weekly history per product. So we simulate one hundred stores and ten products over two hundred and eight weeks, with a holiday calendar and a seasonal peak per category."}
+      - {lines: "30-42", say: "Each series gets a store size, a growth trend, promotions on about ten percent of weeks with a twenty percent price cut, and random noise. The columns match the shared Gold contract exactly: store, SKU, week, units, price, promo flag and holiday flag."}
+      - {output: true, say: "Here is the real output. Two hundred and eight thousand rows, one thousand time series, from January twenty twenty one to December twenty twenty four. On average, thirty eight units a week."}
+
+  - type: code
+    kicker: "Step 2 · Lags & rolling windows"
+    title: "Give the model a memory of the past"
+    chapter: "Lags and rolling windows"
+    color: violet
+    file: code/lags_demo.py
+    output_file: outputs/lags_demo.txt
+    run: "python lags_demo.py"
+    steps:
+      - {lines: "3-6", say: "Let's look at one series: one store, one product, one row per week."}
+      - {lines: "8", say: "A lag is simply a past value. Lag one is last week's units. We get it with shift one, which moves the column down by one week."}
+      - {lines: "9", say: "Lag fifty two is the same week last year. That is how a model can learn seasonality."}
+      - {lines: "10", say: "A rolling window is a moving average. Here, the average of the last four weeks. Notice the shift one first: a feature for this week may only use weeks that have already happened."}
+      - {output: true, say: "Here is the real output around Black Friday and Christmas, twenty twenty two. In the week of December nineteenth, a holiday week, sales jump to thirty one, while the four week average was only about eight. Averages are smooth, but they react late. That is why we want a model that also knows the calendar."}
+
+  - type: cards
+    kicker: "Step 3 · Sliding windows"
+    title: "52 weeks in, next week out"
+    chapter: "Sliding windows"
+    color: cyan
+    text: "Every training example = the last 52 weeks of one series, predicting the units of the following week."
+    say: "Deep learning models do not build lags one by one. Instead, we feed them a whole window of history and let them learn which weeks matter."
+    columns: 3
+    items:
+      - {text: "Lookback = 52 weeks", sub: "One full year, so last year's peak is inside", icon: history, color: cyan, say: "Our lookback is fifty two weeks, one full year, so the same week last year is always inside the window."}
+      - {text: "6 features per week", sub: "units, promo, holiday, price, week-of-year sin/cos", icon: table_rows, color: violet, say: "Each week has six features: units, the promotion flag, the holiday flag, the relative price, and the week of the year as a sine and a cosine, so December sits next to January."}
+      - {text: "Known future inputs", sub: "The promo plan and calendar for the target week", icon: event_available, color: pink, say: "And we include things we already know about the target week: is there a promotion planned, and is it a holiday? That is not cheating. The business decides promotions in advance."}
+      - {text: "Target = next week's units", sub: "Horizon of one week", icon: flag, color: green, say: "The target is next week's units. A horizon of one week."}
+      - {text: "Scale per series", sub: "Divide by each series' training average", icon: straighten, color: yellow, say: "Some stores sell five units a week, others five hundred. So we scale each series by dividing by its own average. Now every series looks like numbers around one."}
+      - {text: "Slide one week at a time", sub: "156 windows per series", icon: swipe_right, color: orange, say: "Then we slide the window forward one week at a time, which turns each series into a hundred and fifty six examples."}
+
+  - type: code
+    kicker: "Step 4 · Leakage-safe split"
+    title: "Split by time, scale with training data only"
+    chapter: "Leakage-safe splits"
+    color: pink
+    file: code/make_windows.py
+    output_file: outputs/make_windows.txt
+    run: "python make_windows.py"
+    layout: stack
+    steps:
+      - {lines: "5-7", say: "Here is the most important rule in forecasting. We split by time. The last twenty six weeks are the test set, the twenty six weeks before that are validation, and everything earlier is training. We never shuffle the future into the past."}
+      - {lines: "9-13", say: "Next, data leakage. Leakage means information from the future sneaks into training. So the scaling numbers, each series' average units and list price, are computed from training weeks only, and saved, because we must reuse exactly the same numbers later on new data."}
+      - {lines: "15-22", say: "Then we cut the windows. For each series, every example holds fifty two weeks of past units, plus the known plans for the target week, and the target is that week's units."}
+      - {lines: "24-33", say: "Finally, each window goes to train, validation or test, based on the week it predicts, and we save everything to one file."}
+      - {output: true, say: "The real output: one hundred and four thousand training windows, twenty six thousand for validation, and twenty six thousand for test. Each one is fifty two weeks by six features, and the test weeks run from July to December twenty twenty four, never seen in training."}
+
+  - type: section
+    number: "03"
+    title: "Baselines & Metrics"
+    sub: "MAPE, WAPE, and simple forecasts to beat"
+    color: yellow
+    chapter: "Metrics and baselines"
+    say: "Part three: how do we measure a forecast? And what do we have to beat?"
+
+  - type: cards
+    kicker: "Forecast metrics"
+    title: "MAPE vs WAPE"
+    chapter: "Metrics and baselines"
+    color: yellow
+    text: "Both measure the error as a percentage. Lower is better."
+    say: "We use two metrics, both measured in percent, where lower is better."
+    columns: 2
+    items:
+      - {text: "MAPE: Mean Absolute Percentage Error", sub: "Average of |actual − forecast| / actual, week by week", icon: percent, color: cyan, say: "MAPE, the mean absolute percentage error, computes the percentage error for every week, then averages them. It is easy to explain, but a quiet week with two units sold, forecast as four, counts as a hundred percent error."}
+      - {text: "WAPE: Weighted Absolute Percentage Error", sub: "Sum of |actual − forecast| / sum of actual", icon: balance, color: green, say: "WAPE, the weighted absolute percentage error, adds up all the errors and divides by all the units sold. Big sellers weigh more, just like they do in the business. That is why retailers prefer WAPE, and it is our main metric."}
+      - {text: "Always beat a baseline first", sub: "A simple rule tells you if ML is worth it", icon: sports_score, color: pink, say: "And before any neural network, we always build simple baselines. If a model cannot beat them, it is not worth deploying."}
+      - {text: "Score only on the test weeks", sub: "26 weeks the models never saw", icon: lock_clock, color: violet, say: "Every score you see today is on the twenty six test weeks that no model has ever seen."}
+
+  - type: code
+    kicker: "Step 5 · Baselines"
+    title: "Three simple forecasts to beat"
+    chapter: "Metrics and baselines"
+    color: yellow
+    file: code/baselines.py
+    output_file: outputs/baselines.txt
+    run: "python baselines.py"
+    steps:
+      - {lines: "3-4", say: "We load the test windows and multiply by the scale, to get back to real units."}
+      - {lines: "6-10", say: "The naive forecast says: next week equals last week. The seasonal naive says: next week equals the same week last year. And the moving average uses the last four weeks."}
+      - {lines: "11-14", say: "Then we print MAPE and WAPE for each one."}
+      - {output: true, say: "The real results. Last week, and last year, both miss by about forty eight percent WAPE. The four week average is the best baseline, at thirty eight point seven percent. That is the number our models must beat."}
+
+  - type: section
+    number: "04"
+    title: "Deep Learning Forecasters"
+    sub: "LSTM, GRU, Temporal CNN and a small Transformer"
+    color: pink
+    chapter: "LSTM forecaster"
+    say: "Part four: deep learning forecasters, in PyTorch and in TensorFlow."
+
+  - type: diagram
+    kicker: "How an LSTM reads time"
+    title: "One week at a time, with a memory"
+    chapter: "LSTM forecaster"
+    color: pink
+    say: "Our first model is an LSTM, which stands for Long Short-Term Memory. It is a recurrent neural network: it reads the series one week at a time, in order."
+    nodes:
+      - {label: "Week 1", sub: "units, promo, holiday…", icon: looks_one, color: muted, say: "It reads week one,"}
+      - {label: "Week 2", sub: "updates its memory", icon: looks_two, color: muted, say: "then week two, updating its memory each time."}
+      - {label: "… Week 52", sub: "52 steps later", icon: more_horiz, color: cyan, say: "Gates inside each cell decide what to remember, what to forget, and what to output, so a Christmas peak from fifty weeks ago can still matter."}
+      - {label: "Memory", sub: "64 numbers", icon: memory, color: violet, say: "After fifty two weeks, its memory is sixty four numbers that summarise the whole year."}
+      - {label: "Next week", sub: "one Linear / Dense layer", icon: insights, color: green, say: "And one final layer turns that memory into next week's units."}
+    caption: "Loss = mean absolute error (L1), the same idea as WAPE"
+    caption_say: "We train it to minimise the mean absolute error, which is the same idea as WAPE."
+
+  - type: code_compare
+    kicker: "Step 6 · The LSTM model"
+    title: "The same LSTM in PyTorch and TensorFlow"
+    chapter: "LSTM forecaster"
+    color: pink
+    say: "Here is the same two layer LSTM in both frameworks. PyTorch on the left, TensorFlow and Keras on the right."
+    left: {file: code/torch_lstm.py, label: PyTorch, color: torch}
+    right: {file: code/keras_lstm.py, label: TensorFlow, color: tf}
+    steps:
+      - {side: left, lines: "1-10", say: "Both scripts start the same way. PyTorch loads the train, validation and test windows from our file, with seed forty two."}
+      - {side: right, lines: "1-8", say: "And TensorFlow loads exactly the same windows, with the same seed."}
+      - {side: left, lines: "12-21", say: "In PyTorch, we write a class. nn dot LSTM with two layers and sixty four hidden units, and a Linear head. In forward, we keep only the output of the last week, and turn it into one number."}
+      - {side: right, lines: "10-16", say: "In Keras, we stack layers. The input is fifty two weeks by six features, then two LSTM layers, and a Dense layer with one output."}
+      - {side: left, lines: "23-27", say: "PyTorch needs an optimizer, a loss function, and a data loader that serves batches of two hundred and fifty six windows."}
+      - {side: right, lines: "17-19", say: "Keras does that in compile and fit, with the same Adam optimizer and the same mean absolute error loss."}
+
+  - type: code
+    kicker: "Step 7 · Train in PyTorch"
+    title: "The PyTorch training loop, and real results"
+    chapter: "LSTM results"
+    color: torch
+    file: code/torch_lstm.py
+    output_file: outputs/torch_lstm.txt
+    run: "python torch_lstm.py"
+    label: PyTorch
+    label_color: torch
+    steps:
+      - {lines: "29-35", say: "In PyTorch we write the training loop ourselves: for each batch, reset the gradients, compute the loss, backpropagate, and step the optimizer. Shuffling windows inside the training period is fine. It is the split that must respect time."}
+      - {lines: "36-41", say: "After every epoch, we switch to evaluation mode and check WAPE on the validation weeks."}
+      - {lines: "43-49", say: "Then we score the test weeks, and save the model as demand underscore L S T M underscore torch."}
+      - {output: true, say: "Here is the real output. Validation WAPE settles around thirty two percent. And on the test weeks: thirty three point four percent WAPE. That beats the best baseline by more than five points."}
+
+  - type: code
+    kicker: "Step 8 · Train in TensorFlow"
+    title: "Keras fit, and real results"
+    chapter: "LSTM results"
+    color: tf
+    file: code/keras_lstm.py
+    output_file: outputs/keras_lstm.txt
+    run: "python keras_lstm.py"
+    label: TensorFlow
+    label_color: tf
+    steps:
+      - {lines: "17-19", say: "In Keras, one call to fit runs the whole loop, and reports the validation loss after every epoch."}
+      - {lines: "21-26", say: "Then we predict the test weeks, and save demand underscore L S T M underscore keras."}
+      - {output: true, say: "Here is the real output. Every epoch prints the training loss and the validation loss, the mean absolute error on scaled units. And on the test weeks: thirty three point six percent WAPE, almost the same as PyTorch, at thirty three point four. Same model, same data, two frameworks, the same answer."}
+
+  - type: cards
+    kicker: "Three more architectures"
+    title: "GRU, Temporal CNN and Transformer"
+    chapter: "GRU, TCN and Transformer"
+    color: violet
+    say: "The LSTM is not the only way to read a sequence. Let's try three more architectures."
+    columns: 3
+    items:
+      - {text: "GRU", sub: "Gated Recurrent Unit: an LSTM with 2 gates instead of 3", icon: speed, color: cyan, say: "A GRU, or gated recurrent unit, is a simpler LSTM, with two gates instead of three. Fewer weights, often just as accurate."}
+      - {text: "Temporal CNN (TCN)", sub: "Causal, dilated 1-D convolutions", icon: grid_on, color: yellow, say: "A temporal convolution network slides small filters along time. Causal means a filter only looks at the past. Dilated means each layer skips further back, one, two, four, eight and sixteen weeks, so five layers can see the whole year, all in parallel."}
+      - {text: "Transformer", sub: "Self-attention across all 52 weeks", icon: hub, color: pink, say: "And a Transformer uses self-attention: every week looks at every other week at once, and learns which ones matter. It is the architecture behind modern language models, and behind new time-series foundation models too."}
+
+  - type: code_compare
+    kicker: "Step 9 · Three more models"
+    title: "GRU, TCN and Transformer in both frameworks"
+    chapter: "GRU, TCN and Transformer"
+    color: violet
+    say: "Here they are, side by side. PyTorch on the left, Keras on the right."
+    left: {file: code/torch_zoo.py, label: PyTorch, color: torch}
+    right: {file: code/keras_zoo.py, label: TensorFlow, color: tf}
+    steps:
+      - {side: left, lines: "11-17", say: "The PyTorch GRU looks just like our LSTM class, with nn dot GRU."}
+      - {side: right, lines: "10-12", say: "In Keras, it is a single GRU layer, between the input and a Dense output."}
+      - {side: left, lines: "19-31", say: "The PyTorch TCN stacks five one dimensional convolutions. We pad only the past, so the model can never see the future."}
+      - {side: right, lines: "14-19", say: "Keras has this built in: padding equals causal, with a growing dilation rate."}
+      - {side: left, lines: "33-40", say: "The PyTorch Transformer projects the six features into thirty two numbers, then runs two encoder layers with four attention heads."}
+      - {side: right, lines: "21-29", say: "In Keras, we build the same block by hand: multi head attention, a feed forward layer, residual connections and layer normalization. The week of year features tell each model where it is in the year."}
+      - {side: left, lines: "42-65", say: "PyTorch trains each model with our usual loop, for four epochs, with seed forty two and the same absolute error loss."}
+      - {side: right, lines: "31-43", say: "Keras does the same with compile and fit. Both save the demand models and their test forecasts."}
+
+  - type: code
+    kicker: "Step 10 · The leaderboard"
+    title: "Every model, scored on the same test weeks"
+    chapter: "Results leaderboard"
+    color: green
+    file: code/leaderboard.py
+    output_file: outputs/leaderboard.txt
+    run: "python leaderboard.py"
+    steps:
+      - {lines: "6-12", say: "Now the fun part. We load every saved test forecast, add two baselines, and compute WAPE and MAPE on exactly the same twenty six test weeks."}
+      - {lines: "14-19", say: "Then we sort by WAPE and print the leaderboard."}
+      - {output: true, say: "Here is the real leaderboard. Every deep learning model beats both baselines. The PyTorch TCN wins, at thirty two point eight percent WAPE, and the top seven models are all within one point of each other. The Keras Transformer comes last of the neural nets, at thirty six point six, but it still beats the best baseline, at thirty eight point seven."}
+
+  - type: image
+    kicker: "Results"
+    title: "Forecast leaderboard (test WAPE)"
+    chapter: "Results leaderboard"
+    color: green
+    image: charts/leaderboard.png
+    say: "Here is the same leaderboard as a chart. PyTorch models in red, TensorFlow in orange, baselines in grey."
+    notes:
+      - {text: "Every neural net beats the baselines", icon: emoji_events, color: green, say: "First lesson: every neural network beats the best simple forecast, cutting WAPE from thirty eight point seven percent to about thirty three. Across thousands of stores, that is a lot less stock in the wrong place."}
+      - {text: "Small, fast TCN wins: fancier is not always better", icon: compare_arrows, color: cyan, say: "Second lesson: the small TCN won, and it trained in about a minute. The PyTorch Transformer took about thirteen minutes for almost the same score. On weekly data like ours, simpler models are often enough."}
+      - {text: "Same data, same seed, same split", icon: verified, color: violet, say: "And because both frameworks used the same data, seed and split, this is a fair comparison. Pick the framework your team knows best."}
+
+  - type: image
+    kicker: "Results"
+    title: "Forecasts vs what really sold"
+    chapter: "Forecast plots"
+    color: cyan
+    image: charts/forecast_vs_actual.png
+    say: "Numbers are good, but let's look at a real series. This is the busiest store and SKU in our sample."
+    notes:
+      - {text: "White = actual units sold", icon: show_chart, color: muted, say: "The white line is what really sold. The shaded area is the twenty six test weeks."}
+      - {text: "Red / orange = LSTM forecasts", icon: timeline, color: torch, say: "The red and orange lines are the PyTorch and Keras LSTM forecasts, made one week ahead."}
+      - {text: "Forecasts stay below big spikes", icon: celebration, color: pink, say: "And notice: the forecasts follow the shape, but stay below the big spikes. That is because we trained with absolute error, which aims for the typical week, not the rare peak. If running out of stock is expensive, you would forecast a higher quantile instead. More on that in a moment."}
+
+  - type: section
+    number: "05"
+    title: "Forecasting New Data"
+    sub: "Predict a week the model has never seen"
+    color: green
+    chapter: "Forecast next week"
+    say: "Part five: forecasting new data. This is what the business really uses."
+
+  - type: code
+    kicker: "Step 11 · Next week's forecast"
+    title: "Predict the week of 30 December 2024"
+    chapter: "Forecast next week"
+    color: green
+    file: code/predict_next_week.py
+    output_file: outputs/predict_next_week.txt
+    run: "python predict_next_week.py"
+    layout: stack
+    steps:
+      - {lines: "6-8", say: "Our data ends on the twenty third of December twenty twenty four. So next week is a week that does not exist in our data yet."}
+      - {lines: "10-13", say: "For that week we already know the plan: no promotion, the same price, and the calendar says it is New Year. We add it, and apply the same features with the saved training statistics. Same transform, no leakage."}
+      - {lines: "15-19", say: "For each series, we take the last fifty two weeks, plus the plan for next week."}
+      - {lines: "21-27", say: "Then we load the saved Keras LSTM, predict, scale back to real units, and save a forecast file the stores can use."}
+      - {output: true, say: "And here is the real forecast for a week that has never happened. The model knows it is a holiday week. It expects forty two thousand one hundred and eighty units across our thousand store SKU pairs, down from seventy thousand seven hundred and thirty three in the Christmas week. That drop after Christmas matches what our history shows every year. This forecast file is what the pricing models in episode sixteen will use."}
+
+  - type: cards
+    kicker: "Going further"
+    title: "Horizons and forecasting in production"
+    chapter: "Horizons and production"
+    color: violet
+    say: "Before we wrap up, three ideas that matter as soon as forecasts go to production."
+    columns: 3
+    items:
+      - {text: "Longer horizons", sub: "Recursive: feed forecasts back in · Direct: one output per week ahead", icon: date_range, color: cyan, say: "First, horizons. Today we forecast one week ahead. For four weeks ahead, you either feed each forecast back in as input, which is called recursive, or train the model to output all four weeks at once, which is called direct."}
+      - {text: "Retrain and monitor", sub: "New weeks arrive · watch WAPE drift", icon: monitor_heart, color: green, say: "Second, demand changes. Every week brings new data, so we retrain on a schedule and watch WAPE for drift. We will automate that with MLOps in episode eighteen."}
+      - {text: "Ranges, not just one number", sub: "Quantile forecasts size safety stock", icon: stacked_line_chart, color: pink, say: "Third, stores need ranges, not just one number. Quantile forecasts, like a ninetieth percentile, tell a store how much safety stock to hold."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "gold.store_sku_weekly: 1,000 series × 208 weeks", say: "We turned the Gold table into a thousand weekly time series."}
+      - {text: "Lags, rolling windows, 52-week sliding windows", say: "We built lags, rolling averages, and fifty two week sliding windows."}
+      - {text: "Split by time, scale on train only: no leakage", say: "We split by time, and scaled with training data only, so nothing leaked from the future."}
+      - {text: "MAPE & WAPE: beat the 38.7% WAPE baseline", say: "We measured MAPE and WAPE, and set a baseline to beat."}
+      - {text: "LSTM, GRU, TCN, Transformer in PyTorch + TF", say: "We trained an LSTM, a GRU, a temporal CNN and a Transformer, in PyTorch and TensorFlow."}
+      - {text: "A forecast for a week never seen before", say: "And we forecast a brand new week, for every store and SKU."}
+    handoff: "demand_* models + next week's forecast per store-SKU"
+    handoff_say: "You now have trained demand models, saved as demand underscore L S T M and friends, plus a forecast for every store and SKU. In episode twelve, we switch to unstructured text: customer reviews and chats, with NLP and Transformers. And in episode sixteen, these demand models come back, to power dynamic pricing with reinforcement learning."
+
+thumbnail:
+  lines: ["FORECAST NEXT", "WEEK'S *DEMAND*"]
+  chips: [["EP 11 · TIME SERIES", [34, 211, 238]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "How many units will each store sell next week?"
+    - "That one question saves retailers millions."
+    - "In episode eleven, we turn sales into time series, split them without leaking the future,"
+    - "and train an LSTM, a GRU, a temporal CNN and a Transformer, in PyTorch and TensorFlow."
+    - "Full episode on the channel. Subscribe for all twenty episodes!"
+  points:
+    - "Weekly sales to time series"
+    - "Lags, windows, no leakage"
+    - "LSTM · GRU · TCN · Transformer"
+    - "PyTorch + TensorFlow, MAPE & WAPE"
+
+youtube:
+  title: "Time-Series Demand Forecasting with LSTM, TCN & Transformers | PyTorch & TensorFlow Ep 11"
+  hook: "How many units will each store sell next week? In episode 11 of Machine Learning From Scratch we turn RetailPulse's Gold sales table into 1,000 weekly time series, build lags and leakage-safe splits, and train LSTM, GRU, Temporal CNN and Transformer forecasters side by side in PyTorch and TensorFlow, measured with MAPE and WAPE on real outputs."
+  tags: ["time series forecasting", "demand forecasting", "lstm pytorch", "lstm tensorflow", "temporal convolutional network", "transformer time series", "mape wape", "data leakage", "pytorch tutorial", "tensorflow tutorial", "machine learning course", "retail forecasting"]
+  hashtags: ["#MachineLearning", "#PyTorch", "#TensorFlow", "#TimeSeries", "#Forecasting", "#DataScience"]
+  pinned_comment: "Episode 11 of 20: demand forecasting! Which model won on your machine, the LSTM, the TCN or the Transformer? Share your WAPE below. Code is linked in the description."

@@ -1,0 +1,6 @@
+JSON clickstream     500,000 rows  (4.9s incl. schema inference)
+  inferred -> customer_id bigint, event string, session_id bigint, ts bigint
+CSV stores               200 rows
+  no schema -> store_id string, country string
+Parquet transactions 2,000,000 rows  in 8 partitions
+  from file -> order_id bigint, event_ts timestamp_ntz, quantity bigint, unit_price double

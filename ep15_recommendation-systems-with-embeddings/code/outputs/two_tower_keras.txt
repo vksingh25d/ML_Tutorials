@@ -1,0 +1,10 @@
+Epoch 1/4
+1929/1929 - 298s - 154ms/step - loss: 7.4674
+Epoch 2/4
+1929/1929 - 317s - 164ms/step - loss: 6.9434
+Epoch 3/4
+1929/1929 - 321s - 166ms/step - loss: 6.7997
+Epoch 4/4
+1929/1929 - 337s - 175ms/step - loss: 6.7408
+Two-tower (TensorFlow)       Recall@10 0.046   NDCG@10 0.034
+saved models/recsys_two_tower_tf_{user,item}.keras + embeddings (100001, 32) (5001, 32)

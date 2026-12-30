@@ -1,0 +1,8 @@
+root
+ |-- path: string (nullable = true)
+ |-- modificationTime: timestamp (nullable = true)
+ |-- length: long (nullable = true)
+ |-- content: binary (nullable = true)
+
+Files: 12,360 | 31.0 MB | unique: 12,000
+Partitions written: 387

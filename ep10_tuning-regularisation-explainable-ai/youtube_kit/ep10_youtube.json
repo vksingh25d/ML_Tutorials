@@ -1,0 +1,106 @@
+{
+  "title": "Hyperparameter Tuning, Regularisation & Explainable AI (Optuna, KerasTuner, SHAP) | PyTorch & TensorFlow Ep 10",
+  "description": "Why does a model with 0.99 training AUC fail on new customers? In episode 10 we provoke overfitting on the RetailPulse churn model, fix it with dropout, AdamW weight decay, batch norm, cosine learning-rate schedules and early stopping, tune it with Optuna (PyTorch) and KerasTuner (Keras), explain every prediction with SHAP and Integrated Gradients, and audit it for fairness, all with real, runnable Python code.\n\nEpisode 10 of 20 in \"Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\".\n\nIN THIS EPISODE\n- Spot overfitting, and fix it\n- Tune hyperparameters automatically\n- Explain every prediction\n- Check that the model is fair\n\nWHY IT MATTERS\n- A model that memorises fails on new customers\n- The business must trust why a customer is flagged\n- Tuned, explained models feed the rest of the series\n\nCHAPTERS\n0:00 Intro\n0:11 Overview & Purpose\n1:05 Where we left off\n2:27 Overfitting\n3:04 Regularisation toolkit\n3:43 Regularisation in PyTorch\n5:38 Regularisation in Keras\n6:43 Hyperparameter tuning\n7:15 Optuna for PyTorch\n8:40 KerasTuner for Keras\n9:24 Tuning results\n9:54 Explainable AI\n10:34 SHAP\n11:48 Integrated Gradients\n13:13 Fairness checks\n14:51 Modern practice\n15:18 Recap\n16:07 Like & Subscribe\n\nCODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep10_tuning-regularisation-explainable-ai/code/\nPLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)\n\nIf this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.\n\n#MachineLearning #PyTorch #TensorFlow #ExplainableAI #Optuna #Python",
+  "tags": [
+    "hyperparameter tuning",
+    "optuna tutorial",
+    "kerastuner",
+    "shap explainable ai",
+    "integrated gradients",
+    "overfitting",
+    "dropout",
+    "weight decay",
+    "batch normalization",
+    "early stopping",
+    "learning rate schedule",
+    "ai fairness",
+    "pytorch tutorial",
+    "tensorflow tutorial",
+    "machine learning course",
+    "churn prediction",
+    "machine learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "deep learning",
+    "machine learning for beginners",
+    "ml from scratch",
+    "keras",
+    "data science"
+  ],
+  "chapters": [
+    [
+      "0:00",
+      "Intro"
+    ],
+    [
+      "0:11",
+      "Overview & Purpose"
+    ],
+    [
+      "1:05",
+      "Where we left off"
+    ],
+    [
+      "2:27",
+      "Overfitting"
+    ],
+    [
+      "3:04",
+      "Regularisation toolkit"
+    ],
+    [
+      "3:43",
+      "Regularisation in PyTorch"
+    ],
+    [
+      "5:38",
+      "Regularisation in Keras"
+    ],
+    [
+      "6:43",
+      "Hyperparameter tuning"
+    ],
+    [
+      "7:15",
+      "Optuna for PyTorch"
+    ],
+    [
+      "8:40",
+      "KerasTuner for Keras"
+    ],
+    [
+      "9:24",
+      "Tuning results"
+    ],
+    [
+      "9:54",
+      "Explainable AI"
+    ],
+    [
+      "10:34",
+      "SHAP"
+    ],
+    [
+      "11:48",
+      "Integrated Gradients"
+    ],
+    [
+      "13:13",
+      "Fairness checks"
+    ],
+    [
+      "14:51",
+      "Modern practice"
+    ],
+    [
+      "15:18",
+      "Recap"
+    ],
+    [
+      "16:07",
+      "Like & Subscribe"
+    ]
+  ],
+  "runtime_s": 992.23
+}

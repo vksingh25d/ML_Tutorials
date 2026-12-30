@@ -1,0 +1,10 @@
+customers       101,000 ->    100,000
+products          5,000 ->      5,000
+stores              200 ->        200
+transactions  2,000,000 ->  2,000,000
+clickstream     500,000 ->    500,000
+reviews         100,000 ->    100,000
+returns flagged:   5000
+age missing:       2000
+store_id:  string -> int
+clicks.ts: bigint -> timestamp

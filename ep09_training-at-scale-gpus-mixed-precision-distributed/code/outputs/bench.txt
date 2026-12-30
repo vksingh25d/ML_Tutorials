@@ -1,0 +1,6 @@
+torch fp32      0.91 s/epoch  val AUC 0.68
+torch amp       7.95 s/epoch  val AUC 0.68
+torch compile   0.35 s/epoch  val AUC 0.68
+keras fp32      0.38 s/epoch  val AUC 0.68
+keras mixed     0.50 s/epoch  val AUC 0.68
+keras xla       0.74 s/epoch  val AUC 0.68

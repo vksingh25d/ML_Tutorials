@@ -1,0 +1,317 @@
+episode: 12
+title: "Unstructured Text: Reviews & Chats with NLP and Transformers"
+short_title: "Text & Transformers"
+subtitle: "Clean, tokenize, embed and fine-tune a Transformer on real reviews"
+slug: unstructured-text-nlp-transformers
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode twelve: Unstructured Text. We'll read RetailPulse reviews and support chats, with natural language processing and Transformers."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "Clean free text and mask personal data", sub: "HTML, emojis, emails, phone numbers, order ids", icon: cleaning_services, color: cyan, say: "First, we clean messy review and chat text, and mask personal data like emails and phone numbers."}
+    - {text: "Turn words into tokens and embeddings", sub: "Sub-word tokenizers and 384-number meaning vectors", icon: grain, color: violet, say: "Second, you will see how a model reads text: as tokens, and then as embeddings, vectors that capture meaning."}
+    - {text: "Fine-tune a Transformer for sentiment", sub: "Hugging Face DistilBERT in PyTorch and KerasHub in TensorFlow", icon: psychology, color: pink, say: "Third, we fine-tune a pre-trained Transformer to read sentiment, in both PyTorch and TensorFlow."}
+    - {text: "Find topics, entities and PII in chats", sub: "Clustering, named entity recognition, redaction", icon: forum, color: yellow, say: "Fourth, we find the topics customers chat about, and use named entity recognition to redact names and places."}
+    - {text: "Ship review_sentiment to Gold", sub: "A new feature for churn and the Predict app", icon: workspace_premium, color: green, say: "And finally, we turn every review into a sentiment score, and feed it into the Gold customer features."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why spend a whole episode on text?"
+  points:
+    - {text: "Customers tell you why, in their own words", sub: "60 TB of reviews and support chats at RetailPulse", icon: record_voice_over, color: pink, say: "Because numbers tell you what customers did, but text tells you why. RetailPulse has sixty terabytes of reviews and chats."}
+    - {text: "It answers business question B3", sub: "What are customers saying, and how do they feel?", icon: flag, color: cyan, say: "It answers business question B3: what are customers saying, and how do they feel about us?"}
+    - {text: "Sentiment makes the churn model smarter", sub: "And text skills lead straight to LLMs and RAG", icon: trending_up, color: green, say: "And the sentiment feature we build today feeds the churn model, while these text skills lead straight into large language models and RAG, later in the series."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "Text Is Data Too"
+    sub: "Reviews and chats: the why behind the numbers"
+    color: cyan
+    chapter: "Text data"
+    say: "Let's start with the data. Where are we in the RetailPulse story?"
+
+  - type: diagram
+    kicker: "Where we are"
+    title: "The NLP pipeline, on the medallion layers"
+    chapter: "Text data"
+    color: cyan
+    say: "In episode four, we built the Silver layer for tables. Today we do the same for free text, and the steps always follow this pipeline."
+    nodes:
+      - {label: "Bronze text", sub: "Reviews + chats, as-is", icon: inventory_2, color: bronze, say: "Raw reviews and chats land in Bronze, exactly as customers typed them."}
+      - {label: "Clean + mask", sub: "Silver: tidy, no PII", icon: cleaning_services, color: silver, say: "We clean them and mask personal data, to make Silver text."}
+      - {label: "Tokens", sub: "Sub-word ids", icon: grain, color: violet, say: "A tokenizer cuts text into pieces and turns them into numbers."}
+      - {label: "Embeddings", sub: "Vectors of meaning", icon: scatter_plot, color: pink, say: "An embedding model turns those numbers into vectors that capture meaning."}
+      - {label: "Transformer", sub: "Fine-tuned for sentiment", icon: psychology, color: torch, say: "A Transformer, fine-tuned on our labels, reads the sentiment."}
+      - {label: "Gold feature", sub: "review_sentiment", icon: workspace_premium, color: gold, say: "And the result becomes a Gold feature, review sentiment, for every customer."}
+    caption: "60 TB of text at scale  ·  100,000 reviews + 20,000 chats on the laptop"
+    caption_say: "At full scale this is sixty terabytes of text, processed with Spark and GPUs. On your laptop we use a sample of one hundred thousand reviews and twenty thousand chats, with the same schema."
+
+  - type: code
+    kicker: "Step 1 · Bronze text"
+    title: "Recreate the RetailPulse reviews and chats"
+    chapter: "Text data"
+    color: cyan
+    file: code/make_text_data.py
+    output_file: outputs/make_text_data.txt
+    run: "python make_text_data.py"
+    steps:
+      - {lines: "1-5", say: "We start from the shared RetailPulse generator, the same one from episode one, plus a small text generator for this episode."}
+      - {lines: "7-9", say: "We regenerate the Bronze sample with seed forty two, then load the reviews and the product catalog."}
+      - {lines: "11-14", say: "Next, we give every review realistic, messy text, keeping the same review ids and star ratings. And we create twenty thousand customer support chats. Both are saved back to Bronze as JSON."}
+      - {lines: "16-19", say: "Finally we print a few examples, so we can see what we are dealing with."}
+      - {output: true, say: "Look at this. Shouting in capitals, HTML tags, mixed feelings in one review, and an order number in a chat. This is what real customer text looks like."}
+
+  - type: code
+    kicker: "Step 2 · Silver text"
+    title: "Clean the text and mask personal data"
+    chapter: "Cleaning and PII"
+    color: silver
+    file: code/clean_text.py
+    layout: stack
+    output_file: outputs/clean_text.txt
+    run: "python clean_text.py"
+    steps:
+      - {lines: "1-6", say: "Now let's clean it. We load the Bronze reviews and chats with pandas."}
+      - {lines: "8-9", say: "Customers often type personal data into free text: emails, phone numbers, order numbers and links. These regular expressions find each one, and give it a safe placeholder tag."}
+      - {lines: "11-15", say: "The clean function strips HTML tags, masks the personal data, and tidies the whitespace. Notice we do not remove words or emojis. Modern Transformers learn from the full sentence, so light cleaning is better."}
+      - {lines: "17-20", say: "We remove duplicate reviews and empty text, and create the label from the stars: one or two stars is negative, three is neutral, four or five is positive."}
+      - {lines: "22-24", say: "Then we write the Silver tables, and the Gold table review text, with exactly the columns from our shared contract: review id, text, rating and label."}
+      - {output: true, say: "The email address is now just a tag. Across reviews and chats we masked thirteen thousand, eight hundred and seventy six pieces of personal data. The labels are forty percent negative, twenty percent neutral and forty percent positive."}
+
+  - type: section
+    number: "02"
+    title: "Tokens and Embeddings"
+    sub: "How a model reads text"
+    color: violet
+    chapter: "Tokens and embeddings"
+    say: "A neural network can only do math on numbers. So how does it read words?"
+
+  - type: code
+    kicker: "Step 3 · Tokenization"
+    title: "Text to tokens, in both frameworks"
+    chapter: "Tokens and embeddings"
+    color: violet
+    file: code/tokenize_text.py
+    output_file: outputs/tokenize_text.txt
+    run: "pip install transformers keras-hub && python tokenize_text.py"
+    steps:
+      - {lines: "6-8", say: "We take one review. The simplest tokenizer just splits on spaces, but then slow with a full stop, and slow without one, become two different words."}
+      - {lines: "10-14", say: "On the PyTorch side, Hugging Face's AutoTokenizer loads DistilBERT's WordPiece tokenizer. It splits text into sub-words from a fixed vocabulary of thirty thousand pieces, so even new or misspelled words can be read."}
+      - {lines: "16-21", say: "On the TensorFlow side, KerasHub loads the very same vocabulary straight from the Hugging Face Hub. We compare the ids from both."}
+      - {output: true, say: "Every review becomes a list of ids. CLS marks the start, SEP marks the end, and punctuation gets its own token. And both frameworks produce exactly the same ids."}
+
+  - type: code
+    kicker: "Step 4 · Embeddings"
+    title: "Embeddings: meaning as numbers"
+    chapter: "Tokens and embeddings"
+    color: pink
+    file: code/embeddings.py
+    output_file: outputs/embeddings.txt
+    run: "pip install sentence-transformers && python embeddings.py"
+    steps:
+      - {lines: "1-3", say: "Token ids are just labels. An embedding model turns a whole sentence into a vector of three hundred and eighty four numbers that captures its meaning."}
+      - {lines: "4-8", say: "Our query is: the parcel came broken. We compare it with four reviews."}
+      - {lines: "10-13", say: "We encode everything, and measure cosine similarity: how closely two vectors point in the same direction."}
+      - {output: true, say: "The two reviews about damage score highest, even though they share no words with the query. The happy jacket review scores almost zero. That is semantic search, and it's the foundation of RAG, later in the series."}
+
+  - type: section
+    number: "03"
+    title: "Sentiment with Transformers"
+    sub: "From a classic baseline to a fine-tuned model"
+    color: pink
+    chapter: "Sentiment baseline"
+    say: "Now, business question B3. How do customers feel? We'll start with a simple baseline."
+
+  - type: code
+    kicker: "Step 5 · Baseline"
+    title: "A classic baseline: TF-IDF + logistic regression"
+    chapter: "Sentiment baseline"
+    color: yellow
+    file: code/baseline_tfidf.py
+    output_file: outputs/baseline_tfidf.txt
+    run: "python baseline_tfidf.py"
+    steps:
+      - {lines: "7-9", say: "We take eight thousand reviews with seed forty two: six thousand to train, two thousand to test. We also keep thirty brand new reviews, written in phrasing the model has never seen."}
+      - {lines: "11-12", say: "TF-IDF counts words and word pairs, and gives rare, telling words more weight. Logistic regression then learns which words mean negative, neutral or positive."}
+      - {lines: "14-20", say: "We measure accuracy, and macro F1, which treats all three classes equally."}
+      - {output: true, say: "On the test set, eighty seven point six percent accuracy. Not bad! But on the new phrasing, it drops to fifty seven percent. Word counting cannot understand words it has never seen. That's exactly where Transformers shine."}
+
+  - type: cards
+    kicker: "How it works"
+    title: "Inside a Transformer"
+    chapter: "Transformers"
+    color: violet
+    say: "So what is a Transformer? Here's the idea in four steps."
+    items:
+      - {title: "Pre-trained on huge text", text: "DistilBERT read billions of words and learned language in general", icon: menu_book, color: cyan, say: "First, it is pre-trained on huge amounts of text, so it already understands language before it ever sees a RetailPulse review."}
+      - {title: "Self-attention", text: "Every token looks at every other token, so 'not' changes 'bad'", icon: hub, color: violet, say: "Second, self-attention. Every token looks at every other token in the sentence. That's how it learns that not bad is actually positive."}
+      - {title: "A [CLS] summary vector", text: "Six layers later, one vector sums up the whole review", icon: summarize, color: pink, say: "Third, after six layers of attention, the CLS token holds a summary of the whole review."}
+      - {title: "Fine-tune a small head", text: "A new 3-class layer learns neg / neu / pos from our labels", icon: tune, color: green, say: "And fourth, fine-tuning. We add a small classifier layer for our three classes, and train the whole model a little on our labelled reviews. That's transfer learning."}
+
+  - type: code
+    kicker: "Step 6 · PyTorch"
+    title: "Fine-tune DistilBERT with Hugging Face + PyTorch"
+    chapter: "Fine-tuning in PyTorch"
+    color: torch
+    file: code/finetune_torch.py
+    layout: stack
+    output_file: outputs/finetune_torch.txt
+    run: "python finetune_torch.py"
+    steps:
+      - {lines: "1-9", say: "Here's the PyTorch version. Same seed, same split, same new reviews as the baseline."}
+      - {lines: "11-14", say: "We load the pre-trained DistilBERT, sixty six million parameters, with a fresh classification head for three labels. AdamW, with a small learning rate, nudges the weights gently, so we don't erase what it already knows."}
+      - {lines: "16-17", say: "This helper tokenizes a batch, padding every review to the same length, at most sixty four tokens."}
+      - {lines: "19-24", say: "And this is the classic PyTorch training loop. Forward pass with labels gives the loss, backward computes gradients, and the optimizer takes a step. One pass over the data is enough."}
+      - {lines: "26-33", say: "Then we switch to evaluation mode, predict without gradients, and measure accuracy on both test sets."}
+      - {lines: "34-35", say: "And we save the model as review sentiment PT, the handoff for later episodes."}
+      - {output: true, say: "The loss falls from one point one, which is random guessing between three classes, to about zero point four five. Test accuracy is eighty seven point seven percent, about the same as the baseline, because some stars disagree with their text, and no model can fix that. But on brand new phrasing, the Transformer scores eighty six point seven percent, against fifty seven for the baseline. That is the power of pre-training."}
+
+  - type: code
+    kicker: "Step 7 · TensorFlow"
+    title: "The same model with KerasHub + TensorFlow"
+    chapter: "Fine-tuning in TensorFlow"
+    color: tf
+    file: code/finetune_keras.py
+    output_file: outputs/finetune_keras.txt
+    run: "python finetune_keras.py"
+    steps:
+      - {lines: "1-10", say: "Now TensorFlow. We tell Keras to use the TensorFlow backend, fix the seed, and load the same data. On a laptop CPU we train on three thousand reviews, half of the PyTorch run, and test on the very same two thousand."}
+      - {lines: "11-12", say: "KerasHub's DistilBERT text classifier loads the same Hugging Face weights, and includes the tokenizer and preprocessing inside the model. Ninety nine percent of our reviews fit in twenty five tokens, so a sequence length of thirty two is plenty."}
+      - {lines: "13-16", say: "Compile with AdamW and cross entropy. Jit compile turns on XLA, which compiles the whole training step so it runs faster on a CPU. Then fit for one epoch. No manual loop: Keras handles batching and gradients for us."}
+      - {lines: "18-22", say: "We evaluate on both test sets, and save review sentiment TF, as a Keras file."}
+      - {output: true, say: "Keras prints one line for the epoch: training accuracy eighty two percent, loss zero point four nine. On the test set, eighty seven point eight percent. On new phrasing, eighty six point seven percent: the same as PyTorch, with half the training data."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Baseline vs fine-tuned Transformers"
+    chapter: "Results"
+    color: yellow
+    image: assets/model_compare.png
+    say: "Here are all three models side by side, from the real runs."
+    notes:
+      - {text: "New phrasing: TF-IDF 57% vs DistilBERT 87%", color: cyan, say: "On familiar phrasing, all models look similar. The real test is new phrasing: the word counting baseline drops to fifty seven percent, while the fine-tuned Transformer holds eighty seven."}
+      - {text: "TensorFlow matches PyTorch with half the training data", color: pink, say: "And TensorFlow, trained on only three thousand reviews, matches PyTorch almost exactly. Pre-training does the heavy lifting, so fine-tuning needs far less labelled data."}
+      - {text: "PyTorch and TensorFlow: same idea, same weights", color: green, say: "And PyTorch and TensorFlow tell the same story. Choose the framework your team prefers."}
+
+  - type: section
+    number: "04"
+    title: "Topics, Entities and PII"
+    sub: "What are customers chatting about?"
+    color: yellow
+    chapter: "Topics in chats"
+    say: "Reviews have stars, but support chats have no labels at all. So how do we learn from them?"
+
+  - type: code
+    kicker: "Step 8 · Topics"
+    title: "Discover chat topics with embeddings + clustering"
+    chapter: "Topics in chats"
+    color: yellow
+    file: code/topics.py
+    layout: stack
+    output_file: outputs/topics.txt
+    run: "python topics.py"
+    steps:
+      - {lines: "1-7", say: "This is unsupervised learning. We embed five thousand chats with the same sentence embedding model."}
+      - {lines: "9-9", say: "K-means groups chats whose vectors are close together into six clusters. Each cluster is a topic."}
+      - {lines: "11-17", say: "To name each topic, we join its chats into one document, and let TF-IDF pick the most distinctive words."}
+      - {lines: "19-21", say: "We never showed the model the true intents, but we kept them, so we can check how well the topics match."}
+      - {output: true, say: "Six topics appear: wrong sizes and damaged items, payments and discount codes, delivery days and address updates, refunds, deleting account data, and password resets. Without a single label, they match the hidden true intents seventy nine percent of the time. Now the business knows what customers contact support about."}
+
+  - type: image
+    kicker: "Actual results"
+    title: "Topics found vs the hidden true intents"
+    chapter: "Topics in chats"
+    color: yellow
+    image: assets/topics_vs_intent.png
+    say: "Each row is a topic the model found. Each column is the true intent, which the model never saw. Payments and refunds get clean topics of their own. Account questions split into finer groups: data deletion, password resets, and address changes, which land next to delivery chats. Only damaged items and wrong sizes share a topic, because both talk about the item in the order. So embeddings find real structure, and a human then names and checks the topics."
+
+  - type: code
+    kicker: "Step 9 · NER + PII"
+    title: "Named entity recognition to redact names and places"
+    chapter: "NER and PII"
+    color: red
+    file: code/ner_pii.py
+    layout: stack
+    output_file: outputs/ner_pii.txt
+    run: "python ner_pii.py"
+    steps:
+      - {lines: "1-5", say: "Regular expressions catch emails and phone numbers, but not names. Names have no fixed pattern. So we use a Transformer trained for named entity recognition."}
+      - {lines: "7-11", say: "Our redact function replaces every person and location with a tag. We work from right to left, so the character positions stay valid."}
+      - {lines: "13-21", say: "We run the model on three hundred chats in batches, print the entities for one example, and count any names left behind."}
+      - {output: true, say: "The model finds Tom Rossi as a person, and Berlin as a location, both with a confidence of one. After redaction, the chat keeps its meaning, the charger arrived broken, but the customer can no longer be identified. Across all three hundred chats, zero first names are left."}
+
+  - type: section
+    number: "05"
+    title: "Back to Gold"
+    sub: "review_sentiment for every customer"
+    color: green
+    chapter: "Gold feature"
+    say: "Finally, let's turn all of this into business value, in the Gold layer."
+
+  - type: code
+    kicker: "Step 10 · Gold"
+    title: "Score every review and feed Gold"
+    chapter: "Gold feature"
+    color: gold
+    file: code/to_gold.py
+    layout: stack
+    output_file: outputs/to_gold.txt
+    run: "python to_gold.py"
+    steps:
+      - {lines: "1-6", say: "We load the Silver reviews, and wrap our fine-tuned PyTorch model in a Hugging Face pipeline, returning the probability of every class."}
+      - {lines: "8-10", say: "We score all one hundred thousand reviews. The sentiment score is the probability of positive minus the probability of negative, so it runs from minus one to plus one."}
+      - {lines: "12-16", say: "We average it per customer, and join it into the Gold customer features from episode five. Customers without reviews get a neutral zero."}
+      - {output: true, say: "All one hundred thousand reviews are scored, and sixty three thousand customers now have a sentiment score. Customer four averages minus zero point nine six: a very unhappy customer the retention team should call. Customers two and three never wrote a review, so they get zero. And the sanity check passes: one and two star reviews average minus zero point eight six, three stars sit near zero, and four and five stars reach plus zero point eight five."}
+
+  - type: table
+    kicker: "The handoff"
+    title: "What episode 12 adds to the shared contracts"
+    chapter: "Gold feature"
+    color: green
+    columns: ["Artifact", "Layer", "Used by"]
+    column_colors: [cyan, yellow, green]
+    say: "Here is exactly what this episode adds to the RetailPulse platform."
+    rows:
+      - {cells: ["silver.reviews, silver.chats", "Silver", "Every text model"], say: "Clean, PII-masked reviews and chats in Silver."}
+      - {cells: ["gold.review_text (review_id, text, rating, label)", "Gold", "Sentiment training"], say: "The Gold review text table, with labels."}
+      - {cells: ["gold.customer_features: review_sentiment", "Gold", "Churn model, Predict app"], say: "The new review sentiment feature for every customer, used by the churn model and the Predict app."}
+      - {cells: ["review_sentiment_pt  /  review_sentiment_tf", "Models", "Serving, LLM fine-tuning"], say: "And two fine-tuned sentiment models, one in PyTorch and one in TensorFlow."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "Cleaned text and masked PII with regex + NER", say: "We cleaned messy text, and masked personal data with regular expressions and named entity recognition."}
+      - {text: "Tokens: sub-word ids, identical in PyTorch and TensorFlow", say: "We turned text into sub-word tokens, identical in both frameworks."}
+      - {text: "Embeddings: meaning as vectors, for search and topics", say: "We used embeddings for semantic search, and to discover chat topics without labels."}
+      - {text: "Fine-tuned DistilBERT: 87% on new phrasing vs 57% for TF-IDF", say: "We fine-tuned DistilBERT in PyTorch and TensorFlow. On reviews worded in new ways, it reached eighty seven percent, against fifty seven for the classic baseline."}
+      - {text: "review_sentiment shipped to Gold for every customer", say: "And we shipped review sentiment to the Gold layer."}
+    handoff: "gold.review_text, review_sentiment in Gold, and review_sentiment_* models"
+    handoff_say: "You now have clean text, a sentiment feature in Gold, and two fine-tuned Transformer models. In episode thirteen, we move from words to pictures: product photos, with CNNs, transfer learning and Vision Transformers."
+
+thumbnail:
+  lines: ["TEXT +", "*TRANSFORMERS*"]
+  chips: [["EP 12 · NLP", [244, 114, 182]], ["PyTorch", [238, 76, 44]], ["TensorFlow", [255, 160, 0]]]
+
+short:
+  say:
+    - "How does a machine read a customer review?"
+    - "First, it cuts the text into tokens. Then embeddings turn them into meaning."
+    - "Then we fine-tune a Transformer, in PyTorch and TensorFlow, to read sentiment."
+    - "On reviews worded in brand new ways, it scores eighty seven percent. The old word counting model? Just fifty seven."
+    - "Episode twelve is live. Subscribe for the full twenty episode series!"
+  points:
+    - "Clean text and mask personal data"
+    - "Tokens and embeddings, explained"
+    - "Fine-tune DistilBERT in PyTorch + TensorFlow"
+    - "Topics, NER and a sentiment feature for Gold"
+
+youtube:
+  title: "NLP & Transformers From Scratch: Sentiment, Embeddings, NER on Real Reviews | PyTorch & TensorFlow Ep 12"
+  hook: "A word-count model scored 57% on reviews worded in new ways. A fine-tuned Transformer scored 87%. In this episode we build both from scratch, in PyTorch and TensorFlow, on 100,000 RetailPulse reviews and 20,000 support chats."
+  tags: ["nlp tutorial", "transformers tutorial", "hugging face tutorial", "fine tune bert", "distilbert", "sentiment analysis python", "keras hub", "text embeddings", "named entity recognition", "pii redaction", "topic modeling", "pytorch tutorial", "tensorflow tutorial", "machine learning course"]
+  hashtags: ["#NLP", "#Transformers", "#HuggingFace", "#PyTorch", "#TensorFlow", "#MachineLearning"]
+  pinned_comment: "Episode 12 of 20 is live! What text does your company sit on: reviews, tickets, emails? Tell me below. Code is linked in the description."

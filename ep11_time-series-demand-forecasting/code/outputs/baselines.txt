@@ -1,0 +1,4 @@
+baseline                  MAPE    WAPE
+naive (last week)        62.3%   48.8%
+seasonal naive (52)      60.0%   48.4%
+moving avg (4 wks)       50.0%   38.7%

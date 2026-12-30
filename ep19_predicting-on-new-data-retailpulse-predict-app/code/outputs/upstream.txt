@@ -1,0 +1,6 @@
+silver.transactions    1,249,233 rows
+review_sentiment acc   torch 1.000 | keras 1.000
+gold.customer_features    48,095 rows  churn 39.5%
+churn_mlp AUC          torch 0.671 | keras 0.671
+product_vision acc     torch 0.998 | keras 0.999
+models/: churn_mlp_keras.keras, churn_mlp_torch.pt, product_vision_keras.keras, product_vision_torch.pt, registry.json, review_sentiment_keras.keras, review_sentiment_torch.pt

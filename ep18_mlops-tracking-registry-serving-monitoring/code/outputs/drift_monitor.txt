@@ -1,0 +1,7 @@
+feature              PSI  KS p-value  status
+recency_days       0.267     0.0e+00  DRIFT
+frequency_90d      0.149     0.0e+00  watch
+monetary_90d       0.136     0.0e+00  watch
+tenure_days        0.044     0.0e+00  ok
+
+champion AUC  validated: 0.686   this quarter: 0.670

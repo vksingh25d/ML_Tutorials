@@ -1,0 +1,8 @@
+Rows: 145,434   Features: 8
+train 2023-12-31  rows 48,874  churn 40.2%
+val   2024-03-31  rows 48,526  churn 39.6%
+test  2024-06-30  rows 48,034  churn 39.5%
+ recency_days  frequency_90d  monetary_90d  avg_basket  return_rate  churned_next_90d
+           26            1.0         105.3       111.1          0.0                 0
+          109            0.0           0.0       117.2          0.0                 0
+           49            1.0         103.3       118.4          0.0                 1

@@ -1,0 +1,3 @@
+train: 20,000 shoppers x 50 candidates x 5 features | positives 1.17% | Recall@50 of retrieval 0.153
+test: 20,000 shoppers x 50 candidates x 5 features | positives 1.10% | Recall@50 of retrieval 0.149
+features: two_tower_score, sku_popularity, category_share, category_share_90d, price_gap

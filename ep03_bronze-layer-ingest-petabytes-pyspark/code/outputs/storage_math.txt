@@ -1,0 +1,5 @@
+JSON -> Delta: 19% of raw size
+Parquet -> Delta: 108% of raw size
+Raw estate: 2.11 PB -> Bronze: 1.12 PB
+1 GB files: 1,115,061 | 128 MB read tasks: 8,711,415
+4 TB/day in 1 hour: 56 cores = 4 workers x 16 cores

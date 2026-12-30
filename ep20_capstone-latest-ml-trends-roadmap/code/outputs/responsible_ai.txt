@@ -1,0 +1,9 @@
+              group     n   auc  offer_rate
+  loyalty_tier=gold  1933 0.534       0.293
+  loyalty_tier=none 12043 0.538       0.296
+loyalty_tier=silver  6021 0.545       0.311
+       age_band=<30  5254 0.548       0.294
+     age_band=30-50 11793 0.536       0.302
+       age_band=50+  2950 0.537       0.304
+Disparate-impact ratio 0.94  ->  PASS (four-fifths rule)
+Model card written: outputs/model_card.json

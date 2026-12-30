@@ -1,0 +1,887 @@
+1
+00:00:01,000 --> 00:00:05,499
+Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow.
+
+2
+00:00:05,499 --> 00:00:06,099
+I'm Vikas.
+
+3
+00:00:06,549 --> 00:00:08,310
+In episodes seven and eight,
+
+4
+00:00:08,310 --> 00:00:13,214
+we trained the RetailPulse churn model in PyTorch and in Keras, on one laptop.
+
+5
+00:00:13,214 --> 00:00:16,924
+But RetailPulse has a hundred and eighty million customers.
+
+6
+00:00:17,374 --> 00:00:21,713
+So this is episode nine: Training at Scale. GPUs, mixed precision,
+
+7
+00:00:21,713 --> 00:00:23,357
+and distributed training.
+
+8
+00:00:25,166 --> 00:00:27,011
+Here is the overview of this episode.
+
+9
+00:00:27,461 --> 00:00:32,506
+First, how to pick the right device, and the right number format: float thirty two,
+
+10
+00:00:32,506 --> 00:00:34,512
+float sixteen, or bfloat sixteen.
+
+11
+00:00:34,962 --> 00:00:39,990
+Second, how to speed up the math, with mixed precision, torch dot compile, and XLA.
+
+12
+00:00:40,440 --> 00:00:46,773
+Third, how to train on many devices at once, with DDP, FSDP, and tf dot distribute.
+
+13
+00:00:47,223 --> 00:00:52,153
+And finally, how to stream sharded data from Spark into the model, and checkpoint,
+
+14
+00:00:52,153 --> 00:00:54,137
+so a crash never costs you a run.
+
+15
+00:00:55,666 --> 00:00:58,937
+And here is the purpose. Why do we need training at scale at all?
+
+16
+00:00:59,387 --> 00:01:02,249
+Because real data does not fit on one laptop.
+
+17
+00:01:02,249 --> 00:01:05,747
+RetailPulse has a hundred and eighty million customers,
+
+18
+00:01:05,747 --> 00:01:08,291
+and two point one petabytes of raw data.
+
+19
+00:01:08,741 --> 00:01:12,784
+Because training time is money. Faster runs mean cheaper experiments,
+
+20
+00:01:12,784 --> 00:01:13,780
+and more of them.
+
+21
+00:01:14,230 --> 00:01:17,765
+And because you will leave with one scalable training recipe,
+
+22
+00:01:17,765 --> 00:01:20,953
+that every model in the rest of this series will reuse.
+
+23
+00:01:22,466 --> 00:01:24,742
+Let's begin with the problem we need to solve.
+
+24
+00:01:26,266 --> 00:01:31,345
+Our churn model trains on gold dot customer features: one row per customer.
+
+25
+00:01:31,795 --> 00:01:35,453
+On the laptop, that is forty five thousand active customers,
+
+26
+00:01:35,453 --> 00:01:37,952
+rebuilt from scratch with seed forty two.
+
+27
+00:01:38,402 --> 00:01:43,160
+In production, it is a hundred and eighty million. About four thousand times more.
+
+28
+00:01:43,610 --> 00:01:47,841
+And behind those features sit one point two petabytes of clickstream,
+
+29
+00:01:47,841 --> 00:01:50,293
+plus images and text for later episodes.
+
+30
+00:01:50,743 --> 00:01:57,147
+This machine has eight CPU cores, and no GPU. So everything today runs on a CPU,
+
+31
+00:01:57,147 --> 00:02:01,149
+and the exact same code runs on GPUs and clusters.
+
+32
+00:02:02,666 --> 00:02:07,010
+There are five levers to scale training, and we will pull every one of them today.
+
+33
+00:02:07,460 --> 00:02:08,988
+Put the work on the right device.
+
+34
+00:02:09,438 --> 00:02:12,513
+Make the math faster, with lower precision and compilers.
+
+35
+00:02:12,963 --> 00:02:14,419
+Use more devices at once.
+
+36
+00:02:14,869 --> 00:02:17,348
+Feed them data fast enough, by streaming shards.
+
+37
+00:02:17,798 --> 00:02:19,723
+And never lose work, with checkpoints.
+
+38
+00:02:21,233 --> 00:02:23,750
+Lever one and two: devices, and precision.
+
+39
+00:02:25,266 --> 00:02:30,560
+This small function picks the best device. An NVIDIA GPU if there is one,
+
+40
+00:02:30,560 --> 00:02:33,896
+then Apple silicon, and the CPU as a fallback.
+
+41
+00:02:34,346 --> 00:02:39,260
+We print the device PyTorch chose, and the devices TensorFlow can see.
+
+42
+00:02:39,260 --> 00:02:43,612
+TensorFlow places work on a GPU automatically when one exists.
+
+43
+00:02:44,062 --> 00:02:48,101
+The golden rule: the model and the batch must live on the same device,
+
+44
+00:02:48,101 --> 00:02:49,717
+so we move both with dot to.
+
+45
+00:02:50,167 --> 00:02:54,973
+On this machine, both frameworks see only the CPU, with eight threads.
+
+46
+00:02:54,973 --> 00:02:59,503
+On a GPU server, the same script prints cuda, with no code change.
+
+47
+00:03:01,033 --> 00:03:06,348
+Models normally use thirty two bit floats. Mixed precision uses sixteen bits,
+
+48
+00:03:06,348 --> 00:03:10,559
+which halves memory and runs much faster on GPU tensor cores.
+
+49
+00:03:10,559 --> 00:03:12,146
+But which sixteen bits?
+
+50
+00:03:12,596 --> 00:03:16,863
+Let's store one big order, seventy thousand dollars, in float sixteen,
+
+51
+00:03:16,863 --> 00:03:18,204
+and in bfloat sixteen.
+
+52
+00:03:18,654 --> 00:03:22,963
+And a tiny gradient, ten to the minus eight. Then the same gradient,
+
+53
+00:03:22,963 --> 00:03:26,892
+multiplied by sixty five thousand five hundred and thirty six.
+
+54
+00:03:27,342 --> 00:03:32,043
+Float sixteen tops out at sixty five thousand, so our order becomes infinity,
+
+55
+00:03:32,043 --> 00:03:36,255
+and the tiny gradient becomes zero. Scaling the gradient up saves it.
+
+56
+00:03:36,255 --> 00:03:38,941
+That is exactly what a gradient scaler does.
+
+57
+00:03:38,941 --> 00:03:43,580
+Bfloat sixteen keeps the full float thirty two range, so it needs no scaler.
+
+58
+00:03:43,580 --> 00:03:46,205
+That is why modern GPUs and TPUs prefer it.
+
+59
+00:03:47,733 --> 00:03:51,934
+Now let's add mixed precision and a compiler to our churn training loop,
+
+60
+00:03:51,934 --> 00:03:52,693
+side by side.
+
+61
+00:03:53,143 --> 00:03:56,140
+In PyTorch, the mode comes from the command line.
+
+62
+00:03:56,140 --> 00:04:00,972
+Same churn network as episode seven, made wider, five hundred and twelve units,
+
+63
+00:04:00,972 --> 00:04:02,684
+so there is real work to do.
+
+64
+00:04:03,134 --> 00:04:07,458
+torch dot compile turns the model into fused, optimized kernels.
+
+65
+00:04:07,458 --> 00:04:10,768
+And for mixed precision we choose bfloat sixteen.
+
+66
+00:04:11,218 --> 00:04:15,913
+Inside the loop, torch dot autocast runs the forward pass in low precision,
+
+67
+00:04:15,913 --> 00:04:20,420
+while the weights stay in float thirty two. On a GPU with float sixteen,
+
+68
+00:04:20,420 --> 00:04:25,678
+you would also wrap the backward pass in a GradScaler. The first epoch is a warm-up,
+
+69
+00:04:25,678 --> 00:04:27,618
+so compile time is not counted.
+
+70
+00:04:28,068 --> 00:04:30,680
+In Keras, mixed precision is one line:
+
+71
+00:04:30,680 --> 00:04:36,111
+set the global policy to mixed bfloat sixteen, or mixed float sixteen on a GPU,
+
+72
+00:04:36,111 --> 00:04:38,723
+where Keras adds loss scaling for you.
+
+73
+00:04:39,173 --> 00:04:41,379
+And XLA, TensorFlow's compiler,
+
+74
+00:04:41,379 --> 00:04:45,149
+is just jit compile equals true in model dot compile.
+
+75
+00:04:45,599 --> 00:04:49,322
+We warm up, time three epochs, and check validation AUC,
+
+76
+00:04:49,322 --> 00:04:51,916
+so we know speed did not cost accuracy.
+
+77
+00:04:53,433 --> 00:04:55,435
+Here are the real timings from this machine.
+
+78
+00:04:55,885 --> 00:04:58,685
+torch dot compile was the clear winner here:
+
+79
+00:04:58,685 --> 00:05:02,374
+from point nine one to point three five seconds per epoch.
+
+80
+00:05:02,374 --> 00:05:05,746
+About two and a half times faster than plain PyTorch.
+
+81
+00:05:06,196 --> 00:05:10,006
+But bfloat sixteen autocast was almost nine times slower,
+
+82
+00:05:10,006 --> 00:05:13,214
+because this CPU has no bfloat sixteen hardware,
+
+83
+00:05:13,214 --> 00:05:16,221
+so the low precision math is not accelerated.
+
+84
+00:05:16,221 --> 00:05:21,568
+Keras mixed precision and XLA were also a little slower, for a model this small.
+
+85
+00:05:22,018 --> 00:05:25,332
+And notice the AUC: it is the same in every mode.
+
+86
+00:05:25,332 --> 00:05:27,970
+Lower precision did not hurt the model.
+
+87
+00:05:28,420 --> 00:05:33,143
+On GPUs with tensor cores, sixteen bit math runs on dedicated hardware,
+
+88
+00:05:33,143 --> 00:05:38,066
+and compilers fuse many small kernels. That is where these tricks pay off.
+
+89
+00:05:38,066 --> 00:05:41,392
+The lesson: always benchmark on your own hardware.
+
+90
+00:05:42,899 --> 00:05:45,326
+Lever three: use many devices at once.
+
+91
+00:05:46,833 --> 00:05:51,855
+The most common approach is data parallelism. In PyTorch it's called DDP.
+
+92
+00:05:52,305 --> 00:05:54,604
+Each worker gets a different slice of the data.
+
+93
+00:05:55,054 --> 00:05:57,899
+Every worker holds an identical copy of the model.
+
+94
+00:05:58,349 --> 00:06:01,895
+Each one runs forward and backward on its own batch, in parallel.
+
+95
+00:06:02,345 --> 00:06:05,867
+Then an all-reduce averages the gradients across all workers.
+
+96
+00:06:06,317 --> 00:06:10,279
+So every worker applies the same update, and the copies stay in sync.
+
+97
+00:06:10,729 --> 00:06:16,771
+Between GPUs, the communication runs on NCCL. Today, between CPU processes,
+
+98
+00:06:16,771 --> 00:06:19,510
+we use gloo. The code is the same.
+
+99
+00:06:21,033 --> 00:06:26,310
+Each worker is a separate process with a rank. It joins the process group,
+
+100
+00:06:26,310 --> 00:06:32,158
+gloo here, NCCL on GPUs, and gets two CPU threads, playing the role of one device.
+
+101
+00:06:32,608 --> 00:06:37,121
+The DistributedSampler hands each rank a different quarter of the training rows.
+
+102
+00:06:37,571 --> 00:06:42,021
+We wrap the model in DDP. Because the global batch is four times bigger,
+
+103
+00:06:42,021 --> 00:06:44,246
+we raise the learning rate a little.
+
+104
+00:06:44,696 --> 00:06:49,693
+The training loop is unchanged! sampler dot set epoch reshuffles every epoch,
+
+105
+00:06:49,693 --> 00:06:53,457
+and during backward, DDP all-reduces the gradients for us.
+
+106
+00:06:53,907 --> 00:06:57,982
+Rank zero evaluates and saves churn MLP torch dot pt,
+
+107
+00:06:57,982 --> 00:07:01,057
+the same artifact name as episode seven.
+
+108
+00:07:01,507 --> 00:07:06,445
+Each of the four ranks trained on its own nine thousand and eighty two rows per
+
+109
+00:07:06,445 --> 00:07:11,072
+epoch. Together they processed about eighty five thousand rows per second,
+
+110
+00:07:11,072 --> 00:07:16,010
+with a validation AUC of point six eight, the same as our single process model.
+
+111
+00:07:17,533 --> 00:07:20,373
+We ran the same script with one, two, and four workers.
+
+112
+00:07:20,823 --> 00:07:24,881
+With four workers, throughput went from about fifty four thousand,
+
+113
+00:07:24,881 --> 00:07:29,616
+to ninety four thousand rows per second. That's one point seven times faster.
+
+114
+00:07:30,066 --> 00:07:34,635
+Why not four times? All four workers share the same eight CPU cores,
+
+115
+00:07:34,635 --> 00:07:39,810
+and every step pays for an all-reduce. With bigger models and fast GPU links,
+
+116
+00:07:39,810 --> 00:07:43,103
+scaling is usually much closer to the ideal line.
+
+117
+00:07:43,553 --> 00:07:47,609
+And on a cluster, you launch the very same script with torchrun,
+
+118
+00:07:47,609 --> 00:07:49,827
+across many GPUs and many machines.
+
+119
+00:07:51,333 --> 00:07:54,377
+DDP copies the whole model to every device.
+
+120
+00:07:54,377 --> 00:07:58,695
+But what if the model itself does not fit? That's where FSDP,
+
+121
+00:07:58,695 --> 00:08:01,385
+fully sharded data parallel, comes in.
+
+122
+00:08:01,835 --> 00:08:05,756
+We build a device mesh of four workers, and a much wider network,
+
+123
+00:08:05,756 --> 00:08:07,445
+over two million parameters.
+
+124
+00:08:07,895 --> 00:08:10,437
+fully shard splits every layer's weights,
+
+125
+00:08:10,437 --> 00:08:15,646
+gradients and optimizer state across the workers. Each one keeps only its own slice,
+
+126
+00:08:15,646 --> 00:08:17,754
+and gathers the rest just in time.
+
+127
+00:08:18,204 --> 00:08:22,396
+We count the parameters each rank really holds, and run one training step.
+
+128
+00:08:22,846 --> 00:08:27,168
+Each rank holds about a quarter of the parameters. With FSDP,
+
+129
+00:08:27,168 --> 00:08:30,215
+memory per device drops as you add devices.
+
+130
+00:08:30,215 --> 00:08:33,474
+This is how large language models are trained.
+
+131
+00:08:35,000 --> 00:08:39,501
+In TensorFlow, we split this one CPU into four logical devices,
+
+132
+00:08:39,501 --> 00:08:44,789
+so we can demonstrate on a laptop. On a real machine, these are your GPUs.
+
+133
+00:08:45,239 --> 00:08:50,641
+MirroredStrategy is TensorFlow's version of DDP: one model replica per device,
+
+134
+00:08:50,641 --> 00:08:52,510
+with gradients all-reduced.
+
+135
+00:08:52,960 --> 00:08:55,119
+The only change to our Keras code:
+
+136
+00:08:55,119 --> 00:08:58,546
+build and compile the model inside strategy dot scope.
+
+137
+00:08:58,996 --> 00:09:04,339
+We scale the global batch by the number of replicas, and stream it with tf dot data,
+
+138
+00:09:04,339 --> 00:09:07,074
+with prefetch. Then fit, exactly as before.
+
+139
+00:09:07,524 --> 00:09:12,404
+And we save churn MLP keras dot keras, the episode eight artifact.
+
+140
+00:09:12,854 --> 00:09:16,296
+Four replicas in sync. The loss drops every epoch,
+
+141
+00:09:16,296 --> 00:09:20,701
+validation AUC is point six eight, and the Keras model is saved.
+
+142
+00:09:22,233 --> 00:09:23,312
+Here is a cheat sheet.
+
+143
+00:09:23,762 --> 00:09:28,223
+DDP, when the model fits on one GPU. That is the default choice.
+
+144
+00:09:28,673 --> 00:09:32,575
+FSDP, when the model or its optimizer state does not fit.
+
+145
+00:09:33,025 --> 00:09:35,893
+MirroredStrategy, for many GPUs on one machine.
+
+146
+00:09:36,343 --> 00:09:39,265
+MultiWorkerMirroredStrategy, for many machines.
+
+147
+00:09:39,715 --> 00:09:42,479
+And TPUStrategy, for Google's TPUs.
+
+148
+00:09:44,000 --> 00:09:47,876
+Lever four. Fast devices are useless if they wait for data.
+
+149
+00:09:47,876 --> 00:09:52,146
+So how does Gold data get from Spark into PyTorch and TensorFlow?
+
+150
+00:09:53,666 --> 00:09:57,654
+We start Spark. Local mode with four cores here; on the cluster,
+
+151
+00:09:57,654 --> 00:10:00,395
+the same code runs on hundreds of executors.
+
+152
+00:10:00,845 --> 00:10:05,122
+Read gold dot customer features, the Gold table from episode five.
+
+153
+00:10:05,572 --> 00:10:08,540
+Then the handoff: select the features and label,
+
+154
+00:10:08,540 --> 00:10:12,435
+repartition into eight equal shards, and write them as Parquet.
+
+155
+00:10:12,435 --> 00:10:15,217
+One shard per data loader worker, or per GPU.
+
+156
+00:10:15,667 --> 00:10:19,694
+Spark read all forty five thousand four hundred and seven customers,
+
+157
+00:10:19,694 --> 00:10:23,897
+and wrote eight equal shards, about a hundred and forty kilobytes each.
+
+158
+00:10:23,897 --> 00:10:27,213
+At full scale, the same code writes thousands of shards,
+
+159
+00:10:27,213 --> 00:10:29,522
+typically a few hundred megabytes each.
+
+160
+00:10:31,033 --> 00:10:35,513
+An IterableDataset streams data instead of loading it all into memory.
+
+161
+00:10:35,513 --> 00:10:37,433
+That's how you read terabytes.
+
+162
+00:10:37,883 --> 00:10:42,991
+Each data loader worker takes its own subset of shards, so no row is read twice.
+
+163
+00:10:43,441 --> 00:10:47,525
+pyarrow reads each shard batch by batch, and we yield ready-made tensors.
+
+164
+00:10:47,975 --> 00:10:52,163
+The DataLoader runs four workers in parallel, and we count what streams through.
+
+165
+00:10:52,613 --> 00:10:56,956
+All forty five thousand four hundred and seven rows streamed through,
+
+166
+00:10:56,956 --> 00:11:00,985
+in sixteen batches from eight shards, and no row was read twice.
+
+167
+00:11:02,500 --> 00:11:05,397
+TensorFlow's native format is TFRecord.
+
+168
+00:11:05,397 --> 00:11:10,894
+We convert each Parquet shard into a TFRecord file of serialized examples.
+
+169
+00:11:11,344 --> 00:11:15,158
+A feature spec describes each record: eight features and one label.
+
+170
+00:11:15,608 --> 00:11:20,733
+Then the classic tf dot data pipeline: list the files, interleave them in parallel,
+
+171
+00:11:20,733 --> 00:11:25,549
+batch, parse, and prefetch, so the next batch is ready while the model trains.
+
+172
+00:11:25,999 --> 00:11:27,450
+Eight TFRecord shards,
+
+173
+00:11:27,450 --> 00:11:31,737
+and all forty five thousand four hundred and seven rows streamed,
+
+174
+00:11:31,737 --> 00:11:34,573
+in batches of four thousand and ninety six.
+
+175
+00:11:36,100 --> 00:11:41,473
+For unstructured data like reviews and images, millions of small files are slow.
+
+176
+00:11:41,473 --> 00:11:45,839
+WebDataset packs them into tar shards, ten thousand samples each.
+
+177
+00:11:46,289 --> 00:11:51,124
+Reading is a streaming pipeline: open the shards, decode, pick the text and label,
+
+178
+00:11:51,124 --> 00:11:52,539
+and shuffle in a buffer.
+
+179
+00:11:52,989 --> 00:11:56,477
+All one hundred thousand reviews now live in ten shards,
+
+180
+00:11:56,477 --> 00:12:01,708
+and the first shuffled sample is a positive review. In episodes twelve and thirteen,
+
+181
+00:12:01,708 --> 00:12:05,134
+we'll stream text and product images exactly like this.
+
+182
+00:12:06,666 --> 00:12:11,721
+Lever five. Long jobs on cheap spot machines get interrupted. Without checkpoints,
+
+183
+00:12:11,721 --> 00:12:13,323
+you start again from zero.
+
+184
+00:12:14,833 --> 00:12:18,853
+At start-up, if a checkpoint exists, we load the model, the optimizer,
+
+185
+00:12:18,853 --> 00:12:21,495
+and the epoch, and continue from the next one.
+
+186
+00:12:21,945 --> 00:12:25,374
+To demonstrate, we simulate losing the machine at epoch three.
+
+187
+00:12:25,824 --> 00:12:29,900
+After every epoch, we save the model and optimizer state together.
+
+188
+00:12:29,900 --> 00:12:34,470
+Saving the optimizer matters: Adam's moving averages are part of training.
+
+189
+00:12:34,920 --> 00:12:37,071
+Run once, crash, then simply run again.
+
+190
+00:12:37,521 --> 00:12:42,312
+Epochs zero, one and two are saved. Then the crash at epoch three. Run it again,
+
+191
+00:12:42,312 --> 00:12:44,469
+and training resumes at epoch three,
+
+192
+00:12:44,469 --> 00:12:47,823
+with the loss continuing smoothly from where it stopped.
+
+193
+00:12:49,333 --> 00:12:52,084
+In Keras, we simulate the same crash with a callback.
+
+194
+00:12:52,534 --> 00:12:56,685
+The BackupAndRestore callback saves the full training state every epoch.
+
+195
+00:12:57,135 --> 00:13:01,574
+After the crash, we call the exact same fit again, and Keras restores itself.
+
+196
+00:13:02,024 --> 00:13:06,663
+Three epochs, then the crash. Calling fit again resumes at epoch three, not zero,
+
+197
+00:13:06,663 --> 00:13:08,210
+and the loss keeps falling.
+
+198
+00:13:09,733 --> 00:13:13,127
+Now, let's put all five levers together, into one recipe.
+
+199
+00:13:13,577 --> 00:13:15,126
+Spark writes Gold as shards.
+
+200
+00:13:15,576 --> 00:13:19,095
+A streaming loader feeds them, with no full load into memory.
+
+201
+00:13:19,545 --> 00:13:24,866
+DDP, FSDP, or tf dot distribute spreads training across devices.
+
+202
+00:13:25,316 --> 00:13:29,948
+Mixed precision and compilers make each step faster, after you benchmark them.
+
+203
+00:13:30,398 --> 00:13:32,927
+And checkpoints make every run safe to interrupt.
+
+204
+00:13:33,377 --> 00:13:38,158
+The same code runs on a laptop today, and on a GPU cluster in production.
+
+205
+00:13:39,666 --> 00:13:41,439
+Let's recap what we covered today.
+
+206
+00:13:41,889 --> 00:13:46,415
+We picked the best device automatically, and kept the model and data together.
+
+207
+00:13:46,865 --> 00:13:50,474
+We compared number formats, and measured mixed precision,
+
+208
+00:13:50,474 --> 00:13:52,436
+torch compile and XLA honestly.
+
+209
+00:13:52,886 --> 00:13:57,370
+We trained on four workers with DDP, sharded a model with FSDP,
+
+210
+00:13:57,370 --> 00:14:00,146
+and mirrored it with tf dot distribute.
+
+211
+00:14:00,596 --> 00:14:04,728
+We handed Gold from Spark to PyTorch and TensorFlow as streaming shards.
+
+212
+00:14:05,178 --> 00:14:08,303
+And we survived a crash with checkpoints, in both frameworks.
+
+213
+00:14:08,753 --> 00:14:12,270
+You now have a scalable training recipe. In episode ten,
+
+214
+00:14:12,270 --> 00:14:14,593
+we'll use it to tune the churn model,
+
+215
+00:14:14,593 --> 00:14:17,608
+and explain its predictions with explainable AI.
+
+216
+00:14:19,133 --> 00:14:22,624
+Thanks for watching! If this episode helped you, hit the like button.
+
+217
+00:14:23,074 --> 00:14:25,450
+Subscribe to the channel and tap the bell,
+
+218
+00:14:25,450 --> 00:14:28,958
+so you never miss an episode of Machine Learning From Scratch.
+
+219
+00:14:29,408 --> 00:14:31,767
+Tell me in the comments what you want to build,
+
+220
+00:14:31,767 --> 00:14:35,431
+and share this video with a friend who is starting with machine learning.
+
+221
+00:14:35,881 --> 00:14:39,658
+All the code from today is linked in the description. Keep learning,
+
+222
+00:14:39,658 --> 00:14:41,602
+and I will see you in the next one.

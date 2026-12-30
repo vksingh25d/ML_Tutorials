@@ -1,0 +1,6 @@
+text: Good quality but delivery was slow. works fine, the colour is slightly different
+words: ['good', 'quality', 'but', 'delivery', 'was', 'slow.', 'works', 'fine,']
+HF tokens: ['[CLS]', 'good', 'quality', 'but', 'delivery', 'was', 'slow', '.', 'works', 'fine', ',', 'the', 'colour', 'is', 'slightly', '[SEP]']
+HF ids:    [101, 2204, 3737, 2021, 6959, 2001, 4030, 1012, 2573, 2986, 1010, 1996, 6120, 2003, 3621, 102]
+Keras ids: [2204, 3737, 2021, 6959, 2001, 4030, 1012, 2573, 2986, 1010, 1996, 6120, 2003, 3621]
+same vocabulary: True

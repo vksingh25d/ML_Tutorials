@@ -1,0 +1,4 @@
+GET  /ping -> {'status': 'Healthy'}
+POST /predictions/churn -> 200 {'churn_prob': 0.316}
+POST /predictions/churn -> 200 {'churn_prob': 0.427}
+POST /predictions/churn -> 200 {'churn_prob': 0.323}

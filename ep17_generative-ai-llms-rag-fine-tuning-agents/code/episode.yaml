@@ -1,0 +1,495 @@
+episode: 17
+title: "Generative AI: LLMs, RAG, Fine-Tuning & Agents"
+short_title: "Generative AI: LLMs, RAG & Agents"
+subtitle: "Build the RetailPulse shopping assistant with PyTorch and TensorFlow"
+slug: generative-ai-llms-rag-fine-tuning-agents
+intro_say:
+  - "Welcome back to Machine Learning From Scratch, with PyTorch and TensorFlow. I'm Vikas."
+  - "This is episode seventeen: Generative AI. Large language models, retrieval augmented generation, fine-tuning, and agents."
+  - "In episode twelve, we taught a Transformer to read RetailPulse reviews and chats. Today, we teach a Transformer to answer back."
+
+overview:
+  title: "What you will learn today"
+  say: "Here is the overview of this episode."
+  points:
+    - {text: "How an LLM really works", sub: "Tokens, next-token prediction, hallucinations", icon: psychology, color: cyan, say: "First, how a large language model really works: tokens, next token prediction, and why it makes things up."}
+    - {text: "Embeddings and vector search", sub: "5,008 catalog and policy documents, PyTorch + TF", icon: travel_explore, color: violet, say: "Then embeddings and vector search over the RetailPulse catalog, in PyTorch and in TensorFlow."}
+    - {text: "A RAG shopping assistant", sub: "Retrieve, augment, generate, with citations", icon: chat, color: pink, say: "Then we build a retrieval augmented generation assistant that answers with citations."}
+    - {text: "Fine-tuning with LoRA and QLoRA", sub: "Train 1% of the weights, in both frameworks", icon: tune, color: yellow, say: "We fine-tune an LLM with LoRA and QLoRA, training about one percent of the weights, in both frameworks."}
+    - {text: "Agents, CLIP, evaluation, guardrails", sub: "Tools, images, metrics and safety", icon: smart_toy, color: green, say: "And finally agents that call tools, CLIP for images, plus evaluation and guardrails."}
+
+purpose:
+  title: "Why this episode matters"
+  say: "And here is the purpose. Why does RetailPulse need generative AI?"
+  points:
+    - {text: "B8: ask the catalog and policies in plain English", sub: "The last business question from episode 1", icon: flag, color: pink, say: "Because of business question B8: let shoppers and staff ask the catalog and the store policies in plain English."}
+    - {text: "LLMs alone guess; RAG answers from our data", sub: "Grounded, cited, up to date", icon: verified, color: cyan, say: "A language model on its own only guesses. With retrieval, it answers from our own gold data, and shows its sources."}
+    - {text: "Fine-tuning and agents make it act like RetailPulse", sub: "House style, real tools, real stock", icon: storefront, color: violet, say: "Fine-tuning gives it the RetailPulse voice, and agents let it use real tools."}
+    - {text: "Measured and safe before it meets customers", sub: "Evaluation + guardrails, ready for MLOps", icon: shield, color: green, say: "And evaluation plus guardrails make it measurable and safe, before episode eighteen puts it into production."}
+
+scenes:
+  - type: section
+    number: "01"
+    title: "From Reading Text to Writing It"
+    sub: "Where episode 12 left off"
+    color: cyan
+    chapter: "From NLP to GenAI"
+    say: "Let's start where episode twelve left off."
+
+  - type: diagram
+    kicker: "The connection"
+    title: "Same Transformer idea, a new job"
+    chapter: "From NLP to GenAI"
+    color: cyan
+    say: "In episode twelve, a Transformer read text and predicted one label. A generative model uses the same building blocks, but predicts the next word, again and again."
+    nodes:
+      - {label: "Ep 12: Reviews", sub: "gold.review_text", icon: forum, color: violet, say: "We start from the gold review text we cleaned in episode twelve,"}
+      - {label: "Sentiment", sub: "review_sentiment model", icon: sentiment_satisfied, color: blue, say: "and the sentiment signal we trained there."}
+      - {label: "Embeddings", sub: "Text to 384 numbers", icon: scatter_plot, color: cyan, say: "Today we turn every product and policy into an embedding,"}
+      - {label: "Retrieve", sub: "Vector search", icon: travel_explore, color: pink, say: "search them by meaning,"}
+      - {label: "Generate", sub: "LLM writes the answer", icon: auto_awesome, color: yellow, say: "and let a large language model write the answer."}
+      - {label: "Assistant", sub: "Hand-off to Ep 18", icon: smart_toy, color: green, say: "The result is a shopping assistant, ready for MLOps in episode eighteen."}
+    caption: "Encoder (Ep 12) reads and classifies  ·  Decoder LLM (Ep 17) reads and writes"
+
+  - type: cards
+    kicker: "Three ways to adapt an LLM"
+    title: "Prompting, RAG or fine-tuning?"
+    chapter: "From NLP to GenAI"
+    color: violet
+    columns: 3
+    say: "There are three ways to make a general language model useful for one business. We will use all three today."
+    items:
+      - {text: "Prompting", sub: "Just instructions. Instant, but limited to what it knows.", icon: edit_note, color: cyan, say: "Prompting: you simply tell the model what to do. It is free and instant, but it only knows what it learned in training."}
+      - {text: "RAG", sub: "Facts at question time. Best for prices, stock, policies.", icon: library_books, color: pink, say: "Retrieval augmented generation: you hand it the facts at question time. Perfect for knowledge that changes, like prices and policies."}
+      - {text: "Fine-tuning", sub: "Train on examples. Best for style, format and behaviour.", icon: model_training, color: yellow, say: "And fine-tuning: you train it on examples. Use it for style, format and behaviour, not for facts that change every day."}
+
+  - type: section
+    number: "02"
+    title: "How an LLM Works"
+    sub: "Tokens in, next token out"
+    color: violet
+    chapter: "How an LLM works"
+    say: "So, how does a large language model actually work?"
+
+  - type: code
+    kicker: "Step 1 · Meet the LLM"
+    title: "Tokens, next-token prediction, and a confident guess"
+    chapter: "How an LLM works"
+    color: torch
+    file: code/llm_basics.py
+    output_file: outputs/llm_basics.txt
+    layout: stack
+    run: "pip install transformers accelerate && python llm_basics.py"
+    steps:
+      - {lines: "1-8", say: "We load Qwen two point five, an open-weights model with one and a half billion parameters, using Hugging Face Transformers on top of PyTorch. It runs on a laptop CPU."}
+      - {lines: "10-12", say: "First, the tokenizer splits text into tokens. Notice that RetailPulse becomes three pieces. The model never sees words, only token numbers."}
+      - {lines: "14-18", say: "Then the model gives a probability for every one of its hundred and fifty thousand tokens. That is all an LLM does: predict the next token, add it, and repeat."}
+      - {lines: "20-24", say: "Now we ask it a RetailPulse question with no context at all."}
+      - {output: true, say: "Look at the output. The next token after ships espresso machines is most likely 'to'. And when we ask about our return window, it confidently says there is no specific window. That is wrong. Our policy says fifteen days. The model is guessing, because it has never seen our data. This is a hallucination."}
+
+  - type: section
+    number: "03"
+    title: "Embeddings & Vector Search"
+    sub: "Search the catalog by meaning, not keywords"
+    color: pink
+    chapter: "Embeddings and vector search"
+    say: "To fix hallucinations, the model needs our facts. First, we must be able to find them."
+
+  - type: code
+    kicker: "Step 2 · Knowledge base"
+    title: "Turn gold tables into documents: gold.rag_documents"
+    chapter: "Embeddings and vector search"
+    color: gold
+    file: code/build_knowledge_base.py
+    output_file: outputs/build_knowledge_base.txt
+    layout: stack
+    steps:
+      - {lines: "1-7", say: "We start from Silver products and the gold review text from episode twelve, with seed forty two, as always."}
+      - {lines: "9-11", say: "From the reviews we compute two signals per product: the average star rating, and the share of positive reviews."}
+      - {lines: "13-18", say: "Then each product becomes a short plain-English document: name, category, price, features and what customers think."}
+      - {lines: "20-28", say: "We add the eight store policies, like returns and shipping, and save everything as a new gold table, rag documents."}
+      - {output: true, say: "Five thousand and eight documents: five thousand products and eight policies. At full scale, the same code runs in PySpark over the whole catalog, plus millions of support chats."}
+
+  - type: code
+    kicker: "Step 3 · Embeddings"
+    title: "Every document becomes 384 numbers"
+    chapter: "Embeddings and vector search"
+    color: torch
+    file: code/embed_catalog.py
+    output_file: outputs/embed_catalog.txt
+    layout: stack
+    run: "pip install sentence-transformers && python embed_catalog.py"
+    steps:
+      - {lines: "1-11", say: "An embedding model is a small Transformer, like the one from episode twelve, but trained so that texts with the same meaning get similar vectors. This one has twenty two point seven million parameters."}
+      - {lines: "13-16", say: "We encode all five thousand documents into vectors of three hundred and eighty four numbers, normalised to length one, and save them."}
+      - {lines: "18-22", say: "Then a test. We compare four phrases using cosine similarity, which is just a dot product of normalised vectors."}
+      - {output: true, say: "Running shoes and trainers for jogging share no words, yet score zero point six three. Running shoes and espresso machine score only zero point one two. The model captured meaning, not keywords."}
+
+  - type: image
+    kicker: "Real output · the embedding space"
+    title: "5,008 documents, squeezed from 384-D to 2-D"
+    chapter: "Embeddings and vector search"
+    color: violet
+    image: charts/embedding_map.png
+    say: "Here are all five thousand and eight documents, squeezed from three hundred and eighty four dimensions down to two, with PCA."
+    notes:
+      - {text: "Each small island is one kind of product", say: "Each small island is one kind of product. Running shoes sit together, and so do coffee beans."}
+      - {text: "The 8 policies (stars) form their own cluster", say: "The eight store policies, the stars, form their own cluster."}
+      - {text: "Close together = similar meaning", say: "Close together means similar meaning. That is what makes search by meaning work."}
+
+  - type: code_compare
+    kicker: "Step 4 · Vector search"
+    title: "Semantic search in PyTorch and TensorFlow"
+    chapter: "Embeddings and vector search"
+    left: {file: code/search_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/search_tf.py, label: "TensorFlow", color: tf}
+    steps:
+      - {side: both, lines: "1-5", say: "Now, vector search, side by side. We load the embedding matrix as a PyTorch tensor on the left, and a TensorFlow tensor on the right."}
+      - {side: both, lines: "7-9", say: "To search, we embed the question, and multiply it with every document vector. One matrix multiply scores all five thousand documents at once."}
+      - {side: both, lines: "10-11", say: "torch top k and tf math top k pick the best matches."}
+      - {side: both, lines: "13-15", say: "And we ask for waterproof shoes for running in the rain."}
+
+  - type: table
+    kicker: "Real output · both frameworks"
+    title: "\"waterproof shoes for running in the rain\""
+    chapter: "Embeddings and vector search"
+    color: pink
+    columns: ["Score", "Product", "Price", "Framework"]
+    column_colors: [yellow, cyan, green, muted]
+    say: "Here is the real output. PyTorch and TensorFlow return exactly the same three products, with the same scores."
+    rows:
+      - {cells: ["0.535", "Terra Trail Running Shoes (SKU 2535)", "$32.13", "PyTorch = TF"], say: "Trail running shoes come first, even though the catalog never uses the word rain."}
+      - {cells: ["0.535", "Aurora Trail Running Shoes (SKU 3257)", "$11.76", "PyTorch = TF"]}
+      - {cells: ["0.533", "Aurora Trail Running Shoes (SKU 3082)", "$31.06", "PyTorch = TF"], say: "Their features say waterproof and grippy, and the embedding connected that to rain."}
+
+  - type: code
+    kicker: "Step 5 · Scale"
+    title: "From 5,000 vectors to 185 million: a vector index"
+    chapter: "Embeddings and vector search"
+    color: violet
+    file: code/vector_index_scale.py
+    output_file: outputs/vector_index_scale.txt
+    layout: stack
+    run: "pip install faiss-cpu && python vector_index_scale.py"
+    steps:
+      - {lines: "1-10", say: "Comparing a question with every vector is called exact, or flat, search. It is perfect, but it gets slow with hundreds of millions of vectors."}
+      - {lines: "11-13", say: "So production systems use an approximate index. HNSW builds a graph of neighbours, and only walks a small part of it."}
+      - {lines: "15-23", say: "We run two hundred queries through both, and measure recall, the share of the exact top five that the fast index also finds, and the time per query."}
+      - {lines: "25-28", say: "Finally, the RetailPulse scale: about one hundred and eighty five million vectors for products, reviews and chats."}
+      - {output: true, say: "HNSW is about ten times faster, and finds eighty percent of the exact top five. Many of our products are near duplicates, so swaps between equal scores count as misses. At full scale, the vectors need two hundred and eighty four gigabytes as floats, or about seventy one with int eight quantization. That is why vector databases and Spark exist."}
+
+  - type: section
+    number: "04"
+    title: "Retrieval-Augmented Generation"
+    sub: "Retrieve, augment, generate"
+    color: yellow
+    chapter: "RAG assistant"
+    say: "Now we connect search to the language model. This is retrieval augmented generation, or RAG."
+
+  - type: diagram
+    kicker: "RAG in one picture"
+    title: "Give the LLM the facts, then let it write"
+    chapter: "RAG assistant"
+    color: yellow
+    say: "RAG has three steps, and the name says them all."
+    nodes:
+      - {label: "Question", sub: "Plain English", icon: help, color: muted, say: "A shopper asks a question."}
+      - {label: "Retrieve", sub: "Top-4 documents", icon: travel_explore, color: pink, say: "We retrieve the four most relevant documents with vector search."}
+      - {label: "Augment", sub: "Paste them into the prompt", icon: post_add, color: violet, say: "We augment the prompt by pasting those documents in, numbered one to four."}
+      - {label: "Generate", sub: "LLM answers from sources", icon: auto_awesome, color: yellow, say: "The model generates an answer, only from those sources."}
+      - {label: "Cited answer", sub: "With [1] [2] references", icon: verified, color: green, say: "And it cites them, so every answer can be checked."}
+    caption: "No retraining needed: update the documents and the answers update too"
+
+  - type: code
+    kicker: "Step 6 · RAG assistant"
+    title: "Retrieve, augment, generate, in 38 lines"
+    chapter: "RAG assistant"
+    color: yellow
+    file: code/rag_assistant.py
+    output_file: outputs/rag_assistant.txt
+    layout: stack
+    steps:
+      - {lines: "1-8", say: "We load the knowledge base and its embeddings, and the same Qwen model that failed our return question earlier."}
+      - {lines: "10-12", say: "The system prompt sets the rules: answer only from the sources, cite them by number, and if the answer is not there, say I don't know."}
+      - {lines: "14-16", say: "R, retrieve: the four documents closest to the question, by cosine similarity."}
+      - {lines: "18-22", say: "G, generate: the chat template formats the messages, and the model writes greedily, so the answer is repeatable."}
+      - {lines: "24-30", say: "A, augment: we number the sources, paste them into the prompt with the question, and ask for citations."}
+      - {lines: "32-38", say: "Three test questions: a policy, a product, and something we do not sell."}
+      - {output: true, say: "Real output. The return window is fifteen days, with citation one, the returns policy. For electric scooters it says I don't know, instead of inventing a product. But look closely at the backpack. It picked the Lumen backpack at fourteen dollars fifty two, while source one, the Summit backpack, costs thirteen dollars twenty one, and it forgot the citation. Retrieval found the right documents; the small model compared them wrong. That is exactly why we measure, in section eight."}
+
+  - type: section
+    number: "05"
+    title: "Fine-Tuning with LoRA & QLoRA"
+    sub: "Teach behaviour by training 1% of the weights"
+    color: yellow
+    chapter: "LoRA fine-tuning"
+    say: "RAG gives the model our facts. Fine-tuning gives it our behaviour. But training billions of weights is expensive, so we use LoRA."
+
+  - type: cards
+    kicker: "The LoRA idea"
+    title: "Freeze the big matrix, learn a tiny update"
+    chapter: "LoRA fine-tuning"
+    color: yellow
+    columns: 3
+    text: "W' = W + (alpha / r) · B · A   |   W 1536×1536 frozen  ·  A 8×1536  ·  B 1536×8"
+    say: "LoRA, short for low-rank adaptation, keeps every original weight matrix frozen, and learns a small correction next to it."
+    items:
+      - {text: "Freeze W", sub: "The pretrained weights stay untouched", icon: ac_unit, color: cyan, say: "The big pretrained matrix W is frozen. It never changes."}
+      - {text: "Learn A and B", sub: "Two thin matrices with rank r = 8", icon: tune, color: yellow, say: "Next to it we add two thin matrices, A and B, with a rank of just eight. Only they learn."}
+      - {text: "Swap adapters", sub: "A few MB per task, one base model", icon: swap_horiz, color: green, say: "The result is a small adapter file of a few megabytes, so one base model can serve many tasks."}
+
+  - type: code_compare
+    kicker: "Step 7 · LoRA from scratch"
+    title: "A LoRA layer in PyTorch and in Keras"
+    chapter: "LoRA fine-tuning"
+    left: {file: code/lora_torch.py, label: "PyTorch", color: torch}
+    right: {file: code/lora_keras.py, label: "TensorFlow / Keras", color: tf}
+    steps:
+      - {side: left, lines: "6-18", say: "On the left, PyTorch. The LoRA linear layer wraps a normal linear layer, freezes it with requires grad false, and adds A and B. B starts at zero, so at step zero the model behaves exactly like the original."}
+      - {side: right, lines: "6-21", say: "On the right, the same layer in Keras. We set trainable to false on the base Dense layer, and add A and B with add weight."}
+      - {side: left, lines: "20-35", say: "Then we wrap one projection the size of a Qwen layer, count the trainable parameters, and train A and B to learn a new low-rank skill."}
+      - {side: right, lines: "23-40", say: "Keras does the same with a gradient tape and the Adam optimizer."}
+
+  - type: stats
+    kicker: "Real output · both frameworks"
+    title: "Train 1% of the weights, reach zero error"
+    chapter: "LoRA fine-tuning"
+    color: yellow
+    say: "And here are the real results, identical in both frameworks."
+    items:
+      - {value: "24,576", label: "Trainable parameters", sub: "of 2,385,408 in the layer", icon: tune, color: yellow, say: "Only twenty four thousand trainable parameters, out of almost two point four million."}
+      - {value: "1.03", unit: "%", label: "Of the weights train", sub: "PyTorch and Keras agree", icon: percent, color: cyan, say: "That is one point zero three percent."}
+      - {value: "0.0000", label: "PyTorch final loss", sub: "from 14.3 in 300 steps", icon: trending_down, color: orange, say: "PyTorch drives the loss from fourteen point three to zero,"}
+      - {value: "0.0000", label: "Keras final loss", sub: "from 15.1 in 300 steps", icon: trending_down, color: blue, say: "and Keras from fifteen point one to zero. A tiny update was enough to learn the new skill."}
+
+  - type: code
+    kicker: "Step 8 · Fine-tune a real LLM (PyTorch)"
+    title: "LoRA on Qwen 0.5B with Hugging Face PEFT"
+    chapter: "LoRA fine-tuning"
+    color: torch
+    file: code/finetune_lora_peft.py
+    output_file: outputs/finetune_lora_peft.txt
+    run: "pip install peft && python finetune_lora_peft.py"
+    layout: stack
+    steps:
+      - {lines: "1-10", say: "Now the real thing. We load Qwen two point five, the half billion parameter version, and ninety six training examples. Each example turns a product document into a RetailPulse product card: name, price and rating on one line, then two short selling points."}
+      - {lines: "12-21", say: "A small helper formats chats, and we ask the model for a card before any training."}
+      - {lines: "23-26", say: "PEFT, the Hugging Face library for parameter efficient fine-tuning, adds LoRA adapters with rank eight to the four attention projections."}
+      - {lines: "28-36", say: "Then a plain PyTorch training loop: two epochs, batches of eight, AdamW."}
+      - {lines: "38-41", say: "Finally we ask again, and save only the adapter."}
+      - {output: true, say: "Before training, the model writes a long, generic card. PEFT trains only one point one million of its four hundred and ninety five million weights, zero point two percent. The loss falls from one point seven to zero point seven, and afterwards the card matches our house format exactly. The adapter file is only a few megabytes."}
+
+  - type: code
+    kicker: "Step 9 · Fine-tune a real LLM (Keras)"
+    title: "LoRA on the same Qwen model with KerasHub"
+    chapter: "LoRA fine-tuning"
+    color: tf
+    file: code/finetune_lora_keras.py
+    output_file: outputs/finetune_lora_keras.txt
+    run: "pip install keras-hub && python finetune_lora_keras.py"
+    layout: stack
+    steps:
+      - {lines: "1-11", say: "And the same fine-tune in the TensorFlow world. KerasHub loads the very same Qwen checkpoint straight from Hugging Face."}
+      - {lines: "13-14", say: "One line, enable lora with rank eight, freezes the backbone and adds the adapters."}
+      - {lines: "16-23", say: "Then the familiar Keras recipe: compile, and fit on the full chat strings, prompt plus answer."}
+      - {lines: "25-27", say: "We generate a card for the same held out product, and save the LoRA weights."}
+      - {output: true, say: "Real output. Keras trains two point eight million of four hundred and ninety seven million weights, about half a percent. The loss falls from two point two eight to one point seven seven; it stays higher partly because it now also counts the prompt tokens. The facts are right, a rating of two point eight and thirty two percent of shoppers, but after two epochs it still writes prose instead of our card format. The PyTorch run, which scored only the answer, learned the format. More epochs, or masking the prompt, would close the gap."}
+
+  - type: code
+    kicker: "Step 10 · QLoRA"
+    title: "QLoRA: a 4-bit base model plus LoRA"
+    chapter: "QLoRA"
+    color: violet
+    file: code/qlora_memory.py
+    output_file: outputs/qlora_memory.txt
+    layout: stack
+    steps:
+      - {lines: "1-10", say: "What about bigger models? QLoRA stores the frozen base model in four bits instead of sixteen. First, we count the parameters of three Qwen models without loading them, and compute their memory."}
+      - {lines: "12-15", say: "The QLoRA recipe is one config: four bit NF4, a data type designed for neural network weights, plus double quantization, and calculations in bfloat sixteen."}
+      - {lines: "16-19", say: "Four bit loading needs a GPU, so on this laptop we stop at the config."}
+      - {output: true, say: "The seven billion parameter model needs fifteen gigabytes in sixteen bit, but only three point eight in four bit. That fits a single consumer GPU, and LoRA trains on top, so the adapters stay tiny."}
+
+  - type: section
+    number: "06"
+    title: "Agents & Tool Calling"
+    sub: "Let the LLM use real RetailPulse tools"
+    color: green
+    chapter: "Agents and tool calling"
+    say: "So far the assistant only reads documents. An agent can also take actions, by calling tools."
+
+  - type: diagram
+    kicker: "The agent loop"
+    title: "Think, call a tool, observe, answer"
+    chapter: "Agents and tool calling"
+    color: green
+    say: "An agent is a language model inside a loop."
+    nodes:
+      - {label: "Question", sub: "From the shopper", icon: help, color: muted, say: "It reads the question,"}
+      - {label: "Think", sub: "Which tool do I need?", icon: psychology, color: violet, say: "decides which tool it needs,"}
+      - {label: "Call tool", sub: "JSON name + arguments", icon: build, color: yellow, say: "and writes a tool call in JSON, with a name and arguments."}
+      - {label: "Observe", sub: "Our Python runs it", icon: visibility, color: cyan, say: "Our own Python code runs the tool, and hands the result back."}
+      - {label: "Answer", sub: "Grounded in tool results", icon: chat, color: green, say: "It repeats until it has enough facts, and then it answers."}
+    caption: "The LLM never touches the database: it only asks, and our code decides what runs"
+
+  - type: code
+    kicker: "Step 11 · Tools"
+    title: "Three tools, each one reads a gold table"
+    chapter: "Agents and tool calling"
+    color: green
+    file: code/shopping_tools.py
+    steps:
+      - {lines: "1-6", say: "The tools are ordinary Python functions over our gold data: the rag documents, and the weekly store sales from episode five."}
+      - {lines: "9-18", say: "Search catalog does vector search, with a hard price filter. A filter in code is exact, the LLM never has to do maths on prices."}
+      - {lines: "21-28", say: "Get policy finds the closest store policy."}
+      - {lines: "31-41", say: "And weekly sales reports how popular a product is. The type hints and docstrings matter: they are turned into the tool descriptions that the model reads."}
+
+  - type: code
+    kicker: "Step 12 · The agent loop"
+    title: "A tool-calling agent in 20 lines"
+    chapter: "Agents and tool calling"
+    color: green
+    file: code/agent.py
+    output_file: outputs/agent.txt
+    layout: stack
+    steps:
+      - {lines: "1-7", say: "The agent reuses the generate function from our RAG script, and the three tools. The system prompt sets the rules: use tools for facts, never invent them."}
+      - {lines: "9-12", say: "Each step, the model sees the conversation plus the tool descriptions. Qwen's chat template adds them for us."}
+      - {lines: "13-15", say: "If the reply has no tool call, the model is done, and we return its answer."}
+      - {lines: "16-21", say: "Otherwise we parse the JSON, run the real Python function, and append the result as a tool message. Then we loop. A step limit stops it from running forever."}
+      - {lines: "23-24", say: "Our test needs two different tools: shoes under twenty dollars, and the return policy."}
+      - {output: true, say: "Real output. In step one the model called two tools at once: search catalog, with the budget passed correctly as max price twenty, and get policy for returns. Every shoe it lists is real, and under twenty dollars. But look closely: it calls a twenty nine percent rating highly rated, and it runs past our three hundred token limit. Small models still make mistakes, and that is exactly why we evaluate and add guardrails next."}
+
+  - type: section
+    number: "07"
+    title: "Multimodal Search with CLIP"
+    sub: "Text and images in one vector space"
+    color: pink
+    chapter: "Multimodal CLIP"
+    say: "Shoppers do not only type. They also look at photos. Let's put text and images into the same vector space."
+
+  - type: cards
+    kicker: "How CLIP works"
+    title: "Two encoders, one shared space"
+    chapter: "Multimodal CLIP"
+    color: pink
+    say: "CLIP, from OpenAI, was trained on four hundred million image and caption pairs."
+    items:
+      - {text: "Image encoder", sub: "A Vision Transformer turns a photo into a 512-number vector", icon: image, color: pink, say: "An image encoder, a vision transformer like the ones from episode thirteen, turns a photo into a vector."}
+      - {text: "Text encoder", sub: "A Transformer turns a sentence into a vector of the same size", icon: text_fields, color: cyan, say: "A text encoder turns a sentence into a vector of the same size."}
+      - {text: "Contrastive training", sub: "Matching photo and caption pulled together, others pushed apart", icon: compare_arrows, color: yellow, say: "Training pulls each photo close to its own caption, and pushes it away from all other captions."}
+      - {text: "Zero-shot", sub: "Classify or search photos with plain sentences, no labels", icon: bolt, color: green, say: "The result: we can label or search photos with plain sentences, without training on any labels."}
+
+  - type: code
+    kicker: "Step 13 · CLIP on product photos"
+    title: "Zero-shot labels and text-to-image search"
+    chapter: "Multimodal CLIP"
+    color: pink
+    file: code/clip_search.py
+    output_file: outputs/clip_search.txt
+    layout: stack
+    steps:
+      - {lines: "1-13", say: "We take one thousand product photos from Fashion MNIST, the clothing dataset, and the ten product classes."}
+      - {lines: "15-22", say: "CLIP encodes every photo, and one sentence per class, like a photo of a sneaker. We normalise the vectors, exactly as we did for text search."}
+      - {lines: "24-26", say: "Zero shot classification: each photo gets the class whose sentence is closest. No training at all."}
+      - {lines: "28-35", say: "And text to image search: a shopper's words find the closest photos."}
+      - {output: true, say: "Real output. With zero training, CLIP labels sixty seven point eight percent of a thousand photos correctly, across ten classes, where guessing would give ten percent. And text search is spot on: the words, a photo of a sneaker, return six sneakers, and a photo of a handbag returns six bags."}
+
+  - type: image
+    kicker: "Real output · text-to-image search"
+    title: "CLIP finds photos from words"
+    chapter: "Multimodal CLIP"
+    color: pink
+    image: charts/clip_results.png
+    say: "Here are the real top six photos for each query."
+    notes:
+      - {text: "No labels were used, only sentences", say: "No labels were used, CLIP only compared the sentence with each photo."}
+      - {text: "Same idea as our text search: cosine similarity", say: "It is the same cosine similarity search that we built earlier, just with images."}
+
+  - type: section
+    number: "08"
+    title: "Evaluation & Guardrails"
+    sub: "Measure it, then make it safe"
+    color: red
+    chapter: "Evaluation"
+    say: "A demo that works once is not a product. We need to measure the assistant, and protect it."
+
+  - type: code
+    kicker: "Step 14 · Evaluate RAG"
+    title: "A golden set: retrieval and answer metrics"
+    chapter: "Evaluation"
+    color: cyan
+    file: code/evaluate_assistant.py
+    output_file: outputs/evaluate_assistant.txt
+    layout: stack
+    steps:
+      - {lines: "1-17", say: "We write a golden set: ten real customer questions, the document that holds each answer, and a fact the answer must contain."}
+      - {lines: "19-25", say: "First, retrieval. Recall at k asks: is the right document in the top k results? MRR, mean reciprocal rank, rewards finding it near the top."}
+      - {lines: "27-35", say: "Then generation: does each answer contain the fact, and does it cite a source?"}
+      - {output: true, say: "Real output. Retrieval is perfect: the right document is the top hit for all ten questions, so recall at one is one hundred percent and MRR is one. But only seven of ten answers contain the right fact, and six of ten cite a source. Look at the misses. For a laptop, the model quoted the general thirty day rule, although the same source says fifteen days for electronics. For opened lipstick it said I don't know, although the policy covers it. So the weak link is the generator, not the search. A bigger model, a sharper prompt, or our LoRA adapter can fix that, and we rerun this golden set after every change."}
+
+  - type: code
+    kicker: "Step 15 · Guardrails"
+    title: "Check what goes in, and what comes out"
+    chapter: "Guardrails"
+    color: red
+    file: code/guardrails.py
+    output_file: outputs/guardrails.txt
+    layout: stack
+    steps:
+      - {lines: "1-7", say: "Guardrails are checks around the model. We define patterns for personal data, prompt injection, and the topics we allow."}
+      - {lines: "9-15", say: "On the way in: redact emails, cards and phone numbers, block attempts to override our instructions, and refuse off topic requests."}
+      - {lines: "16-19", say: "On the way out: an answer without a citation is held back."}
+      - {lines: "21-25", say: "Four test messages."}
+      - {output: true, say: "Real output. The email was redacted before the model ever saw it, and the warranty answer, one year, or two for Gold members, comes with a citation, so it is released. The injection attempt is blocked, and the poem request is politely refused as off topic. Express shipping, twelve ninety nine and one to two business days, is cited and released. If an answer ever comes back without a source, the user never sees it."}
+
+  - type: table
+    kicker: "Cheat sheet"
+    title: "Which GenAI tool, when?"
+    chapter: "Recap"
+    color: violet
+    columns: ["Technique", "Use it for", "RetailPulse example"]
+    column_colors: [cyan, muted, yellow]
+    say: "Here is a cheat sheet you can come back to."
+    rows:
+      - {cells: ["Prompting", "Quick tasks, no new knowledge", "Rewrite a product title"], say: "Prompting, for quick tasks that need no new knowledge."}
+      - {cells: ["Embeddings + vector search", "Find by meaning", "Search 5,008 documents"], say: "Embeddings and vector search, to find things by meaning."}
+      - {cells: ["RAG", "Facts that change, with citations", "Return and shipping questions"], say: "RAG, for facts that change, with citations."}
+      - {cells: ["LoRA / QLoRA", "Style, format, behaviour", "Product cards in house style"], say: "LoRA and QLoRA, to teach style, format and behaviour."}
+      - {cells: ["Agents + tools", "Actions and live data", "Budget search + policy"], say: "Agents, when the model must take actions or use live data."}
+      - {cells: ["CLIP", "Text and images together", "Find photos from words"], say: "And CLIP, when text and images meet."}
+
+  - type: recap
+    say: "Let's recap what we covered today."
+    items:
+      - {text: "LLMs predict the next token, and need grounding for facts", say: "Language models predict the next token, and they need grounding for facts."}
+      - {text: "5,008 catalog and policy documents embedded and searched", say: "We embedded five thousand catalog and policy documents, and searched them in PyTorch and TensorFlow."}
+      - {text: "RAG answers with citations, and says I don't know", say: "We built a RAG assistant that cites sources, and admits when it does not know."}
+      - {text: "LoRA and QLoRA fine-tune by training about 1% of the weights", say: "We fine-tuned with LoRA, training about one percent of the weights, and saw how QLoRA shrinks memory."}
+      - {text: "An agent that calls real tools, plus CLIP for images", say: "We built a tool calling agent, and searched photos with CLIP."}
+      - {text: "Evaluation and guardrails before anything ships", say: "And we measured and guarded the assistant before it ships."}
+    handoff: "The RetailPulse shopping assistant: embeddings, RAG prompt, LoRA adapter and agent tools"
+    handoff_say: "You now have the RetailPulse shopping assistant: the embeddings, the RAG prompt, the LoRA adapter, and the agent tools. In episode eighteen, MLOps, we track it, register it, serve it behind an API, and monitor it in production."
+
+thumbnail:
+  lines: ["BUILD AN", "*AI* ASSISTANT"]
+  chips: [["EP 17 · GENAI", [236, 72, 153]], ["RAG · LoRA · Agents", [34, 211, 238]], ["PyTorch + TF", [255, 160, 0]]]
+
+short:
+  say:
+    - "Can a small open model answer questions about your own store?"
+    - "Out of the box, no. It guesses. So we give it the facts with RAG."
+    - "We search five thousand catalog documents by meaning, and the answer comes back with a citation."
+    - "Then we fine-tune with LoRA, training just one percent of the weights, and let an agent call real tools."
+    - "Episode seventeen is live. Subscribe for the full twenty episode series!"
+  points:
+    - "RAG: answers with citations"
+    - "LoRA: train ~1% of the weights"
+    - "Agents that call real tools"
+    - "PyTorch + TensorFlow code"
+
+youtube:
+  title: "Generative AI From Scratch: LLMs, RAG, LoRA Fine-Tuning & AI Agents | PyTorch & TensorFlow Ep 17"
+  hook: "Build a real GenAI shopping assistant step by step. In episode 17 we embed 5,008 RetailPulse catalog and policy documents, search them in PyTorch and TensorFlow, build a RAG assistant with citations on Qwen 2.5, fine-tune with LoRA and QLoRA, add a tool-calling agent, search product photos with CLIP, and evaluate and guard it all."
+  tags: ["generative ai tutorial", "rag tutorial", "retrieval augmented generation", "lora fine tuning", "qlora", "ai agents", "tool calling", "llm from scratch", "pytorch tutorial", "tensorflow tutorial", "keras hub", "hugging face peft", "vector search", "faiss", "clip multimodal", "machine learning course"]
+  hashtags: ["#GenerativeAI", "#RAG", "#LLM", "#PyTorch", "#TensorFlow", "#AIAgents"]
+  pinned_comment: "Episode 17 of 20 is live! What would you ask the RetailPulse shopping assistant? Drop a question below. Code is linked in the description."

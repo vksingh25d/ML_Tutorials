@@ -1,0 +1,12 @@
+Q: What is the return window for electronics?
+A: The return window for electronics at RetailPulse is 15 days. [1]
+Sources: ['policy-0', 'policy-5', 'policy-1', 'policy-4']
+
+Q: What is the cheapest waterproof hiking backpack?
+A: The cheapest waterproof hiking backpack among the options provided is the Lumen Hiking Backpack (SKU 3505), priced at $14.52.
+Sources: ['sku-2966', 'sku-303', 'sku-2955', 'sku-3505']
+
+Q: Do you sell electric scooters?
+A: I don't know.
+Sources: ['sku-3032', 'sku-1929', 'sku-429', 'sku-4214']
+

@@ -1,0 +1,8 @@
+table                      rows  files  landing MB  delta MB  secs
+bronze.customers        101,000      1         0.9       0.7  20.5
+bronze.products           5,000      1         0.1       0.0   3.2
+bronze.stores               200      1         0.0       0.0   1.7
+bronze.transactions   2,000,000     48        41.7      45.3  15.1
+bronze.clickstream      500,000     47        43.0       8.1   6.2
+bronze.reviews          100,000      3        10.0       1.2   2.0
+TOTAL (6 tables)      2,706,200               95.7      55.3  48.7

@@ -1,0 +1,10 @@
+{
+  "model": "ResNet-18 transfer",
+  "framework": "PyTorch",
+  "params": 11181129,
+  "train_min": 12.5,
+  "category_acc": 1.0,
+  "defect_auc": 0.857476082324158,
+  "defect_recall": 0.5292207792207793,
+  "defect_precision": 0.7990196078431373
+}

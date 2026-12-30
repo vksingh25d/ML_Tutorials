@@ -1,0 +1,5 @@
+PyTorch shape: (3, 2) torch.float32
+TF shape:      (3, 2) <dtype: 'float32'>
+Torch totals: tensor([39.9800,  5.4900, 36.0000])
+TF totals:    [39.98  5.49 36.  ]
+Basket value: 81.47

@@ -1,0 +1,5 @@
+no_partitions              2 files     24,445 KB avg
+by_day                 2,920 files         22 KB avg
+by_month                  96 files        503 KB avg
+by_month_compact          48 files        967 KB avg
+Query March 2024 -> reads 1 of 48 files, 42,731 rows

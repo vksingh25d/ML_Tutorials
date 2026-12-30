@@ -1,0 +1,5 @@
+Trainable: 24,576 of 2,385,408 (1.03%)
+step   0  loss 15.1107
+step 100  loss 0.0036
+step 200  loss 0.0002
+step 300  loss 0.0000

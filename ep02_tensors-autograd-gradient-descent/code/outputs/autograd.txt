@@ -1,0 +1,3 @@
+Torch loss 4900.0 dw -420.0 db -140.0
+TF    loss 4900.0 dw -420.0 db -140.0
+Hand  dw -420.0 db -140.0
