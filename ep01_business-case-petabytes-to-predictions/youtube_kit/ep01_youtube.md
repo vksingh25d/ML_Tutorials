@@ -38,7 +38,7 @@ CHAPTERS
 9:09 Recap
 9:45 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep01_business-case-petabytes-to-predictions/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep01_business-case-petabytes-to-predictions/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -52,7 +52,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 1 of 20 is live! Which business question (B1 to B8) are you most excited to build? Tell me below. Code is in the series download (see the description).
+Episode 1 of 20 is live! Which business question (B1 to B8) are you most excited to build? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

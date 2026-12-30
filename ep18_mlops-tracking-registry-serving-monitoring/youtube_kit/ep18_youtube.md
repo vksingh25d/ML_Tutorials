@@ -37,7 +37,7 @@ CHAPTERS
 14:02 Recap
 14:58 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep18_mlops-tracking-registry-serving-monitoring/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep18_mlops-tracking-registry-serving-monitoring/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -51,7 +51,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 18 of 20: MLOps! Which part do you want a deeper dive on: MLflow, serving, or drift monitoring? Tell me below. Code is in the series download (see the description).
+Episode 18 of 20: MLOps! Which part do you want a deeper dive on: MLflow, serving, or drift monitoring? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

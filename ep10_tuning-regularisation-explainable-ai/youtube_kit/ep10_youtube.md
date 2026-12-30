@@ -40,7 +40,7 @@ CHAPTERS
 15:18 Recap
 16:07 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep10_tuning-regularisation-explainable-ai/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep10_tuning-regularisation-explainable-ai/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -54,7 +54,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 10 of 20 is live! Which surprised you more: that tuning could not beat 0.682, or that one unhappy review adds 11 points of churn risk? Tell me below. Code is in the series download (see the description).
+Episode 10 of 20 is live! Which surprised you more: that tuning could not beat 0.682, or that one unhappy review adds 11 points of churn risk? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

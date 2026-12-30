@@ -41,7 +41,7 @@ CHAPTERS
 15:11 Recap
 15:50 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep05_gold-feature-engineering-leakage-safe-splits/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep05_gold-feature-engineering-leakage-safe-splits/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.

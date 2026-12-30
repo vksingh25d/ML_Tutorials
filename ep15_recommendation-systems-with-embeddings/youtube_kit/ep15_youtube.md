@@ -41,7 +41,7 @@ CHAPTERS
 17:54 Recap
 18:52 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep15_recommendation-systems-with-embeddings/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep15_recommendation-systems-with-embeddings/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -55,7 +55,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 15 of 20 is live! What is the best (or worst) product recommendation you've ever received? Tell me below. Code is in the series download (see the description).
+Episode 15 of 20 is live! What is the best (or worst) product recommendation you've ever received? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

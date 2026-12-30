@@ -40,7 +40,7 @@ CHAPTERS
 14:20 Recap
 15:02 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep14_unsupervised-self-supervised-learning/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep14_unsupervised-self-supervised-learning/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -54,7 +54,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 14 of 20 is live! Bulk resale slipped past our autoencoder. What rule or feature would you add to catch it? Tell me below. Code is in the series download (see the description).
+Episode 14 of 20 is live! Bulk resale slipped past our autoencoder. What rule or feature would you add to catch it? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

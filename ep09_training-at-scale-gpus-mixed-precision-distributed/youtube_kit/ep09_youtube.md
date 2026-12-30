@@ -37,7 +37,7 @@ CHAPTERS
 13:39 Recap
 14:18 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep09_training-at-scale-gpus-mixed-precision-distributed/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep09_training-at-scale-gpus-mixed-precision-distributed/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.

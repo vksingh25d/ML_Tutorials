@@ -42,7 +42,7 @@ CHAPTERS
 13:40 Recap
 14:29 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep16_reinforcement-learning-dynamic-pricing/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep16_reinforcement-learning-dynamic-pricing/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -56,7 +56,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 16 of 20 is live! Would you let an AI set prices in your business? What guardrail would you add first? Tell me below. Code is in the series download (see the description).
+Episode 16 of 20 is live! Would you let an AI set prices in your business? What guardrail would you add first? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

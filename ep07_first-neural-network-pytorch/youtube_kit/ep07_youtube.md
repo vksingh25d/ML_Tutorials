@@ -38,7 +38,7 @@ CHAPTERS
 14:44 Recap
 15:33 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep07_first-neural-network-pytorch/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep07_first-neural-network-pytorch/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -52,7 +52,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 7 of 20 is live! Which of the 5 training-loop steps (forward, loss, zero_grad, backward, step) clicked for you today? Tell me below. Code is in the series download (see the description).
+Episode 7 of 20 is live! Which of the 5 training-loop steps (forward, loss, zero_grad, backward, step) clicked for you today? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

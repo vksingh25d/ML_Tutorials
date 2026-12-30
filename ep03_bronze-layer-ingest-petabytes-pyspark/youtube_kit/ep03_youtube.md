@@ -36,7 +36,7 @@ CHAPTERS
 14:38 Recap
 15:20 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep03_bronze-layer-ingest-petabytes-pyspark/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep03_bronze-layer-ingest-petabytes-pyspark/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.

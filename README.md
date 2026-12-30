@@ -31,17 +31,15 @@ Total running time: 5 h 19 min.
 
 ## What is in each episode folder
 
-- `epNN_<topic>.mp4`: the full episode, 1920x1080, male narration. Opens with the round-photo title card, then Overview and Purpose, and ends with like / subscribe / bell. No Watch Next or Recommended sections.
 - `epNN_thumbnail.png`: YouTube thumbnail, 1280x720, round host photo.
-- `epNN_short.mp4`: vertical 1080x1920 YouTube Short teaser.
 - `youtube_kit/`: `epNN_youtube.md` (title, description with chapters, tags, settings, pinned comment, LinkedIn and X posts), `epNN_youtube.json` (same data, machine-readable) and `epNN_captions.srt` (English subtitles).
 - `code/`: the episode's runnable Python code (`code/`), the real outputs shown on screen (`outputs/`), charts and the `episode.yaml` spec.
 
-There is no GitHub repository for the series, so each description's CODE line points to that episode's `code/` folder in this download. If you publish the code later, replace that line with the link.
+The episode videos (`epNN_<topic>.mp4`) and Shorts (`epNN_short.mp4`) are published on YouTube and are not stored in this repository. Each YouTube description's CODE line links to that episode's `code/` folder here.
 
 ## Uploading an episode to YouTube
 
-1. Upload `epNN_<topic>.mp4` and paste the title, description and tags from `youtube_kit/epNN_youtube.md`.
+1. Upload `epNN_<topic>.mp4` (from the series download) and paste the title, description and tags from `youtube_kit/epNN_youtube.md`.
 2. Set the thumbnail to `epNN_thumbnail.png` and add `youtube_kit/epNN_captions.srt` as English subtitles.
 3. Category Education, not made for kids, add to the playlist "Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)".
 4. Upload `epNN_short.mp4` as a Short and pin the comment from the kit.

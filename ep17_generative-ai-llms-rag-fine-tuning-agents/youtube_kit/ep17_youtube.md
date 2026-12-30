@@ -38,7 +38,7 @@ CHAPTERS
 18:07 Recap
 19:16 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep17_generative-ai-llms-rag-fine-tuning-agents/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep17_generative-ai-llms-rag-fine-tuning-agents/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -52,7 +52,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 17 of 20 is live! What would you ask the RetailPulse shopping assistant? Drop a question below. Code is in the series download (see the description).
+Episode 17 of 20 is live! What would you ask the RetailPulse shopping assistant? Drop a question below. Code is on GitHub (link in the description).
 
 **Promotion**
 

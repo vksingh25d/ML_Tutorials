@@ -40,7 +40,7 @@ CHAPTERS
 17:06 Recap
 17:58 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep11_time-series-demand-forecasting/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep11_time-series-demand-forecasting/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -54,7 +54,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 11 of 20: demand forecasting! Which model won on your machine, the LSTM, the TCN or the Transformer? Share your WAPE below. Code is in the series download (see the description).
+Episode 11 of 20: demand forecasting! Which model won on your machine, the LSTM, the TCN or the Transformer? Share your WAPE below. Code is on GitHub (link in the description).
 
 **Promotion**
 

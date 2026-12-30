@@ -41,7 +41,7 @@ CHAPTERS
 12:47 Recap
 13:30 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep02_tensors-autograd-gradient-descent/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep02_tensors-autograd-gradient-descent/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -55,7 +55,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 2 of 20 is live! Try the learning-rate experiment yourself: what is the biggest learning rate that still converges on your machine? Tell me below. Code is in the series download (see the description).
+Episode 2 of 20 is live! Try the learning-rate experiment yourself: what is the biggest learning rate that still converges on your machine? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

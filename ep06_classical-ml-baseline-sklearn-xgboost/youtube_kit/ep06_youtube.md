@@ -40,7 +40,7 @@ CHAPTERS
 14:45 Recap
 15:29 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep06_classical-ml-baseline-sklearn-xgboost/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep06_classical-ml-baseline-sklearn-xgboost/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -54,7 +54,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 6 of 20 is live! Our XGBoost baseline scores ROC-AUC 0.679. Do you think the PyTorch neural network in episode 7 will beat it? Tell me below. Code is in the series download (see the description).
+Episode 6 of 20 is live! Our XGBoost baseline scores ROC-AUC 0.679. Do you think the PyTorch neural network in episode 7 will beat it? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 

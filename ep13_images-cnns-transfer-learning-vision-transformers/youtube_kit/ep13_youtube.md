@@ -36,7 +36,7 @@ CHAPTERS
 19:59 Recap
 20:48 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep13_images-cnns-transfer-learning-vision-transformers/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep13_images-cnns-transfer-learning-vision-transformers/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -50,7 +50,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 13 of 20 is live! Which model would you ship to production: the CNN, the fine-tuned ResNet/EfficientNet, or the ViT? Tell me why below. Code is in the series download (see the description).
+Episode 13 of 20 is live! Which model would you ship to production: the CNN, the fine-tuned ResNet/EfficientNet, or the ViT? Tell me why below. Code is on GitHub (link in the description).
 
 **Promotion**
 

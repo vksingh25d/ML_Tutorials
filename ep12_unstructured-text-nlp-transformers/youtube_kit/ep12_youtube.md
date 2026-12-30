@@ -38,7 +38,7 @@ CHAPTERS
 13:11 Recap
 13:58 Like & Subscribe
 
-CODE: Full runnable code for this episode is in the series download, folder ML_From_Scratch/ep12_unstructured-text-nlp-transformers/code/
+CODE: Full runnable code for this episode is on GitHub: https://github.com/vksingh25d/ML_Tutorials/tree/main/ep12_unstructured-text-nlp-transformers/code
 PLAYLIST: Machine Learning From Scratch: PyTorch & TensorFlow (Full Course)
 
 If this helped, like, subscribe and turn on the bell. Questions? Drop them in the comments.
@@ -52,7 +52,7 @@ If this helped, like, subscribe and turn on the bell. Questions? Drop them in th
 
 **Pinned comment:**
 
-Episode 12 of 20 is live! What text does your company sit on: reviews, tickets, emails? Tell me below. Code is in the series download (see the description).
+Episode 12 of 20 is live! What text does your company sit on: reviews, tickets, emails? Tell me below. Code is on GitHub (link in the description).
 
 **Promotion**
 
